@@ -17,6 +17,20 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_env_file(path):
+    """KEY=value lines from .env (created by `manage.py prepare_server`); real env vars win."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip())
+
+
+_load_env_file(BASE_DIR / '.env')
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -62,6 +76,7 @@ LOGOUT_REDIRECT_URL = 'login'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # serves admin CSS/JS when DEBUG is off
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -139,17 +154,37 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'  # filled by collectstatic (run_clinic.bat)
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+
+# Shared reception computers: sign out when the browser closes, and after 12 hours at most
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_COOKIE_AGE = 12 * 60 * 60
+
+# Daily backups (database + attachments), see `manage.py backup_clinic`.
+# Point BACKUP_DIR at a USB drive or a Google Drive / OneDrive folder so a copy leaves the laptop.
+BACKUP_DIR = Path(os.environ.get('BACKUP_DIR', BASE_DIR.parent / 'backups'))
+BACKUP_KEEP = int(os.environ.get('BACKUP_KEEP', '30'))
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# The system sends no email. Console backend in development only; configure SMTP here if email is ever added.
+if DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
+
+# Served over plain HTTP inside the clinic network, so the HTTPS-only cookie/redirect settings stay off.
+# On an internet server behind HTTPS set: SECURE_SSL_REDIRECT, SESSION_COOKIE_SECURE, CSRF_COOKIE_SECURE, SECURE_HSTS_SECONDS.
 
 # إعدادات ملفات الوسائط (المرفقات المرفوعة: تقارير أشعة، تحاليل، صور عمليات...)
+# Served only through oncoclinic_core.media.protected_media (login + permission), never publicly.
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
