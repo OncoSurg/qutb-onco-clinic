@@ -1,0 +1,106 @@
+"""Excel export of the financial report (right-to-left sheets, one topic per sheet)."""
+from io import BytesIO
+
+from django.conf import settings
+from django.utils import timezone
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+HEADER_FILL = PatternFill("solid", fgColor="ECE5F7")
+TOTAL_FILL = PatternFill("solid", fgColor="F3F3F7")
+BOLD = Font(bold=True)
+THIN = Border(bottom=Side(style="thin", color="DAD8E3"))
+MONEY_FORMAT = "#,##0.00"
+
+
+def _sheet(wb, title, report, heading, columns, rows, money_cols=(), total_row=None):
+    ws = wb.create_sheet(title)
+    ws.sheet_view.rightToLeft = True
+    ws.append([settings.CLINIC_NAME])
+    ws.append([f"{heading} · {report['period'].label}"])
+    ws.append([])
+    ws["A1"].font = Font(bold=True, size=13)
+    ws["A2"].font = BOLD
+    ws.append(columns)
+    header_row = ws.max_row
+    for cell in ws[header_row]:
+        cell.font, cell.fill, cell.border = BOLD, HEADER_FILL, THIN
+    for row in rows:
+        ws.append(row)
+    if total_row:
+        ws.append(total_row)
+        for cell in ws[ws.max_row]:
+            cell.font, cell.fill = BOLD, TOTAL_FILL
+    for col in money_cols:
+        for r in range(header_row + 1, ws.max_row + 1):
+            ws.cell(row=r, column=col).number_format = MONEY_FORMAT
+    for i, name in enumerate(columns, start=1):
+        width = max([len(str(name))] + [len(str(ws.cell(row=r, column=i).value or ""))
+                                         for r in range(header_row + 1, ws.max_row + 1)])
+        ws.column_dimensions[get_column_letter(i)].width = min(max(width + 4, 10), 60)
+    for row in ws.iter_rows(min_row=header_row):
+        for cell in row:
+            cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=False)
+    ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+    return ws
+
+
+def report_workbook(report):
+    wb = Workbook()
+    wb.remove(wb.active)
+    s = report["summary"]
+
+    _sheet(wb, "الملخص", report, "الملخص المالي", ["البند", "القيمة"], [
+        ["المحصَّل فعلاً (بتاريخ الدفع)", s["collected"]],
+        ["عدد الدفعات", s["payments_count"]],
+        ["قيمة الفواتير الصادرة (بتاريخ الفاتورة)", s["invoiced"]],
+        ["عدد الفواتير الصادرة", s["invoices_count"]],
+        ["منها مستحقات للغير (تخدير، مساعدون، أجهزة، مستلزمات)", s["owed_to_others"]],
+        ["صافي العيادة من الفواتير الصادرة", s["clinic_net_invoiced"]],
+        ["إجمالي المستحقات غير المحصَّلة حتى الآن (كل الفواتير)", s["outstanding_all"]],
+        ["مرضى جدد", s["new_patients"]],
+        ["زيارات تمت", s["completed_visits"]],
+        ["عمليات", s["surgeries"]],
+    ])
+    ws = wb["الملخص"]
+    for r in (5, 7, 9, 10, 11):
+        ws.cell(row=r, column=2).number_format = MONEY_FORMAT
+
+    _sheet(wb, "طرق الدفع", report, "التحصيل حسب طريقة الدفع", ["طريقة الدفع", "عدد الدفعات", "المبلغ"],
+           [[m["label"], m["count"], m["amount"]] for m in report["by_method"]], money_cols=(3,),
+           total_row=["الإجمالي", s["payments_count"], s["collected"]])
+
+    _sheet(wb, "حسب البند", report, "قيمة الفواتير حسب نوع البند", ["نوع البند", "عدد البنود", "المبلغ", "لصالح"],
+           [[t["label"], t["count"], t["amount"], "الغير" if t["pass_through"] else "العيادة"] for t in report["by_type"]],
+           money_cols=(3,), total_row=["الإجمالي", "", s["invoiced"], ""])
+
+    _sheet(wb, "مستحقات الغير", report, "مستحقات الغير", ["البند", "المستحق", "عدد البنود", "المبلغ"],
+           [[p["type"], p["payee"], p["count"], p["amount"]] for p in report["payees"]],
+           money_cols=(4,), total_row=["الإجمالي", "", "", s["owed_to_others"]])
+
+    _sheet(wb, "الحركة", report, "الحركة " + ("الشهرية" if report["timeline_monthly"] else "اليومية"),
+           ["الفترة", "فواتير صادرة", "قيمة الفواتير", "المحصَّل"],
+           [[t["label"], t["invoices"], t["invoiced"], t["collected"]] for t in report["timeline"]],
+           money_cols=(3, 4), total_row=["الإجمالي", s["invoices_count"], s["invoiced"], s["collected"]])
+
+    tz = timezone.get_current_timezone()
+    _sheet(wb, "سجل الدفعات", report, "سجل الدفعات",
+           ["التاريخ", "رقم الفاتورة", "اسم المريض", "رقم الملف", "التليفون", "طريقة الدفع", "المبلغ", "استلمها"],
+           [[timezone.localtime(p.paid_at, tz).strftime("%Y-%m-%d %H:%M"), p.invoice.invoice_number,
+             p.invoice.patient.full_name, p.invoice.patient.file_number, p.invoice.patient.phone,
+             p.get_method_display(), p.amount,
+             (p.received_by.get_full_name() or p.received_by.username) if p.received_by else ""]
+            for p in report["payments"]],
+           money_cols=(7,), total_row=["الإجمالي", "", "", "", "", "", s["collected"], ""])
+
+    _sheet(wb, "فواتير مفتوحة", report, "الفواتير غير المسددة حتى الآن",
+           ["رقم الفاتورة", "التاريخ", "اسم المريض", "رقم الملف", "التليفون", "الإجمالي", "المدفوع", "المتبقي"],
+           [[i.invoice_number, timezone.localtime(i.created_at, tz).strftime("%Y-%m-%d"),
+             i.patient.full_name, i.patient.file_number, i.patient.phone, i.total, i.amount_paid, i.remaining]
+            for i in report["open_invoices"]],
+           money_cols=(6, 7, 8), total_row=["الإجمالي", "", "", "", "", "", "", s["outstanding_all"]])
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()

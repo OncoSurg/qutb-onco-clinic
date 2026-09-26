@@ -7,7 +7,10 @@
     <h1>الفواتير</h1>
     <p>{{ page.paginator.count }} فاتورة</p>
   </div>
-  {% if can.billing_create %}<div class="actions"><a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a></div>{% endif %}
+  <div class="actions">
+    {% if can.billing_finance %}<a class="btn" href="{% url 'billing:report' %}">التقرير المالي</a>{% endif %}
+    {% if can.billing_create %}<a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a>{% endif %}
+  </div>
 </div>
 
 {% if can.billing_finance %}

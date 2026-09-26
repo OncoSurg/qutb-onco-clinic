@@ -1,0 +1,168 @@
+"""Financial report for a date range.
+
+Two bases, labelled everywhere so they are never mixed up:
+- collected: Payment rows by payment date (cash actually received)
+- invoiced:  InvoiceItem totals by invoice date (what was billed)
+"""
+from calendar import monthrange
+from dataclasses import dataclass
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.db.models import Count, DecimalField, F, Sum
+from django.db.models.functions import TruncDate, TruncMonth
+from django.utils import timezone
+
+from followups.models import FollowUp
+from patients.models import Patient
+from surgeries.models import Surgery
+from .models import Invoice, InvoiceItem, Payment
+
+MONEY = DecimalField(max_digits=14, decimal_places=2)
+LINE_TOTAL = F("quantity") * F("unit_price")
+ZERO = Decimal("0")
+DAILY_LIMIT_DAYS = 62  # longer ranges are grouped by month
+
+ARABIC_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+                 "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+
+@dataclass
+class Period:
+    kind: str      # day / month / range
+    start: date
+    end: date
+
+    @property
+    def label(self):
+        if self.kind == "day":
+            return f"يوم {self.start:%Y-%m-%d}"
+        if self.kind == "month":
+            return f"شهر {ARABIC_MONTHS[self.start.month - 1]} {self.start.year}"
+        return f"من {self.start:%Y-%m-%d} إلى {self.end:%Y-%m-%d}"
+
+    @property
+    def filename_part(self):
+        if self.kind == "month":
+            return f"{self.start:%Y-%m}"
+        if self.kind == "day":
+            return f"{self.start:%Y-%m-%d}"
+        return f"{self.start:%Y-%m-%d}_{self.end:%Y-%m-%d}"
+
+
+def parse_period(params):
+    """?period=day&date=YYYY-MM-DD | ?period=month&month=YYYY-MM | ?period=range&from=..&to=.. (default: this month)."""
+    from followups.views import safe_date
+
+    today = timezone.localdate()
+    kind = params.get("period", "month")
+    if kind == "day":
+        day = safe_date(params.get("date")) or today
+        return Period("day", day, day)
+    if kind == "range":
+        start, end = safe_date(params.get("from")), safe_date(params.get("to"))
+        if start and end:
+            if start > end:
+                start, end = end, start
+            return Period("range", start, end)
+        kind = "month"
+    first = safe_date((params.get("month") or "") + "-01") or today.replace(day=1)
+    return Period("month", first, first.replace(day=monthrange(first.year, first.month)[1]))
+
+
+def build_report(period):
+    rng = (period.start, period.end)
+
+    payments = (Payment.objects.filter(paid_at__date__range=rng)
+                .select_related("invoice__patient", "received_by").order_by("paid_at"))
+    invoices = Invoice.objects.filter(created_at__date__range=rng)
+    items = InvoiceItem.objects.filter(invoice__created_at__date__range=rng)
+
+    collected = payments.aggregate(s=Sum("amount"))["s"] or ZERO
+    invoiced = items.aggregate(s=Sum(LINE_TOTAL, output_field=MONEY))["s"] or ZERO
+
+    by_method = [
+        {"label": Invoice.PaymentMethod(row["method"]).label, "count": row["n"], "amount": row["total"]}
+        for row in payments.order_by().values("method").annotate(n=Count("id"), total=Sum("amount")).order_by("-total")
+    ]
+
+    pass_through = InvoiceItem.PASS_THROUGH_TYPES
+    by_type = []
+    for row in (items.order_by().values("item_type")
+                .annotate(n=Count("id"), total=Sum(LINE_TOTAL, output_field=MONEY)).order_by("-total")):
+        by_type.append({
+            "label": InvoiceItem.ItemType(row["item_type"]).label,
+            "count": row["n"], "amount": row["total"],
+            "pass_through": row["item_type"] in pass_through,
+        })
+    owed_total = sum((r["amount"] for r in by_type if r["pass_through"]), ZERO)
+
+    payees = [
+        {"type": InvoiceItem.ItemType(row["item_type"]).label, "payee": row["payee"] or "غير محدد",
+         "count": row["n"], "amount": row["total"]}
+        for row in (items.filter(item_type__in=pass_through).order_by()
+                    .values("item_type", "payee")
+                    .annotate(n=Count("id"), total=Sum(LINE_TOTAL, output_field=MONEY))
+                    .order_by("item_type", "-total"))
+    ]
+
+    # Timeline: per day for short ranges, per month otherwise
+    days = (period.end - period.start).days + 1
+    monthly = days > DAILY_LIMIT_DAYS
+    trunc = TruncMonth if monthly else TruncDate
+    paid_by = {r["d"]: r["s"] for r in payments.order_by().annotate(d=trunc("paid_at")).values("d").annotate(s=Sum("amount"))}
+    billed_by = {
+        r["d"]: (r["s"], r["n"])
+        for r in items.order_by().annotate(d=trunc("invoice__created_at")).values("d")
+        .annotate(s=Sum(LINE_TOTAL, output_field=MONEY), n=Count("invoice", distinct=True))
+    }
+    timeline = []
+    if monthly:
+        keys = sorted(set(paid_by) | set(billed_by))
+        for k in keys:
+            label = f"{ARABIC_MONTHS[k.month - 1]} {k.year}"
+            billed, n = billed_by.get(k, (ZERO, 0))
+            timeline.append({"label": label, "date": None, "invoices": n, "invoiced": billed,
+                             "collected": paid_by.get(k, ZERO)})
+    else:
+        for i in range(days):
+            d = period.start + timedelta(days=i)
+            billed, n = billed_by.get(d, (ZERO, 0))
+            timeline.append({"label": f"{d:%Y-%m-%d}", "date": d, "invoices": n, "invoiced": billed,
+                             "collected": paid_by.get(d, ZERO)})
+
+    surgeries = list(
+        Surgery.objects.filter(date__date__range=rng).order_by().values("surgery_type__name")
+        .annotate(n=Count("id")).order_by("-n")
+    )
+
+    from .views import with_totals  # local import: billing.views imports this module
+    open_invoices = list(
+        with_totals(Invoice.objects.exclude(payment_status=Invoice.PaymentStatus.PAID))
+        .select_related("patient").order_by("created_at")
+    )
+
+    return {
+        "period": period,
+        "timeline_monthly": monthly,
+        "summary": {
+            "collected": collected,
+            "payments_count": payments.count(),
+            "invoiced": invoiced,
+            "invoices_count": invoices.count(),
+            "owed_to_others": owed_total,
+            "clinic_net_invoiced": invoiced - owed_total,
+            "outstanding_all": sum((i.remaining for i in open_invoices), ZERO),
+            "new_patients": Patient.objects.filter(created_at__date__range=rng).count(),
+            "completed_visits": FollowUp.objects.filter(
+                scheduled_at__date__range=rng, status=FollowUp.VisitStatus.COMPLETED).count(),
+            "surgeries": sum(s["n"] for s in surgeries),
+        },
+        "by_method": by_method,
+        "by_type": by_type,
+        "payees": payees,
+        "timeline": timeline,
+        "surgeries": surgeries,
+        "payments": list(payments),
+        "open_invoices": open_invoices,
+    }

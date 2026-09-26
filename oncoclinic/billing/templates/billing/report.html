@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% load money %}
+{% block title %}التقرير المالي{% endblock %}
+{% block content %}
+{% url 'billing:report' as here %}
+<div class="print-only" style="text-align:center;margin-bottom:12px">
+  <h2>عيادة د. ياسر قطب لجراحة الأورام والمناظير</h2>
+  <div>التقرير المالي · {{ period.label }}</div>
+</div>
+
+<div class="head">
+  <div>
+    <h1>التقرير المالي</h1>
+    <p>{{ period.label }}</p>
+  </div>
+  <div class="actions no-print">
+    <a class="btn primary" href="{% url 'billing:report-excel' %}?{{ query }}">تنزيل Excel</a>
+    <button class="btn" type="button" onclick="window.print()">طباعة</button>
+  </div>
+</div>
+
+<form method="get" action="{{ here }}" class="toolbar no-print" id="period-form">
+  <select name="period" id="period-kind" aria-label="نوع الفترة">
+    <option value="month"{% if period.kind == "month" %} selected{% endif %}>شهر</option>
+    <option value="day"{% if period.kind == "day" %} selected{% endif %}>يوم</option>
+    <option value="range"{% if period.kind == "range" %} selected{% endif %}>من تاريخ إلى تاريخ</option>
+  </select>
+  <span data-kind="month"><input type="month" name="month" value="{{ period.start|date:'Y-m' }}" aria-label="الشهر" style="width:auto"></span>
+  <span data-kind="day"><input type="date" name="date" value="{{ period.start|date:'Y-m-d' }}" aria-label="اليوم" style="width:auto"></span>
+  <span data-kind="range" class="actions">
+    <label for="r-from" class="muted">من</label><input type="date" id="r-from" name="from" value="{{ period.start|date:'Y-m-d' }}" style="width:auto">
+    <label for="r-to" class="muted">إلى</label><input type="date" id="r-to" name="to" value="{{ period.end|date:'Y-m-d' }}" style="width:auto">
+  </span>
+  <button class="btn" type="submit">عرض</button>
+  <a href="{{ here }}?period=day&date={{ today|date:'Y-m-d' }}">اليوم</a>
+  <a href="{{ here }}">هذا الشهر</a>
+</form>
+
+<div class="kpis">
+  <div class="kpi"><span class="k">المحصَّل فعلاً</span><b class="money">{{ summary.collected|money }}</b><span class="muted">ج.م · {{ summary.payments_count }} دفعة · بتاريخ الدفع</span></div>
+  <div class="kpi"><span class="k">قيمة الفواتير الصادرة</span><b class="money">{{ summary.invoiced|money }}</b><span class="muted">ج.م · {{ summary.invoices_count }} فاتورة · بتاريخ الفاتورة</span></div>
+  <div class="kpi"><span class="k">صافي العيادة من الفواتير</span><b class="money">{{ summary.clinic_net_invoiced|money }}</b><span class="muted">ج.م بعد مستحقات الغير ({{ summary.owed_to_others|money }})</span></div>
+  <div class="kpi bad"><span class="k">مستحقات لم تُحصَّل حتى الآن</span><b class="money">{{ summary.outstanding_all|money }}</b><span class="muted">ج.م · كل الفواتير المفتوحة</span></div>
+</div>
+<div class="strip">
+  <div class="stat"><b>{{ summary.new_patients }}</b><span>مريض جديد</span></div>
+  <div class="stat"><b>{{ summary.completed_visits }}</b><span>زيارة تمت</span></div>
+  <div class="stat"><b>{{ summary.surgeries }}</b><span>عملية</span></div>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>قيمة الفواتير حسب نوع البند</h2></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>نوع البند</th><th>عدد</th><th>المبلغ</th><th>لصالح</th></tr></thead>
+      <tbody>
+      {% for t in by_type %}
+        <tr><td>{{ t.label }}</td><td class="num">{{ t.count }}</td><td class="money">{{ t.amount|money }}</td>
+          <td>{% if t.pass_through %}<span class="chip warn">الغير</span>{% else %}<span class="chip ok">العيادة</span>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="4" class="empty">لا توجد فواتير في هذه الفترة.</td></tr>{% endfor %}
+      </tbody>
+      {% if by_type %}<tfoot><tr><td colspan="2">الإجمالي</td><td class="money">{{ summary.invoiced|money }}</td><td></td></tr></tfoot>{% endif %}
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-h"><h2>التحصيل حسب طريقة الدفع</h2></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>طريقة الدفع</th><th>عدد الدفعات</th><th>المبلغ</th></tr></thead>
+      <tbody>
+      {% for m in by_method %}
+        <tr><td>{{ m.label }}</td><td class="num">{{ m.count }}</td><td class="money">{{ m.amount|money }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="empty">لا توجد دفعات في هذه الفترة.</td></tr>{% endfor %}
+      </tbody>
+      {% if by_method %}<tfoot><tr><td>الإجمالي</td><td class="num">{{ summary.payments_count }}</td><td class="money">{{ summary.collected|money }}</td></tr></tfoot>{% endif %}
+    </table></div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-h"><h2>مستحقات الغير</h2><span class="muted">من الفواتير الصادرة في الفترة · للمحاسبة مع الأطباء والشركات</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>البند</th><th>المستحق</th><th>عدد البنود</th><th>المبلغ</th></tr></thead>
+    <tbody>
+    {% for p in payees %}
+      <tr><td>{{ p.type }}</td><td>{{ p.payee }}</td><td class="num">{{ p.count }}</td><td class="money">{{ p.amount|money }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="empty">لا توجد مستحقات للغير في هذه الفترة.</td></tr>{% endfor %}
+    </tbody>
+    {% if payees %}<tfoot><tr><td colspan="3">الإجمالي</td><td class="money">{{ summary.owed_to_others|money }}</td></tr></tfoot>{% endif %}
+  </table></div>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>الحركة {% if timeline_monthly %}الشهرية{% else %}اليومية{% endif %}</h2></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>{% if timeline_monthly %}الشهر{% else %}اليوم{% endif %}</th><th>فواتير</th><th>قيمة الفواتير</th><th>المحصَّل</th></tr></thead>
+      <tbody>
+      {% for t in timeline %}
+        <tr{% if not t.invoices and not t.collected %} class="quiet"{% endif %}>
+          <td class="num">{% if t.date %}<a href="{{ here }}?period=day&date={{ t.label }}">{{ t.label }}</a> <span class="muted">{{ t.date|date:"D" }}</span>{% else %}{{ t.label }}{% endif %}</td>
+          <td class="num">{{ t.invoices|default:"—" }}</td>
+          <td class="money">{% if t.invoiced %}{{ t.invoiced|money }}{% else %}—{% endif %}</td>
+          <td class="money">{% if t.collected %}{{ t.collected|money }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot><tr><td>الإجمالي</td><td class="num">{{ summary.invoices_count }}</td><td class="money">{{ summary.invoiced|money }}</td><td class="money">{{ summary.collected|money }}</td></tr></tfoot>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات في الفترة</h2></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>نوع العملية</th><th>العدد</th></tr></thead>
+      <tbody>
+      {% for s in surgeries %}<tr><td>{{ s.surgery_type__name }}</td><td class="num">{{ s.n }}</td></tr>
+      {% empty %}<tr><td colspan="2" class="empty">لا توجد عمليات في هذه الفترة.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-h"><h2>سجل الدفعات</h2><span class="muted">{{ summary.payments_count }} دفعة</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>التاريخ</th><th>الفاتورة</th><th>المريض</th><th>طريقة الدفع</th><th>المبلغ</th></tr></thead>
+    <tbody>
+    {% for p in payments %}
+      <tr>
+        <td class="num">{{ p.paid_at|date:"Y-m-d H:i" }}</td>
+        <td><a class="num" href="{% url 'billing:detail' p.invoice_id %}">{{ p.invoice.invoice_number }}</a></td>
+        <td>{% include "_patient_ref.html" with p=p.invoice.patient %}</td>
+        <td>{{ p.get_method_display }}</td>
+        <td class="money">{{ p.amount|money }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="empty">لا توجد دفعات في هذه الفترة.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-h"><h2>الفواتير غير المسددة حتى الآن</h2><span class="muted">كل الفترات · الأقدم أولًا</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المريض</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+    <tbody>
+    {% for inv in open_invoices %}
+      <tr>
+        <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
+        <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
+        <td>{% include "_patient_ref.html" with p=inv.patient %}</td>
+        <td class="money">{{ inv.total|money }}</td>
+        <td class="money">{{ inv.amount_paid|money }}</td>
+        <td class="money">{{ inv.remaining|money }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
+    </tbody>
+    {% if open_invoices %}<tfoot><tr><td colspan="5">الإجمالي</td><td class="money">{{ summary.outstanding_all|money }}</td></tr></tfoot>{% endif %}
+  </table></div>
+</section>
+
+<script>
+(function () {
+  const kind = document.getElementById("period-kind");
+  const sync = () => document.querySelectorAll("#period-form [data-kind]").forEach(el => {
+    const on = el.dataset.kind === kind.value;
+    el.hidden = !on;
+    el.querySelectorAll("input").forEach(i => { i.disabled = !on; });
+  });
+  kind.addEventListener("change", sync);
+  sync();
+})();
+</script>
+{% endblock %}

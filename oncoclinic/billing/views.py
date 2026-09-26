@@ -15,8 +15,12 @@ from django.views.decorators.http import require_POST
 from followups.models import FollowUp
 from patients.models import Patient
 from surgeries.models import Surgery
+from django.http import HttpResponse
+
+from .excel import report_workbook
 from .forms import InvoiceForm, PaymentForm, item_formset, require_priced_rows, suggested_items
 from .models import Invoice, Payment
+from .reports import build_report, parse_period
 
 STATUS_FILTERS = [("open", "عليها مستحقات"), ("PAID", "مدفوعة بالكامل"), ("all", "الكل")]
 MONEY = DecimalField(max_digits=14, decimal_places=2)
@@ -166,3 +170,25 @@ def payment_add(request, pk):
     else:
         messages.error(request, " ".join(e for errs in form.errors.values() for e in errs))
     return redirect(reverse("billing:detail", args=[invoice.pk]) + "#payments")
+
+
+@role_required("billing.finance")
+def financial_report(request):
+    period = parse_period(request.GET)
+    report = build_report(period)
+    return render(request, "billing/report.html", {
+        **report,
+        "query": request.GET.urlencode(),
+        "today": timezone.localdate(),
+    })
+
+
+@role_required("billing.finance")
+def financial_report_excel(request):
+    period = parse_period(request.GET)
+    content = report_workbook(build_report(period))
+    response = HttpResponse(
+        content, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = f'attachment; filename="qutb-financial-report-{period.filename_part}.xlsx"'
+    return response
