@@ -46,7 +46,7 @@ class ReminderFlowTests(TestCase):
 
     def test_message_has_patient_time_and_file(self):
         text = reminder_message(self.visit)
-        for part in ("منى علي", "10:30", self.patient.file_number, "د. أحمد"):
+        for part in ("منى علي", "10:30", self.patient.file_number, "د. أحمد", "تليفون العيادة: 01021615100"):
             self.assertIn(part, text)
 
     def test_reminders_page_lists_tomorrow(self):
