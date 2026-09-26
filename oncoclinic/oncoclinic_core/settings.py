@@ -51,6 +51,10 @@ INSTALLED_APPS = [
 
 AUTH_USER_MODEL = 'accounts.User'
 
+# Used in patient-facing messages (appointment reminders, printed invoices)
+CLINIC_NAME = 'عيادة د. ياسر قطب لجراحة الأورام والمناظير'
+CLINIC_PHONE = os.environ.get('CLINIC_PHONE', '')
+
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard-home'
 LOGOUT_REDIRECT_URL = 'login'

@@ -46,6 +46,11 @@ def home(request):
         "total_patients": Patient.objects.count(),
         "open_invoices": None,
     }
+    if user.can("followups.book"):
+        tomorrow = FollowUp.objects.filter(
+            scheduled_at__date=today + timedelta(days=1), status=Status.SCHEDULED)
+        context["reminders_total"] = tomorrow.count()
+        context["reminders_pending"] = tomorrow.filter(reminder_sent=False).count()
     if user.can("billing.view"):
         open_qs = with_totals(Invoice.objects.exclude(payment_status=Invoice.PaymentStatus.PAID))
         context["open_invoices"] = open_qs.select_related("patient").order_by("-created_at")[:10]

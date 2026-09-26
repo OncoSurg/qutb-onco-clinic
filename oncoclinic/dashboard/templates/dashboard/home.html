@@ -63,6 +63,15 @@
           <div class="item">{% include "_patient_ref.html" with p=f.patient %}<span class="muted">موعده <span class="num">{{ f.scheduled_at|time:"H:i" }}</span></span></div>
         {% empty %}<span class="muted">الجميع في الموعد</span>{% endfor %}
       </div>
+      {% if can.followups_book %}
+      <div class="box{% if reminders_pending %} hot{% endif %}">
+        <div class="box-h"><b><a href="{% url 'followups:reminders' %}" style="color:inherit">تذكيرات مواعيد الغد</a></b><span class="chip {% if reminders_pending %}bad{% else %}ok{% endif %}">{{ reminders_pending }}</span></div>
+        {% if reminders_total %}
+          <div class="item">{% if reminders_pending %}لم يُرسل التذكير لـ <b class="num">{{ reminders_pending }}</b> من <span class="num">{{ reminders_total }}</span> مريض{% else %}أُرسلت كل التذكيرات ({{ reminders_total }}){% endif %}</div>
+          <a class="btn sm" href="{% url 'followups:reminders' %}" style="align-self:flex-start">فتح التذكيرات</a>
+        {% else %}<span class="muted">لا توجد مواعيد غدًا</span>{% endif %}
+      </div>
+      {% endif %}
       {% if can.surgeries_view %}
       <div class="box">
         <div class="box-h"><b><a href="{% url 'surgeries:list' %}" style="color:inherit">العمليات القادمة</a></b><span class="chip">{{ upcoming_surgeries|length }}</span></div>

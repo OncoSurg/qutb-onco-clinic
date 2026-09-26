@@ -45,7 +45,12 @@ class FollowUp(models.Model):
     )
 
     next_followup_date = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ المتابعة القادمة")
-    reminder_sent = models.BooleanField(default=False)
+    reminder_sent = models.BooleanField(default=False, verbose_name="تم إرسال التذكير")
+    reminder_sent_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت إرسال التذكير")
+    reminder_sent_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="+", verbose_name="أرسل التذكير",
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load people %}
+{% block title %}تذكيرات المواعيد{% endblock %}
+{% block content %}
+{% url 'followups:reminders' as here %}
+<div class="head">
+  <div>
+    <h1>تذكيرات المواعيد</h1>
+    <p>مواعيد {% if day == today %}اليوم{% else %}{{ day|date:"l j F Y" }}{% endif %} المجدولة · أرسل لكل مريض رسالة تذكير</p>
+  </div>
+  <div class="actions">
+    <a class="btn sm" href="{{ here }}?date={{ prev|date:'Y-m-d' }}&show={{ show }}">→ اليوم السابق</a>
+    <form method="get" action="{{ here }}" style="margin:0">
+      <input type="hidden" name="show" value="{{ show }}">
+      <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="التاريخ" onchange="this.form.submit()" style="width:auto">
+    </form>
+    <a class="btn sm" href="{{ here }}?date={{ next|date:'Y-m-d' }}&show={{ show }}">اليوم التالي ←</a>
+  </div>
+</div>
+
+<div class="strip">
+  <div class="stat"><b>{{ counts.total }}</b><span>موعد مجدول</span></div>
+  <div class="stat"><b style="color:var(--ok)">{{ counts.sent }}</b><span>أُرسل التذكير</span></div>
+  <div class="stat"><b{% if counts.pending %} style="color:var(--bad)"{% endif %}>{{ counts.pending }}</b><span>لم يُرسل بعد</span></div>
+  {% if counts.no_whatsapp %}<div class="stat"><b style="color:var(--warn)">{{ counts.no_whatsapp }}</b><span>رقم غير صالح للواتساب</span></div>{% endif %}
+</div>
+
+<nav class="tabs" aria-label="عرض">
+  <a href="{{ here }}?date={{ day|date:'Y-m-d' }}&show=pending" {% if show == "pending" %}class="on" aria-current="page"{% endif %}>لم يُرسل</a>
+  <a href="{{ here }}?date={{ day|date:'Y-m-d' }}&show=all" {% if show == "all" %}class="on" aria-current="page"{% endif %}>الكل</a>
+</nav>
+
+<section class="panel">
+  {% for r in rows %}
+  {% with f=r.f %}
+  <div class="reminder{% if f.reminder_sent %} sent{% endif %}">
+    <div class="t num">{{ f.scheduled_at|time:"H:i" }}</div>
+    <div class="body">
+      {% include "_patient_ref.html" with p=f.patient %}
+      <div class="meta">
+        {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
+        {% if f.related_surgery_id %}<span class="chip accent">متابعة بعد عملية</span>{% endif %}
+        {% if f.reminder_sent %}<span class="chip ok">أُرسل {{ f.reminder_sent_at|date:"j/n H:i" }} · {{ f.reminder_sent_by|person }}</span>{% endif %}
+        {% if not r.whatsapp %}<span class="chip warn">رقم التليفون غير صالح للواتساب: صحّحه من ملف المريض، أو اتصل به</span>{% endif %}
+      </div>
+      <details>
+        <summary>نص الرسالة</summary>
+        <pre class="msgtext" id="msg-{{ f.pk }}">{{ r.message }}</pre>
+      </details>
+    </div>
+    <div class="actions">
+      {% if r.whatsapp %}
+      <form method="post" action="{% url 'followups:reminder-send' f.pk %}" target="_blank" class="js-reload" style="margin:0">
+        {% csrf_token %}<input type="hidden" name="channel" value="whatsapp">
+        <button class="btn sm primary" type="submit">واتساب</button>
+      </form>
+      {% endif %}
+      <button class="btn sm js-copy" type="button" data-target="msg-{{ f.pk }}">نسخ الرسالة</button>
+      <form method="post" action="{% url 'followups:reminder-send' f.pk %}" style="margin:0">
+        {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        {% if f.reminder_sent %}
+          <input type="hidden" name="channel" value="undo"><button class="btn sm" type="submit">إلغاء علامة الإرسال</button>
+        {% else %}
+          <input type="hidden" name="channel" value="manual"><button class="btn sm" type="submit">تم الإرسال (SMS / اتصال)</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+  {% endwith %}
+  {% empty %}
+    <div class="empty">{% if show == "pending" and counts.total %}أُرسلت كل التذكيرات لهذا اليوم.{% else %}لا توجد مواعيد مجدولة في هذا اليوم.{% endif %}</div>
+  {% endfor %}
+</section>
+
+<p class="muted" style="margin:0">زر «واتساب» يفتح المحادثة مع المريض والرسالة مكتوبة، ويسجّل التذكير كمُرسَل. اضغط «إرسال» داخل واتساب لإتمامه.</p>
+
+<script>
+document.querySelectorAll(".js-copy").forEach(btn => btn.addEventListener("click", async () => {
+  const text = document.getElementById(btn.dataset.target).textContent;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "تم النسخ"; }
+  catch (e) {
+    const range = document.createRange(); range.selectNodeContents(document.getElementById(btn.dataset.target));
+    const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); btn.textContent = "النص محدَّد: اضغط Ctrl+C";
+  }
+  setTimeout(() => { btn.textContent = "نسخ الرسالة"; }, 2500);
+}));
+// WhatsApp opens in a new tab; refresh this list so the row shows as sent
+document.querySelectorAll("form.js-reload").forEach(f => f.addEventListener("submit", () => setTimeout(() => location.reload(), 1500)));
+</script>
+{% endblock %}

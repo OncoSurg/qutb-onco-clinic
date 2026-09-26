@@ -8,4 +8,6 @@ urlpatterns = [
     path("new/", views.followup_create, name="create"),
     path("<int:pk>/edit/", views.followup_update, name="update"),
     path("<int:pk>/status/", views.set_status, name="set-status"),
+    path("reminders/", views.reminders, name="reminders"),
+    path("<int:pk>/reminder/", views.reminder_send, name="reminder-send"),
 ]

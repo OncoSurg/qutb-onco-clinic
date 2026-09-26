@@ -21,6 +21,7 @@
     {% else %}
       <a class="btn" href="{{ sched }}?view=week&date={{ day|date:'Y-m-d' }}">عرض أسبوعي</a>
     {% endif %}
+    <a class="btn" href="{% url 'followups:reminders' %}">تذكيرات المواعيد</a>
     <a class="btn primary" href="{% url 'followups:create' %}?date={{ day|date:'Y-m-d' }}">حجز موعد</a>
   </div>
 </div>

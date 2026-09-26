@@ -52,7 +52,9 @@ Last updated 2026-09-26.
 - Patient identity rule (user requirement): patient name, file number and phone appear on every invoice and every list/table that shows a patient. Use `{% include "_patient_ref.html" with p=... %}`; patient dropdowns get it via `ArabicEmptyLabelMixin` (`patient_label`); admin lists have name/file/phone columns and phone search.
 - `{% load people %}{{ user|person }}` for user display names (safe when the FK is null). Don't use `x.get_full_name|default:x.username` (crashes when x is None).
 - Tests: `python manage.py test accounts` (role × page matrix, medical-data hiding, reception can't change visit notes, doctor can't post payments, patient identity on every list). All pass 2026-09-26.
-- **Next step:** roadmap complete. Candidates: financial reports (daily/monthly, Excel/PDF export), SMS/WhatsApp reminders (`FollowUp.reminder_sent`), payouts ledger for anesthesiologist/assistants, deployment (PostgreSQL, HTTPS).
+- Appointment reminders (`/followups/reminders/`, capability `followups.book`): scheduled visits for a day (default tomorrow) with a ready Arabic message. Staff send it themselves: "واتساب" POSTs to `reminder_send` (records `reminder_sent/_at/_by`, then redirects to a `wa.me` click-to-chat link in a new tab), "نسخ الرسالة" for SMS, manual "sent" and undo. Rescheduling a reminded visit clears the reminder. Logic in `followups/reminders.py` (`whatsapp_number` normalizes Egyptian mobiles 010/011/012/015 to `20…`, incl. Arabic digits; `reminder_message`; `whatsapp_url`). `settings.CLINIC_NAME`, `CLINIC_PHONE` (env, optional, added to the message). Dashboard box shows tomorrow's pending reminders. No paid gateway: automatic sending would need a WhatsApp Business API / Egyptian SMS provider account and should reuse `reminder_message()`.
+- Tests: `python manage.py test` (accounts + followups, 15 tests).
+- **Next step:** candidates: financial reports (daily/monthly, Excel export), payouts ledger for anesthesiologist/assistants, automatic reminder sending via a provider, deployment (PostgreSQL, HTTPS).
 
 ## Roadmap
 1. ~~Patient registration, list and detail templates.~~ Done.

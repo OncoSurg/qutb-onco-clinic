@@ -1,7 +1,6 @@
 from datetime import datetime, time, timedelta
 
 from django.contrib import messages
-from accounts.permissions import role_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -9,10 +8,12 @@ from django.utils.dateparse import parse_date
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from accounts.permissions import role_required
 from patients.models import Patient
 from surgeries.models import Surgery
 from .forms import FollowUpForm
 from .models import FollowUp
+from .reminders import reminder_message, whatsapp_url
 
 Status = FollowUp.VisitStatus
 
@@ -101,14 +102,18 @@ def followup_create(request):
 @role_required("followups.book")
 def followup_update(request, pk):
     followup = get_object_or_404(FollowUp.objects.select_related("patient"), pk=pk)
-    previous_status = followup.status
+    previous_status, previous_time = followup.status, followup.scheduled_at
     form = FollowUpForm(request.POST or None, instance=followup, clinical=request.user.can("followups.clinical"))
     if request.method == "POST" and form.is_valid():
         followup = form.save(commit=False)
         if followup.status == Status.CHECKED_IN and previous_status != Status.CHECKED_IN:
             followup.checked_in_at = timezone.now()
+        rescheduled = followup.reminder_sent and followup.scheduled_at != previous_time
+        if rescheduled:
+            # The patient was reminded of the old time: needs a new reminder
+            followup.reminder_sent, followup.reminder_sent_at, followup.reminder_sent_by = False, None, None
         followup.save()
-        messages.success(request, "تم حفظ الموعد")
+        messages.success(request, "تم حفظ الموعد" + (" · تغيّر الموعد، فأرسل للمريض تذكيرًا جديدًا" if rescheduled else ""))
         return redirect("patients:detail", pk=followup.patient_id)
     return render(request, "followups/form.html", {"form": form, "followup": followup})
 
@@ -128,7 +133,66 @@ def set_status(request, pk):
         followup.save(update_fields=fields)
         messages.success(request, f"{followup.patient.full_name}: {followup.get_status_display()}")
 
+    return redirect(_safe_next(request, "followups:schedule"))
+
+
+def _safe_next(request, fallback):
     next_url = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
-        next_url = "followups:schedule"
-    return redirect(next_url)
+        return reverse(fallback)
+    return next_url
+
+
+@role_required("followups.book")
+def reminders(request):
+    """Reminders to send for one day (default: tomorrow): scheduled visits, with a ready message."""
+    today = timezone.localdate()
+    day = safe_date(request.GET.get("date")) or today + timedelta(days=1)
+    show = "all" if request.GET.get("show") == "all" else "pending"
+
+    visits = (
+        FollowUp.objects.filter(scheduled_at__date=day, status=Status.SCHEDULED)
+        .select_related("patient", "doctor", "reminder_sent_by").order_by("scheduled_at")
+    )
+    rows = []
+    for f in visits:
+        message = reminder_message(f)
+        rows.append({"f": f, "message": message, "whatsapp": whatsapp_url(f, message)})
+
+    counts = {
+        "total": len(rows),
+        "sent": sum(1 for r in rows if r["f"].reminder_sent),
+        "no_whatsapp": sum(1 for r in rows if not r["whatsapp"]),
+    }
+    counts["pending"] = counts["total"] - counts["sent"]
+    if show == "pending":
+        rows = [r for r in rows if not r["f"].reminder_sent]
+
+    return render(request, "followups/reminders.html", {
+        "rows": rows, "day": day, "today": today, "show": show, "counts": counts,
+        "prev": day - timedelta(days=1), "next": day + timedelta(days=1),
+    })
+
+
+@role_required("followups.book")
+@require_POST
+def reminder_send(request, pk):
+    """Record that the reminder was sent; for WhatsApp, continue to the prefilled chat."""
+    followup = get_object_or_404(FollowUp.objects.select_related("patient", "doctor"), pk=pk)
+    channel = request.POST.get("channel")
+
+    if channel == "undo":
+        followup.reminder_sent, followup.reminder_sent_at, followup.reminder_sent_by = False, None, None
+        followup.save(update_fields=["reminder_sent", "reminder_sent_at", "reminder_sent_by"])
+        messages.info(request, f"أُلغيت علامة التذكير لـ {followup.patient.full_name}")
+        return redirect(_safe_next(request, "followups:reminders"))
+
+    followup.reminder_sent, followup.reminder_sent_at, followup.reminder_sent_by = True, timezone.now(), request.user
+    followup.save(update_fields=["reminder_sent", "reminder_sent_at", "reminder_sent_by"])
+
+    if channel == "whatsapp":
+        url = whatsapp_url(followup)
+        if url:
+            return redirect(url)
+    messages.success(request, f"تم تسجيل إرسال التذكير لـ {followup.patient.full_name}")
+    return redirect(_safe_next(request, "followups:reminders"))
