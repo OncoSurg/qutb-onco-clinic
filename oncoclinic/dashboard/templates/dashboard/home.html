@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load people %}
 {% load money %}
 {% block title %}لوحة التحكم{% endblock %}
 {% block content %}
@@ -8,28 +9,35 @@
     <p>{{ today|date:"l j F Y" }}</p>
   </div>
   <div class="actions">
-    <a class="btn" href="{% url 'patients:create' %}">تسجيل مريض جديد</a>
-    <a class="btn primary" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">حجز موعد</a>
+    {% if can.patients_edit %}<a class="btn" href="{% url 'patients:create' %}">تسجيل مريض جديد</a>{% endif %}
+    {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">حجز موعد</a>{% endif %}
+    {% if can.billing_create and not can.followups_book %}<a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a>{% endif %}
   </div>
 </div>
 
 <div class="strip">
+  {% if can.followups_view %}
   <div class="stat"><b>{{ booked_count }}</b><span>مواعيد اليوم</span></div>
   <div class="stat"><b>{{ waiting|length }}</b><span>في الانتظار</span></div>
   <div class="stat"><b>{{ with_doctor|length }}</b><span>مع الطبيب</span></div>
   <div class="stat"><b>{{ completed_count }}</b><span>تمت</span></div>
+  {% endif %}
   <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد اليوم</span></div>
   <div class="stat"><b>{{ total_patients }}</b><span>إجمالي المرضى</span></div>
-  {% if show_revenue %}<a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>{% endif %}
+  {% if can.billing_finance %}
+  <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>
+  <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات لم تُحصَّل</span></a>
+  {% endif %}
 </div>
 
-<div class="cols">
+<div class="{% if can.followups_view %}cols{% else %}stack{% endif %}">
+  {% if can.followups_view %}
   <section class="panel">
     <div class="panel-h"><h2>مواعيد اليوم</h2><a href="{% url 'followups:schedule' %}">الجدول الكامل</a></div>
     {% for f in todays_followups %}
       {% include "followups/_visit_row.html" %}
     {% empty %}
-      <div class="empty">لا توجد مواعيد اليوم.<br><a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">احجز أول موعد</a></div>
+      <div class="empty">لا توجد مواعيد اليوم.{% if can.followups_book %}<br><a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">احجز أول موعد</a>{% endif %}</div>
     {% endfor %}
   </section>
 
@@ -39,29 +47,51 @@
       <div class="box{% if waiting %} hot{% endif %}">
         <div class="box-h"><b>غرفة الانتظار</b><span class="chip info">{{ waiting|length }}</span></div>
         {% for f in waiting %}
-          <div class="item"><a href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a>
-            <span class="muted">· {% if f.waited_minutes == 0 %}وصل الآن{% elif f.waited_minutes is not None %}ينتظر منذ <span class="num">{{ f.waited_minutes }}</span> دقيقة{% else %}موعده {{ f.scheduled_at|time:"H:i" }}{% endif %}</span></div>
+          <div class="item">{% include "_patient_ref.html" with p=f.patient %}
+            <span class="muted">{% if f.waited_minutes == 0 %}وصل الآن{% elif f.waited_minutes is not None %}ينتظر منذ <span class="num">{{ f.waited_minutes }}</span> دقيقة{% else %}موعده {{ f.scheduled_at|time:"H:i" }}{% endif %}</span></div>
         {% empty %}<span class="muted">لا أحد في الانتظار</span>{% endfor %}
       </div>
       <div class="box">
         <div class="box-h"><b>مع الطبيب</b><span class="chip accent">{{ with_doctor|length }}</span></div>
         {% for f in with_doctor %}
-          <div class="item"><a href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a> <span class="muted">· {{ f.doctor.get_full_name|default:f.doctor }}</span></div>
+          <div class="item">{% include "_patient_ref.html" with p=f.patient %}<span class="muted">{{ f.doctor|person }}</span></div>
         {% empty %}<span class="muted">لا يوجد كشف الآن</span>{% endfor %}
       </div>
       <div class="box">
         <div class="box-h"><b>متأخرون ولم يحضروا</b><span class="chip bad">{{ late|length }}</span></div>
         {% for f in late %}
-          <div class="item"><a href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a> <span class="muted">· موعده <span class="num">{{ f.scheduled_at|time:"H:i" }}</span> · <span class="num">{{ f.patient.phone }}</span></span></div>
+          <div class="item">{% include "_patient_ref.html" with p=f.patient %}<span class="muted">موعده <span class="num">{{ f.scheduled_at|time:"H:i" }}</span></span></div>
         {% empty %}<span class="muted">الجميع في الموعد</span>{% endfor %}
       </div>
+      {% if can.surgeries_view %}
       <div class="box">
         <div class="box-h"><b><a href="{% url 'surgeries:list' %}" style="color:inherit">العمليات القادمة</a></b><span class="chip">{{ upcoming_surgeries|length }}</span></div>
         {% for s in upcoming_surgeries %}
-          <div class="item"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · <a href="{% url 'surgeries:detail' s.pk %}">{{ s.patient.full_name }}</a> <span class="muted">· {{ s.surgery_type.name }}</span></div>
+          <div class="item">{% include "_patient_ref.html" with p=s.patient %}<a class="muted" href="{% url 'surgeries:detail' s.pk %}"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · {{ s.surgery_type.name }}</a></div>
         {% empty %}<span class="muted">لا توجد عمليات قادمة</span>{% endfor %}
       </div>
+      {% endif %}
     </div>
   </section>
+  {% endif %}
+
+  {% if can.billing_view and open_invoices is not None %}
+  <section class="panel">
+    <div class="panel-h"><h2>فواتير عليها مستحقات</h2><a href="{% url 'billing:list' %}">كل الفواتير</a></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>الفاتورة</th><th>المريض</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for inv in open_invoices %}
+        <tr>
+          <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a><div class="muted num">{{ inv.created_at|date:"Y-m-d" }}</div></td>
+          <td>{% include "_patient_ref.html" with p=inv.patient %}</td>
+          <td class="money">{{ inv.remaining|money }}</td>
+          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

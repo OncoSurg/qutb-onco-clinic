@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load people %}
 {% load money %}
 {% block title %}فاتورة {{ invoice.invoice_number }}{% endblock %}
 {% block content %}
@@ -11,27 +12,23 @@
 <div class="head">
   <div>
     <h1>فاتورة <span class="num">{{ inv.invoice_number }}</span></h1>
-    <p>
-      <a href="{% url 'patients:detail' inv.patient_id %}">{{ inv.patient.full_name }}</a> ·
-      <span class="num">{{ inv.patient.file_number }}</span> ·
-      <span class="num">{{ inv.created_at|date:"Y-m-d" }}</span> ·
-      <span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span>
-    </p>
+    <p><span class="num">{{ inv.created_at|date:"Y-m-d" }}</span> · <span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></p>
   </div>
   <div class="actions no-print">
-    <a class="btn" href="{% url 'billing:update' inv.pk %}">تعديل البنود</a>
+    {% if can.billing_edit %}<a class="btn" href="{% url 'billing:update' inv.pk %}">تعديل البنود</a>{% endif %}
     <button class="btn" type="button" onclick="window.print()">طباعة</button>
     {% if inv.remaining_amount > 0 %}<a class="btn primary" href="#payments">تسجيل دفعة</a>{% endif %}
   </div>
 </div>
 
-{% if inv.related_surgery or inv.related_followup or inv.notes %}
 <div class="facts">
-  {% if inv.related_surgery %}<div class="fact"><span class="k">العملية</span><span class="v"><a href="{% url 'surgeries:detail' inv.related_surgery_id %}">{{ inv.related_surgery.surgery_type.name }}</a> · <span class="num">{{ inv.related_surgery.date|date:"Y-m-d" }}</span></span></div>{% endif %}
+  <div class="fact"><span class="k">اسم المريض</span><span class="v"><a href="{% url 'patients:detail' inv.patient_id %}">{{ inv.patient.full_name }}</a></span></div>
+  <div class="fact"><span class="k">رقم الملف</span><span class="v num">{{ inv.patient.file_number }}</span></div>
+  <div class="fact"><span class="k">رقم التليفون</span><span class="v num">{{ inv.patient.phone }}</span></div>
+  {% if inv.related_surgery %}<div class="fact"><span class="k">العملية</span><span class="v">{% if can.surgeries_view %}<a href="{% url 'surgeries:detail' inv.related_surgery_id %}">{{ inv.related_surgery.surgery_type.name }}</a>{% else %}{{ inv.related_surgery.surgery_type.name }}{% endif %} · <span class="num">{{ inv.related_surgery.date|date:"Y-m-d" }}</span></span></div>{% endif %}
   {% if inv.related_followup %}<div class="fact"><span class="k">المتابعة</span><span class="v num">{{ inv.related_followup.scheduled_at|date:"Y-m-d H:i" }}</span></div>{% endif %}
   {% if inv.notes %}<div class="fact"><span class="k">ملاحظات</span><span class="v">{{ inv.notes }}</span></div>{% endif %}
 </div>
-{% endif %}
 
 <section class="panel">
   <div class="panel-h"><h2>البنود</h2></div>
@@ -61,7 +58,7 @@
   </div>
 </section>
 
-{% if show_finance and breakdown %}
+{% if can.billing_finance and breakdown %}
 <section class="panel no-print">
   <div class="panel-h"><h2>توزيع المبلغ</h2><span class="muted">مبالغ تُحصَّل لصالح آخرين</span></div>
   <div class="tablewrap">
@@ -89,7 +86,7 @@
           <td class="num">{{ p.paid_at|date:"Y-m-d H:i" }}</td>
           <td class="money">{{ p.amount|money }} ج.م</td>
           <td>{{ p.get_method_display }}</td>
-          <td>{{ p.received_by.get_full_name|default:p.received_by.username|default:"—" }}</td>
+          <td>{{ p.received_by|person }}</td>
         </tr>
       {% empty %}<tr><td colspan="4" class="empty">لم تُسجَّل أي دفعة بعد.</td></tr>{% endfor %}
       </tbody>
@@ -111,6 +108,6 @@
 </form>
 {% endif %}
 
-<p class="muted" style="margin:0">أصدرها {{ inv.issued_by.get_full_name|default:inv.issued_by.username|default:"—" }} في {{ inv.created_at|date:"Y-m-d H:i" }}</p>
+<p class="muted" style="margin:0">أصدرها {{ inv.issued_by|person }} في {{ inv.created_at|date:"Y-m-d H:i" }}</p>
 {% endwith %}
 {% endblock %}

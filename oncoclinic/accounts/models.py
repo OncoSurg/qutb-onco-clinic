@@ -24,5 +24,9 @@ class User(AbstractUser):
     def is_doctor(self):
         return self.role == self.Role.DOCTOR
 
+    def can(self, capability):
+        from .permissions import has_capability
+        return has_capability(self, capability)
+
     def __str__(self):
         return f"{self.get_full_name() or self.username} ({self.get_role_display()})"

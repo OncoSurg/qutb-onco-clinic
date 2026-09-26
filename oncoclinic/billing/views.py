@@ -2,7 +2,7 @@ from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from accounts.permissions import role_required
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
@@ -30,10 +30,10 @@ def with_totals(invoices):
 
 
 def can_see_finance(user):
-    return user.is_superuser or user.role in (user.Role.ADMIN, user.Role.ACCOUNTANT)
+    return user.can("billing.finance")
 
 
-@login_required
+@role_required("billing.view")
 def invoice_list(request):
     status = request.GET.get("status", "open")
     if status not in dict(STATUS_FILTERS):
@@ -47,7 +47,8 @@ def invoice_list(request):
         invoices = invoices.filter(payment_status=Invoice.PaymentStatus.PAID)
     if q:
         invoices = invoices.filter(
-            Q(invoice_number__icontains=q) | Q(patient__full_name__icontains=q) | Q(patient__file_number__icontains=q)
+            Q(invoice_number__icontains=q) | Q(patient__full_name__icontains=q)
+            | Q(patient__file_number__icontains=q) | Q(patient__phone__icontains=q)
         )
     invoices = invoices.order_by("-created_at")
 
@@ -85,7 +86,7 @@ def _source(request):
     return patient, surgery, followup
 
 
-@login_required
+@role_required("billing.create")
 def invoice_create(request):
     patient, surgery, followup = _source(request)
     initial = {"patient": patient and patient.pk,
@@ -111,7 +112,7 @@ def invoice_create(request):
     return render(request, "billing/form.html", {"form": form, "formset": formset, "surgery": surgery})
 
 
-@login_required
+@role_required("billing.edit")
 def invoice_update(request, pk):
     invoice = get_object_or_404(Invoice.objects.select_related("patient"), pk=pk)
     FormSet = item_formset(extra=2)
@@ -131,7 +132,7 @@ def invoice_update(request, pk):
     return render(request, "billing/form.html", {"form": form, "formset": formset, "invoice": invoice})
 
 
-@login_required
+@role_required("billing.view")
 def invoice_detail(request, pk):
     invoice = get_object_or_404(
         Invoice.objects.select_related("patient", "related_surgery__surgery_type", "related_followup", "issued_by"),
@@ -149,7 +150,7 @@ def invoice_detail(request, pk):
     })
 
 
-@login_required
+@role_required("billing.create")
 @require_POST
 def payment_add(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)

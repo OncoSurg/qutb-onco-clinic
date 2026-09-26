@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+{% load people %}<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -79,6 +79,10 @@ tbody tr:last-child td{border-bottom:0}
 tr.rowlink{cursor:pointer} tr.rowlink:hover{background:var(--surface-2)}
 td a.name{font-weight:600;color:var(--ink);text-decoration:none}
 td a.name:hover{text-decoration:underline}
+a.name{font-weight:600;color:var(--ink);text-decoration:none}
+a.name:hover{text-decoration:underline}
+.pref{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.inline .pref,.head .pref{display:inline;margin-inline-start:8px}
 
 .chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:500;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
 .chip.accent,.chip.IN_CONSULTATION{background:var(--accent-soft);color:var(--accent)}
@@ -184,14 +188,14 @@ tfoot td{font-weight:600;border-top:2px solid var(--line)}
   <nav>
     <a href="{% url 'dashboard-home' %}" {% if request.resolver_match.url_name == 'dashboard-home' %}class="on"{% endif %}>لوحة التحكم</a>
     <a href="{% url 'patients:list' %}" {% if ns == 'patients' %}class="on"{% endif %}>المرضى</a>
-    <a href="{% url 'followups:schedule' %}" {% if ns == 'followups' %}class="on"{% endif %}>المواعيد</a>
-    <a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>
-    <a href="{% url 'billing:list' %}" {% if ns == 'billing' %}class="on"{% endif %}>الفواتير</a>
+    {% if can.followups_view %}<a href="{% url 'followups:schedule' %}" {% if ns == 'followups' %}class="on"{% endif %}>المواعيد</a>{% endif %}
+    {% if can.surgeries_view %}<a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>{% endif %}
+    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' %}class="on"{% endif %}>الفواتير</a>{% endif %}
     {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
   </nav>
   {% endwith %}
   <div class="who">
-    <span>{{ user.get_full_name|default:user.username }} · {{ user.get_role_display }}</span>
+    <span>{{ user|person }} · {{ user.get_role_display }}</span>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">تسجيل الخروج</button></form>
   </div>
   {% endif %}

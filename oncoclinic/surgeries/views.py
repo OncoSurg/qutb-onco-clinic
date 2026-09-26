@@ -3,7 +3,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-from django.contrib.auth.decorators import login_required
+from accounts.permissions import role_required
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -19,7 +19,7 @@ from .models import Surgery
 PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "الكل")]
 
 
-@login_required
+@role_required("surgeries.view")
 def surgery_list(request):
     """Surgery log: upcoming / past, search by patient or surgery type, filter by lead surgeon."""
     period = request.GET.get("period", "upcoming")
@@ -39,7 +39,7 @@ def surgery_list(request):
     if q:
         surgeries = surgeries.filter(
             Q(patient__full_name__icontains=q) | Q(patient__file_number__icontains=q)
-            | Q(surgery_type__name__icontains=q)
+            | Q(patient__phone__icontains=q) | Q(surgery_type__name__icontains=q)
         )
     if surgeon.isdigit():
         surgeries = surgeries.filter(Q(lead_surgeon_id=surgeon) | Q(assistant_surgeons__id=surgeon)).distinct()
@@ -59,7 +59,7 @@ def surgery_list(request):
     })
 
 
-@login_required
+@role_required("surgeries.edit")
 def surgery_create(request):
     initial = {}
     patient_id = request.GET.get("patient", "")
@@ -79,7 +79,7 @@ def surgery_create(request):
     return render(request, "surgeries/form.html", {"form": form})
 
 
-@login_required
+@role_required("surgeries.edit")
 def surgery_update(request, pk):
     surgery = get_object_or_404(Surgery.objects.select_related("patient"), pk=pk)
     form = SurgeryForm(request.POST or None, instance=surgery)
@@ -90,7 +90,7 @@ def surgery_update(request, pk):
     return render(request, "surgeries/form.html", {"form": form, "surgery": surgery})
 
 
-@login_required
+@role_required("surgeries.view")
 def surgery_detail(request, pk):
     surgery = get_object_or_404(
         Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon"), pk=pk
@@ -105,7 +105,7 @@ def surgery_detail(request, pk):
     })
 
 
-@login_required
+@role_required("surgeries.edit")
 @require_POST
 def attachment_upload(request, pk):
     surgery = get_object_or_404(Surgery, pk=pk)

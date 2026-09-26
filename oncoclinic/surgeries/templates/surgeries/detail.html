@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load people %}
 {% load money %}
 {% block title %}{{ surgery.surgery_type.name }} · {{ surgery.patient.full_name }}{% endblock %}
 {% block content %}
@@ -6,26 +7,25 @@
 <div class="head">
   <div>
     <h1>{{ s.surgery_type.name }}</h1>
-    <p>
-      <a href="{% url 'patients:detail' s.patient_id %}">{{ s.patient.full_name }}</a> ·
-      <span class="num">{{ s.patient.file_number }}</span> ·
+    <p class="inline">
+      {% include "_patient_ref.html" with p=s.patient %} ·
       <span class="num">{{ s.date|date:"Y-m-d H:i" }}</span> ({{ s.date|date:"l" }}) ·
       {% include "surgeries/_outcome.html" %}
     </p>
   </div>
   <div class="actions">
-    <a class="btn" href="{% url 'surgeries:update' s.pk %}">تعديل العملية</a>
-    <a class="btn primary" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">حجز متابعة بعد العملية</a>
+    {% if can.surgeries_edit %}<a class="btn" href="{% url 'surgeries:update' s.pk %}">تعديل العملية</a>{% endif %}
+    {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">حجز متابعة بعد العملية</a>{% endif %}
   </div>
 </div>
 
 {% if not s.is_upcoming and not s.outcome %}
-<div class="msg error">العملية تمت ولم تُسجَّل نتيجتها بعد. <a href="{% url 'surgeries:update' s.pk %}">سجِّل النتيجة</a></div>
+<div class="msg error">العملية تمت ولم تُسجَّل نتيجتها بعد.{% if can.surgeries_edit %} <a href="{% url 'surgeries:update' s.pk %}">سجِّل النتيجة</a>{% endif %}</div>
 {% endif %}
 
 <div class="facts">
-  <div class="fact"><span class="k">الجراح الرئيسي</span><span class="v">{{ s.lead_surgeon.get_full_name|default:s.lead_surgeon.username|default:"—" }}</span></div>
-  <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a.get_full_name|default:a.username }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
+  <div class="fact"><span class="k">الجراح الرئيسي</span><span class="v">{{ s.lead_surgeon|person }}</span></div>
+  <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a|person }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
   <div class="fact"><span class="k">طبيب التخدير</span><span class="v">{{ s.anesthesiologist|default:"—" }}</span></div>
   <div class="fact"><span class="k">نوع التخدير</span><span class="v">{{ s.get_anesthesia_type_display }}</span></div>
   <div class="fact"><span class="k">مدة العملية</span><span class="v"><span class="num">{{ s.duration_minutes }}</span> دقيقة</span></div>
@@ -42,14 +42,14 @@
 
 <div class="cols">
   <section class="panel">
-    <div class="panel-h"><h2>المتابعات المرتبطة</h2><a class="btn sm" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">+ حجز متابعة</a></div>
+    <div class="panel-h"><h2>المتابعات المرتبطة</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">+ حجز متابعة</a>{% endif %}</div>
     <div class="tablewrap"><table>
       <thead><tr><th>الموعد</th><th>الطبيب</th><th>الحالة</th><th></th></tr></thead>
       <tbody>
       {% for f in followups %}
         <tr>
           <td class="num">{{ f.scheduled_at|date:"Y-m-d H:i" }}</td>
-          <td>{{ f.doctor.get_full_name|default:f.doctor.username|default:"—" }}</td>
+          <td>{{ f.doctor|person }}</td>
           <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
           <td><a href="{% url 'followups:update' f.pk %}">فتح</a></td>
         </tr>
@@ -58,8 +58,9 @@
     </table></div>
   </section>
 
+  {% if can.billing_view %}
   <section class="panel">
-    <div class="panel-h"><h2>الفواتير</h2><a class="btn sm" href="{% url 'billing:create' %}?surgery={{ s.pk }}">+ فاتورة العملية</a></div>
+    <div class="panel-h"><h2>الفواتير</h2>{% if can.billing_create %}<a class="btn sm" href="{% url 'billing:create' %}?surgery={{ s.pk }}">+ فاتورة العملية</a>{% endif %}</div>
     <div class="tablewrap"><table>
       <thead><tr><th>رقم الفاتورة</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
       <tbody>
@@ -74,6 +75,7 @@
       </tbody>
     </table></div>
   </section>
+  {% endif %}
 </div>
 
 <section class="panel" id="attachments">
@@ -87,6 +89,7 @@
     </tbody>
   </table></div>
 </section>
+{% if can.surgeries_edit %}
 <form method="post" action="{% url 'surgeries:attachment-upload' s.pk %}" enctype="multipart/form-data" class="stack">
   {% csrf_token %}
   <fieldset>
@@ -98,5 +101,6 @@
     <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">رفع المرفق</button></div>
   </fieldset>
 </form>
+{% endif %}
 {% endwith %}
 {% endblock %}

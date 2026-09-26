@@ -2,7 +2,7 @@ from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from accounts.permissions import role_required
 from django.core.paginator import Paginator
 from django.db.models import Min, Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -22,19 +22,21 @@ UPCOMING_STATUSES = [
 ]
 
 
-@login_required
+@role_required("patients.view")
 def patient_list(request):
     """Patient list with quick search (name, file number, phone, national ID, oncologist, diagnosis)."""
+    medical = request.user.can("patients.medical")
     q = request.GET.get("q", "").strip()
-    status = request.GET.get("status", "")
+    status = request.GET.get("status", "") if medical else ""
 
     patients = Patient.objects.all()
     if q:
-        patients = patients.filter(
-            Q(full_name__icontains=q) | Q(file_number__icontains=q) | Q(phone__icontains=q)
-            | Q(national_id__icontains=q) | Q(treating_oncologist__icontains=q)
-            | Q(tumor_type__icontains=q) | Q(tumor_location__icontains=q)
-        )
+        match = (Q(full_name__icontains=q) | Q(file_number__icontains=q) | Q(phone__icontains=q)
+                 | Q(national_id__icontains=q))
+        if medical:  # searching by diagnosis would reveal medical data to non-clinical roles
+            match |= (Q(treating_oncologist__icontains=q) | Q(tumor_type__icontains=q)
+                      | Q(tumor_location__icontains=q))
+        patients = patients.filter(match)
     if status:
         patients = patients.filter(current_status=status)
     patients = patients.annotate(
@@ -56,7 +58,7 @@ def patient_list(request):
     })
 
 
-@login_required
+@role_required("patients.edit")
 def patient_create(request):
     form = PatientForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
@@ -68,7 +70,7 @@ def patient_create(request):
     return render(request, "patients/form.html", {"form": form})
 
 
-@login_required
+@role_required("patients.edit")
 def patient_update(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
     form = PatientForm(request.POST or None, instance=patient)
@@ -79,20 +81,22 @@ def patient_update(request, pk):
     return render(request, "patients/form.html", {"form": form, "patient": patient})
 
 
+# (key, label, capability needed to see the tab)
 TABS = [
-    ("overview", "الملف الطبي"),
-    ("followups", "المتابعات"),
-    ("surgeries", "العمليات"),
-    ("attachments", "المرفقات"),
-    ("invoices", "الفواتير"),
+    ("overview", "الملف الطبي", "patients.view"),
+    ("followups", "المتابعات", "followups.view"),
+    ("surgeries", "العمليات", "surgeries.view"),
+    ("attachments", "المرفقات", "patients.medical"),
+    ("invoices", "الفواتير", "billing.view"),
 ]
 
 
-@login_required
+@role_required("patients.view")
 def patient_detail(request, pk):
     patient = get_object_or_404(Patient.objects.select_related("registered_by"), pk=pk)
+    allowed = [(key, label) for key, label, cap in TABS if request.user.can(cap)]
     tab = request.GET.get("tab", "overview")
-    if tab not in dict(TABS):
+    if tab not in dict(allowed):
         tab = "overview"
 
     followups = patient.followups.select_related("doctor", "related_surgery__surgery_type")
@@ -111,18 +115,24 @@ def patient_detail(request, pk):
     return render(request, "patients/detail.html", {
         "patient": patient,
         "tab": tab,
-        "tabs": [(key, label, counts.get(key)) for key, label in TABS],
+        "tabs": [
+            (key, "البيانات الأساسية" if key == "overview" and not request.user.can("patients.medical") else label,
+             counts.get(key))
+            for key, label in allowed
+        ],
         "followups": followups,
         "surgeries": surgeries,
         "invoices": invoices,
         "attachments": attachments,
         "attachment_form": PatientAttachmentForm(),
         "next_visit": next_visit,
-        "outstanding": sum((inv.remaining for inv in invoices), Decimal("0")),
+        "outstanding": (
+            sum((inv.remaining for inv in invoices), Decimal("0")) if request.user.can("billing.view") else 0
+        ),
     })
 
 
-@login_required
+@role_required("patients.medical")
 @require_POST
 def attachment_upload(request, pk):
     patient = get_object_or_404(Patient, pk=pk)

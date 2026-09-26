@@ -4,7 +4,7 @@
 <div class="head">
   <div>
     <h1>{% if invoice %}تعديل الفاتورة <span class="num">{{ invoice.invoice_number }}</span>{% else %}فاتورة جديدة{% endif %}</h1>
-    <p>{% if surgery %}فاتورة عملية {{ surgery.surgery_type.name }} · {{ surgery.date|date:"Y-m-d" }}. البنود التي بلا سعر اختيارية: اكتب المبلغ إن وُجد، أو اتركها فارغة.{% elif invoice %}<a href="{% url 'patients:detail' invoice.patient_id %}">{{ invoice.patient }}</a>{% else %}اختر المريض ثم أضف البنود{% endif %}</p>
+    <p>{% if surgery %}فاتورة عملية {{ surgery.surgery_type.name }} · {{ surgery.date|date:"Y-m-d" }}. البنود التي بلا سعر اختيارية: اكتب المبلغ إن وُجد، أو اتركها فارغة.{% elif invoice %}<span class="inline">{% include "_patient_ref.html" with p=invoice.patient %}</span>{% else %}اختر المريض ثم أضف البنود{% endif %}</p>
   </div>
 </div>
 

@@ -1,7 +1,7 @@
 from datetime import datetime, time, timedelta
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from accounts.permissions import role_required
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -35,7 +35,7 @@ def annotate_waiting(followups, now=None):
     return followups
 
 
-@login_required
+@role_required("followups.view")
 def schedule(request):
     """Appointment schedule, day or week view (the week starts on Saturday)."""
     view = "week" if request.GET.get("view") == "week" else "day"
@@ -71,7 +71,7 @@ def schedule(request):
     return render(request, "followups/schedule.html", ctx)
 
 
-@login_required
+@role_required("followups.book")
 def followup_create(request):
     initial = {}
     patient_id = request.GET.get("patient")
@@ -86,7 +86,7 @@ def followup_create(request):
     if request.user.is_doctor():
         initial["doctor"] = request.user.pk
 
-    form = FollowUpForm(request.POST or None, initial=initial)
+    form = FollowUpForm(request.POST or None, initial=initial, clinical=request.user.can("followups.clinical"))
     if request.method == "POST" and form.is_valid():
         followup = form.save(commit=False)
         if followup.status == Status.CHECKED_IN:
@@ -98,11 +98,11 @@ def followup_create(request):
     return render(request, "followups/form.html", {"form": form})
 
 
-@login_required
+@role_required("followups.book")
 def followup_update(request, pk):
     followup = get_object_or_404(FollowUp.objects.select_related("patient"), pk=pk)
     previous_status = followup.status
-    form = FollowUpForm(request.POST or None, instance=followup)
+    form = FollowUpForm(request.POST or None, instance=followup, clinical=request.user.can("followups.clinical"))
     if request.method == "POST" and form.is_valid():
         followup = form.save(commit=False)
         if followup.status == Status.CHECKED_IN and previous_status != Status.CHECKED_IN:
@@ -113,7 +113,7 @@ def followup_update(request, pk):
     return render(request, "followups/form.html", {"form": form, "followup": followup})
 
 
-@login_required
+@role_required("followups.book")
 @require_POST
 def set_status(request, pk):
     """Quick status change from the day schedule or the dashboard."""

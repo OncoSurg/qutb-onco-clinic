@@ -4,9 +4,9 @@
 <div class="head">
   <div>
     <h1>{% if followup %}موعد متابعة{% else %}حجز موعد جديد{% endif %}</h1>
-    {% if followup %}<p><a href="{% url 'patients:detail' followup.patient_id %}">{{ followup.patient }}</a></p>{% endif %}
+    {% if followup %}<p>{% include "_patient_ref.html" with p=followup.patient %}</p>{% endif %}
   </div>
-  {% if followup %}<div class="actions"><a class="btn" href="{% url 'billing:create' %}?followup={{ followup.pk }}">إصدار فاتورة الكشف</a></div>{% endif %}
+  {% if followup and can.billing_create %}<div class="actions"><a class="btn" href="{% url 'billing:create' %}?followup={{ followup.pk }}">إصدار فاتورة الكشف</a></div>{% endif %}
 </div>
 
 <form method="post" class="stack" novalidate>
@@ -20,8 +20,10 @@
       {% include "_field.html" with field=form.scheduled_at %}
       {% include "_field.html" with field=form.status %}
       {% include "_field.html" with field=form.related_surgery %}
+      {% if not can.followups_clinical %}{% include "_field.html" with field=form.next_followup_date %}{% endif %}
     </div>
   </fieldset>
+  {% if can.followups_clinical %}
   <fieldset>
     <legend>محضر الزيارة</legend>
     <div class="grid">
@@ -33,6 +35,7 @@
       {% include "_field.html" with field=form.next_followup_date %}
     </div>
   </fieldset>
+  {% endif %}
   <div class="actions">
     <button class="btn primary" type="submit">{% if followup %}حفظ الموعد{% else %}حجز الموعد{% endif %}</button>
     <a class="btn" href="{% if followup %}{% url 'patients:detail' followup.patient_id %}{% else %}{% url 'followups:schedule' %}{% endif %}">إلغاء</a>

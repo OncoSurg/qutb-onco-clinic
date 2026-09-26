@@ -15,9 +15,22 @@ class SurgeryTypeAdmin(admin.ModelAdmin):
 
 @admin.register(Surgery)
 class SurgeryAdmin(admin.ModelAdmin):
-    list_display = ("patient", "surgery_type", "date", "lead_surgeon", "outcome")
+    list_display = ("patient_name", "file_number", "phone", "surgery_type", "date", "lead_surgeon", "outcome")
     list_filter = ("outcome", "anesthesia_type")
-    search_fields = ("patient__full_name", "patient__file_number")
+    search_fields = ("patient__full_name", "patient__file_number", "patient__phone")
+    list_select_related = ("patient", "surgery_type", "lead_surgeon")
+
+    @admin.display(description="المريض", ordering="patient__full_name")
+    def patient_name(self, obj):
+        return obj.patient.full_name
+
+    @admin.display(description="رقم الملف", ordering="patient__file_number")
+    def file_number(self, obj):
+        return obj.patient.file_number
+
+    @admin.display(description="التليفون")
+    def phone(self, obj):
+        return obj.patient.phone
     inlines = [SurgeryAttachmentInline]
     autocomplete_fields = ["patient"]
 

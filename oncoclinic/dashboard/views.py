@@ -8,7 +8,8 @@ from patients.models import Patient
 from followups.models import FollowUp
 from followups.views import annotate_waiting
 from surgeries.models import Surgery
-from billing.models import Payment
+from billing.models import Invoice, Payment
+from billing.views import with_totals
 
 Status = FollowUp.VisitStatus
 
@@ -43,9 +44,13 @@ def home(request):
         "upcoming_surgeries": Surgery.objects.filter(date__gte=now)
             .select_related("patient", "surgery_type", "lead_surgeon").order_by("date")[:10],
         "total_patients": Patient.objects.count(),
-        "show_revenue": user.is_superuser or user.role in (user.Role.ADMIN, user.Role.ACCOUNTANT),
-        # Money actually collected today (payments), not invoices issued today
-        "today_revenue": Payment.objects.filter(paid_at__date=today)
-            .aggregate(total=Sum("amount"))["total"] or 0,
+        "open_invoices": None,
     }
+    if user.can("billing.view"):
+        open_qs = with_totals(Invoice.objects.exclude(payment_status=Invoice.PaymentStatus.PAID))
+        context["open_invoices"] = open_qs.select_related("patient").order_by("-created_at")[:10]
+    if user.can("billing.finance"):
+        # Money actually collected today (payments), not invoices issued today
+        context["today_revenue"] = Payment.objects.filter(paid_at__date=today).aggregate(s=Sum("amount"))["s"] or 0
+        context["outstanding"] = open_qs.aggregate(s=Sum("remaining"))["s"] or 0
     return render(request, "dashboard/home.html", context)

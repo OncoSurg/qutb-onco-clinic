@@ -19,9 +19,23 @@ class ConsultationPriceAdmin(admin.ModelAdmin):
 
 @admin.register(Invoice)
 class InvoiceAdmin(admin.ModelAdmin):
-    list_display = ("invoice_number", "patient", "total_amount", "amount_paid", "remaining_amount", "payment_status")
+    list_display = ("invoice_number", "patient_name", "file_number", "phone",
+                    "total_amount", "amount_paid", "remaining_amount", "payment_status")
     list_filter = ("payment_status", "payment_method")
-    search_fields = ("invoice_number", "patient__full_name")
+    search_fields = ("invoice_number", "patient__full_name", "patient__file_number", "patient__phone")
+    list_select_related = ("patient",)
+
+    @admin.display(description="المريض", ordering="patient__full_name")
+    def patient_name(self, obj):
+        return obj.patient.full_name
+
+    @admin.display(description="رقم الملف", ordering="patient__file_number")
+    def file_number(self, obj):
+        return obj.patient.file_number
+
+    @admin.display(description="التليفون")
+    def phone(self, obj):
+        return obj.patient.phone
     inlines = [InvoiceItemInline, PaymentInline]
     # Paid amount and status are derived from the Payment rows
     readonly_fields = ("invoice_number", "amount_paid", "payment_status")

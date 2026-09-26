@@ -1,13 +1,12 @@
-<div class="visit{% if f.status == 'CANCELLED' or f.status == 'NO_SHOW' %} dim{% endif %}">
+{% load people %}<div class="visit{% if f.status == 'CANCELLED' or f.status == 'NO_SHOW' %} dim{% endif %}">
   <div class="t num">{{ f.scheduled_at|time:"H:i" }}</div>
   <div>
-    <a class="name" style="font-weight:600;color:var(--ink);text-decoration:none" href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a>
+    {% include "_patient_ref.html" with p=f.patient %}
     <div class="meta">
-      <span class="num">{{ f.patient.file_number }}</span>
-      {% if f.doctor %}<span>{{ f.doctor.get_full_name|default:f.doctor.username }}</span>{% endif %}
+      {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
       {% if f.waited_minutes == 0 %}<span class="chip info">وصل الآن</span>{% elif f.waited_minutes is not None %}<span class="chip info">ينتظر <span class="num">{{ f.waited_minutes }}</span> د</span>{% endif %}
-      <a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>
+      {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}
     </div>
   </div>
-  {% include "_status_form.html" %}
+  {% if can.followups_book %}{% include "_status_form.html" %}{% else %}<span class="chip {{ f.status }}">{{ f.get_status_display }}</span>{% endif %}
 </div>

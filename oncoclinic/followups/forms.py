@@ -26,8 +26,14 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
             "recommendations": forms.Textarea(attrs={"rows": 2}),
         }
 
-    def __init__(self, *args, **kwargs):
+    CLINICAL_FIELDS = ["visit_notes", "requested_tests", "results", "recommendations", "patient_trend"]
+
+    def __init__(self, *args, clinical=True, **kwargs):
         super().__init__(*args, **kwargs)
+        if not clinical:
+            # Removed fields are neither shown nor saved, so existing notes stay untouched
+            for name in self.CLINICAL_FIELDS:
+                del self.fields[name]
         User = get_user_model()
         self.fields["doctor"].queryset = User.objects.filter(role=User.Role.DOCTOR, is_active=True)
         self.fields["patient"].queryset = self.fields["patient"].queryset.order_by("full_name")

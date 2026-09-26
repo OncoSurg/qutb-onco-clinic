@@ -7,10 +7,10 @@
     <h1>الفواتير</h1>
     <p>{{ page.paginator.count }} فاتورة</p>
   </div>
-  <div class="actions"><a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a></div>
+  {% if can.billing_create %}<div class="actions"><a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a></div>{% endif %}
 </div>
 
-{% if show_finance %}
+{% if can.billing_finance %}
 <div class="strip">
   <div class="stat"><b class="money">{{ collected_today|money }}</b><span>ج.م محصَّل اليوم</span></div>
   <div class="stat"><b class="money">{{ collected_month|money }}</b><span>ج.م محصَّل هذا الشهر</span></div>
@@ -26,7 +26,7 @@
 
 <form method="get" class="toolbar">
   <input type="hidden" name="status" value="{{ status }}">
-  <input type="search" name="q" value="{{ q }}" placeholder="بحث برقم الفاتورة أو اسم المريض أو رقم الملف" aria-label="بحث">
+  <input type="search" name="q" value="{{ q }}" placeholder="بحث برقم الفاتورة أو اسم المريض أو رقم الملف أو التليفون" aria-label="بحث">
   <button class="btn" type="submit">بحث</button>
   {% if q %}<a href="?status={{ status }}">مسح البحث</a>{% endif %}
 </form>
@@ -40,7 +40,7 @@
         <tr>
           <td><a class="name num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
           <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
-          <td><a href="{% url 'patients:detail' inv.patient_id %}">{{ inv.patient.full_name }}</a><div class="muted num">{{ inv.patient.file_number }}</div></td>
+          <td>{% include "_patient_ref.html" with p=inv.patient %}</td>
           <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}متابعة{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="money">{{ inv.total|money }}</td>
           <td class="money">{{ inv.amount_paid|money }}</td>

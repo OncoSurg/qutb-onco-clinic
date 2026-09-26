@@ -4,7 +4,7 @@
 <div class="head">
   <div>
     <h1>{% if surgery %}تعديل بيانات العملية{% else %}تسجيل عملية جراحية{% endif %}</h1>
-    {% if surgery %}<p>{{ surgery.surgery_type.name }} · <a href="{% url 'patients:detail' surgery.patient_id %}">{{ surgery.patient }}</a></p>{% endif %}
+    {% if surgery %}<p>{{ surgery.surgery_type.name }} · <span class="inline">{% include "_patient_ref.html" with p=surgery.patient %}</span></p>{% endif %}
   </div>
 </div>
 

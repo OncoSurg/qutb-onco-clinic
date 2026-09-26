@@ -48,7 +48,11 @@ Last updated 2026-09-26.
   - Patient detail shows outstanding balance; invoices tab, surgery page and follow-up page link to billing.
 - Test server note: `runserver --noreload` caches templates; restart it after template edits. `run_clinic.bat` uses autoreload.
 - `.gitignore` in project root (sqlite, media, .env, venv).
-- **Next step:** role-based access in views and navbar (roadmap item 6).
+- Roles (`accounts/permissions.py`): one `CAPABILITIES` table (`patients.view/edit/medical`, `followups.view/book/clinical`, `surgeries.view/edit`, `billing.view/create/edit/finance`). Views use `@role_required("cap")` (replaces `@login_required`; 403 → `templates/403.html`). Templates use `can.<cap_with_underscores>` from `accounts.context_processors.capabilities`; code uses `user.can("cap")`. Accountant sees no medical data (also not via search or status filter); reception gets `FollowUpForm(clinical=False)` so visit notes are neither shown nor saved. Change who-can-do-what only in `CAPABILITIES`.
+- Patient identity rule (user requirement): patient name, file number and phone appear on every invoice and every list/table that shows a patient. Use `{% include "_patient_ref.html" with p=... %}`; patient dropdowns get it via `ArabicEmptyLabelMixin` (`patient_label`); admin lists have name/file/phone columns and phone search.
+- `{% load people %}{{ user|person }}` for user display names (safe when the FK is null). Don't use `x.get_full_name|default:x.username` (crashes when x is None).
+- Tests: `python manage.py test accounts` (role × page matrix, medical-data hiding, reception can't change visit notes, doctor can't post payments, patient identity on every list). All pass 2026-09-26.
+- **Next step:** roadmap complete. Candidates: financial reports (daily/monthly, Excel/PDF export), SMS/WhatsApp reminders (`FollowUp.reminder_sent`), payouts ledger for anesthesiologist/assistants, deployment (PostgreSQL, HTTPS).
 
 ## Roadmap
 1. ~~Patient registration, list and detail templates.~~ Done.
@@ -56,7 +60,7 @@ Last updated 2026-09-26.
 3. ~~Follow-ups screens: appointments and visits calendar/list.~~ Done.
 4. ~~Billing screens: invoice, partial payments, outstanding balance per patient.~~ Done, plus anesthesiologist/assistant fees, anesthesia, equipment rental and supplies items.
 5. ~~Dashboard: today's appointments, surgeries, and payments collected.~~ Done.
-6. Role-based access in views and navbar (per role).
+6. ~~Role-based access in views and navbar (per role).~~ Done.
 
 ## Working rules
 - After model changes, run `makemigrations` and `migrate`, then `runserver` and check the page before reporting done.
