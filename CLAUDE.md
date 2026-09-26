@@ -1,4 +1,4 @@
-﻿# Qutb Onco Clinic
+# Qutb Onco Clinic
 
 Clinic management system for Dr. Yasser Qutb's oncology surgery clinic (surgical oncology and surgical endoscopy), Beni Suef, Egypt.
 
