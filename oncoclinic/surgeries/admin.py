@@ -1,0 +1,26 @@
+from django.contrib import admin
+from .models import SurgeryType, Surgery, SurgeryAttachment
+
+
+class SurgeryAttachmentInline(admin.TabularInline):
+    model = SurgeryAttachment
+    extra = 1
+
+
+@admin.register(SurgeryType)
+class SurgeryTypeAdmin(admin.ModelAdmin):
+    list_display = ("name", "default_price", "is_active")
+    list_filter = ("is_active",)
+
+
+@admin.register(Surgery)
+class SurgeryAdmin(admin.ModelAdmin):
+    list_display = ("patient", "surgery_type", "date", "lead_surgeon", "outcome")
+    list_filter = ("outcome", "anesthesia_type")
+    search_fields = ("patient__full_name", "patient__file_number")
+    inlines = [SurgeryAttachmentInline]
+    autocomplete_fields = ["patient"]
+
+
+admin.site.site_header = "عيادة قطب للأورام - لوحة الإدارة"
+admin.site.site_title = "عيادة قطب للأورام"

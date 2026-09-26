@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}لوحة التحكم{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>لوحة التحكم</h1>
+    <p>{{ today|date:"l j F Y" }}</p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'patients:create' %}">تسجيل مريض جديد</a>
+    <a class="btn primary" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">حجز موعد</a>
+  </div>
+</div>
+
+<div class="strip">
+  <div class="stat"><b>{{ booked_count }}</b><span>مواعيد اليوم</span></div>
+  <div class="stat"><b>{{ waiting|length }}</b><span>في الانتظار</span></div>
+  <div class="stat"><b>{{ with_doctor|length }}</b><span>مع الطبيب</span></div>
+  <div class="stat"><b>{{ completed_count }}</b><span>تمت</span></div>
+  <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد اليوم</span></div>
+  <div class="stat"><b>{{ total_patients }}</b><span>إجمالي المرضى</span></div>
+  {% if show_revenue %}<div class="stat"><b>{{ today_revenue }}</b><span>إيرادات اليوم</span></div>{% endif %}
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>مواعيد اليوم</h2><a href="{% url 'followups:schedule' %}">الجدول الكامل</a></div>
+    {% for f in todays_followups %}
+      {% include "followups/_visit_row.html" %}
+    {% empty %}
+      <div class="empty">لا توجد مواعيد اليوم.<br><a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">احجز أول موعد</a></div>
+    {% endfor %}
+  </section>
+
+  <section class="panel">
+    <div class="panel-h"><h2>حركة العيادة الآن</h2></div>
+    <div class="flow">
+      <div class="box{% if waiting %} hot{% endif %}">
+        <div class="box-h"><b>غرفة الانتظار</b><span class="chip info">{{ waiting|length }}</span></div>
+        {% for f in waiting %}
+          <div class="item"><a href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a>
+            <span class="muted">· {% if f.waited_minutes == 0 %}وصل الآن{% elif f.waited_minutes is not None %}ينتظر منذ <span class="num">{{ f.waited_minutes }}</span> دقيقة{% else %}موعده {{ f.scheduled_at|time:"H:i" }}{% endif %}</span></div>
+        {% empty %}<span class="muted">لا أحد في الانتظار</span>{% endfor %}
+      </div>
+      <div class="box">
+        <div class="box-h"><b>مع الطبيب</b><span class="chip accent">{{ with_doctor|length }}</span></div>
+        {% for f in with_doctor %}
+          <div class="item"><a href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a> <span class="muted">· {{ f.doctor.get_full_name|default:f.doctor }}</span></div>
+        {% empty %}<span class="muted">لا يوجد كشف الآن</span>{% endfor %}
+      </div>
+      <div class="box">
+        <div class="box-h"><b>متأخرون ولم يحضروا</b><span class="chip bad">{{ late|length }}</span></div>
+        {% for f in late %}
+          <div class="item"><a href="{% url 'patients:detail' f.patient_id %}">{{ f.patient.full_name }}</a> <span class="muted">· موعده <span class="num">{{ f.scheduled_at|time:"H:i" }}</span> · <span class="num">{{ f.patient.phone }}</span></span></div>
+        {% empty %}<span class="muted">الجميع في الموعد</span>{% endfor %}
+      </div>
+      <div class="box">
+        <div class="box-h"><b>العمليات القادمة</b><span class="chip">{{ upcoming_surgeries|length }}</span></div>
+        {% for s in upcoming_surgeries %}
+          <div class="item"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · <a href="{% url 'patients:detail' s.patient_id %}">{{ s.patient.full_name }}</a> <span class="muted">· {{ s.surgery_type.name }}</span></div>
+        {% empty %}<span class="muted">لا توجد عمليات قادمة</span>{% endfor %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

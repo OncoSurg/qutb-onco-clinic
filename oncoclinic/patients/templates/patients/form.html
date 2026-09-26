@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{% if patient %}تعديل {{ patient.full_name }}{% else %}تسجيل مريض{% endif %}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{% if patient %}تعديل بيانات المريض{% else %}تسجيل مريض جديد{% endif %}</h1>
+    <p>{% if patient %}<span class="num">{{ patient.file_number }}</span> · {{ patient.full_name }}{% else %}يُنشأ رقم الملف تلقائيًا عند الحفظ{% endif %}</p>
+  </div>
+</div>
+
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% for title, fields in form.sections %}
+  <fieldset>
+    <legend>{{ title }}</legend>
+    <div class="grid">
+      {% for field in fields %}{% include "_field.html" %}{% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="actions">
+    <button class="btn primary" type="submit">{% if patient %}حفظ التعديلات{% else %}تسجيل المريض{% endif %}</button>
+    <a class="btn" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">إلغاء</a>
+  </div>
+</form>
+{% endblock %}

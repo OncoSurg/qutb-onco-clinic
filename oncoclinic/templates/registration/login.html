@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}تسجيل الدخول{% endblock %}
+{% block content %}
+<div style="max-width:380px;width:100%;margin:40px auto 0">
+  <form method="post" class="stack">
+    {% csrf_token %}
+    <fieldset>
+      <legend>تسجيل الدخول</legend>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        {% if form.non_field_errors %}<div class="msg error">اسم المستخدم أو كلمة المرور غير صحيحة. حاول مرة أخرى.</div>{% endif %}
+        {% include "_field.html" with field=form.username %}
+        {% include "_field.html" with field=form.password %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn primary" type="submit">دخول</button>
+      </div>
+    </fieldset>
+  </form>
+</div>
+{% endblock %}

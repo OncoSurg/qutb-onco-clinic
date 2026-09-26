@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}{{ patient.full_name }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{{ patient.full_name }}</h1>
+    <p>
+      <span class="num">{{ patient.file_number }}</span> ·
+      {{ patient.get_gender_display }} · <span class="num">{{ patient.age }}</span> سنة ·
+      <span class="num">{{ patient.phone }}</span> ·
+      <span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display }}</span>
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'patients:update' patient.pk %}">تعديل البيانات</a>
+    <a class="btn primary" href="{% url 'followups:create' %}?patient={{ patient.pk }}">حجز موعد</a>
+  </div>
+</div>
+
+{% if next_visit %}
+<div class="msg">الموعد القادم: <b class="num">{{ next_visit.scheduled_at|date:"Y-m-d H:i" }}</b>{% if next_visit.doctor %} مع {{ next_visit.doctor.get_full_name|default:next_visit.doctor.username }}{% endif %} · {{ next_visit.get_status_display }}</div>
+{% endif %}
+
+<nav class="tabs">
+  {% for key, label, n in tabs %}
+    <a href="?tab={{ key }}" {% if key == tab %}class="on" aria-current="page"{% endif %}>{{ label }}{% if n is not None %}<span class="n num">{{ n }}</span>{% endif %}</a>
+  {% endfor %}
+</nav>
+
+{% if tab == "overview" %}
+  <div class="facts">
+    <div class="fact"><span class="k">التشخيص / نوع الورم</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
+    <div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>
+    <div class="fact"><span class="k">موقع الورم</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
+    <div class="fact"><span class="k">طبيب الأورام المعالج</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
+    <div class="fact"><span class="k">المستشفى / المركز المعالج</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>
+    <div class="fact"><span class="k">تاريخ الميلاد</span><span class="v num">{{ patient.birth_date|date:"Y-m-d" }}</span></div>
+    <div class="fact"><span class="k">الرقم القومي</span><span class="v num">{{ patient.national_id }}</span></div>
+    <div class="fact"><span class="k">العنوان</span><span class="v">{{ patient.address|default:"—" }}</span></div>
+  </div>
+
+  <h2>العلاج الأورامي المُعطى</h2>
+  <div class="blocks">
+    <div class="block"><div class="k">العلاج الكيماوي</div><p>{{ patient.chemotherapy_given|default:"لم يُسجَّل" }}</p></div>
+    <div class="block"><div class="k">العلاج الإشعاعي</div><p>{{ patient.radiotherapy_given|default:"لم يُسجَّل" }}</p></div>
+  </div>
+
+  <h2>التاريخ المرضي</h2>
+  <div class="blocks">
+    <div class="block"><div class="k">الأمراض المزمنة</div><p>{{ patient.chronic_diseases|default:"لا يوجد" }}</p></div>
+    <div class="block"><div class="k">الحساسية</div><p>{{ patient.allergies|default:"لا يوجد" }}</p></div>
+    <div class="block"><div class="k">الأدوية الحالية</div><p>{{ patient.current_medications|default:"لا يوجد" }}</p></div>
+    <div class="block"><div class="k">التاريخ العائلي للسرطان</div><p>{{ patient.family_cancer_history|default:"لا يوجد" }}</p></div>
+  </div>
+  <p class="muted" style="margin:0">سُجِّل في {{ patient.created_at|date:"Y-m-d" }}{% if patient.registered_by %} بواسطة {{ patient.registered_by.get_full_name|default:patient.registered_by.username }}{% endif %} · آخر تعديل {{ patient.updated_at|date:"Y-m-d H:i" }}</p>
+
+{% elif tab == "followups" %}
+  <section class="panel">
+    <div class="panel-h"><h2>المتابعات</h2><a class="btn sm" href="{% url 'followups:create' %}?patient={{ patient.pk }}">+ حجز موعد</a></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>الموعد</th><th>الطبيب</th><th>الحالة</th><th>اتجاه الحالة</th><th>التوصيات</th><th></th></tr></thead>
+      <tbody>
+      {% for f in followups %}
+        <tr>
+          <td class="num">{{ f.scheduled_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ f.doctor.get_full_name|default:f.doctor.username|default:"—" }}</td>
+          <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
+          <td>{% if f.patient_trend %}<span class="chip {{ f.patient_trend }}">{{ f.get_patient_trend_display }}</span>{% else %}—{% endif %}</td>
+          <td>{{ f.recommendations|truncatechars:80|default:"—" }}</td>
+          <td><a href="{% url 'followups:update' f.pk %}">فتح</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="empty">لا توجد متابعات.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+{% elif tab == "surgeries" %}
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات الجراحية</h2>{% if user.is_staff %}<a class="btn sm" href="{% url 'admin:surgeries_surgery_add' %}?patient={{ patient.pk }}">+ تسجيل عملية</a>{% endif %}</div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>التاريخ</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
+      <tbody>
+      {% for s in surgeries %}
+        <tr>
+          <td class="num">{{ s.date|date:"Y-m-d H:i" }}</td>
+          <td>{{ s.surgery_type.name }}</td>
+          <td>{{ s.lead_surgeon.get_full_name|default:s.lead_surgeon.username|default:"—" }}</td>
+          <td>{{ s.get_anesthesia_type_display }}</td>
+          <td><span class="num">{{ s.duration_minutes }}</span> دقيقة</td>
+          <td><span class="chip {% if s.outcome == 'SUCCESS' %}ok{% elif s.outcome == 'COMPLICATED' %}bad{% else %}warn{% endif %}">{{ s.get_outcome_display }}</span></td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="empty">لا توجد عمليات مسجلة.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+{% elif tab == "attachments" %}
+  <section class="panel">
+    <div class="panel-h"><h2>المرفقات</h2></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>العنوان</th><th>النوع</th><th>تاريخ الرفع</th><th>بواسطة</th></tr></thead>
+      <tbody>
+      {% for a in attachments %}
+        <tr>
+          <td><a href="{{ a.file.url }}" target="_blank" rel="noopener">{{ a.title }}</a></td>
+          <td>{{ a.get_attachment_type_display }}</td>
+          <td class="num">{{ a.uploaded_at|date:"Y-m-d" }}</td>
+          <td>{{ a.uploaded_by.get_full_name|default:a.uploaded_by.username|default:"—" }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="empty">لا توجد مرفقات.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <form method="post" action="{% url 'patients:attachment-upload' patient.pk %}" enctype="multipart/form-data" class="stack">
+    {% csrf_token %}
+    <fieldset>
+      <legend>رفع مرفق جديد</legend>
+      <div class="grid">
+        {% include "_field.html" with field=attachment_form.title %}
+        {% include "_field.html" with field=attachment_form.attachment_type %}
+        {% include "_field.html" with field=attachment_form.file %}
+      </div>
+      <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">رفع المرفق</button></div>
+    </fieldset>
+  </form>
+
+{% elif tab == "invoices" %}
+  <section class="panel">
+    <div class="panel-h"><h2>الفواتير</h2>{% if user.is_staff %}<a class="btn sm" href="{% url 'admin:billing_invoice_add' %}?patient={{ patient.pk }}">+ فاتورة جديدة</a>{% endif %}</div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for inv in invoices %}
+        <tr>
+          <td class="num">{% if user.is_staff %}<a href="{% url 'admin:billing_invoice_change' inv.pk %}">{{ inv.invoice_number }}</a>{% else %}{{ inv.invoice_number }}{% endif %}</td>
+          <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
+          <td class="num">{{ inv.total_amount }}</td>
+          <td class="num">{{ inv.amount_paid }}</td>
+          <td class="num">{{ inv.remaining_amount }}</td>
+          <td><span class="chip {% if inv.payment_status == 'PAID' %}ok{% elif inv.payment_status == 'PARTIAL' %}warn{% else %}bad{% endif %}">{{ inv.get_payment_status_display }}</span></td>
+        </tr>
+      {% empty %}<tr><td colspan="6" class="empty">لا توجد فواتير.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+{% endif %}
+{% endblock %}

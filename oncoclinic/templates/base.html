@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · عيادة قطب للأورام</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --bg:#F3F3F7; --surface:#FFFFFF; --surface-2:#ECEBF2; --ink:#1B1826; --muted:#615D72; --line:#DAD8E3;
+  --accent:#5A3E8E; --accent-ink:#FFFFFF; --accent-soft:#ECE5F7;
+  --ok:#1D7449; --ok-soft:#DFF1E6; --warn:#8E5A00; --warn-soft:#FAEED6;
+  --bad:#AE2A21; --bad-soft:#FAE2DF; --info:#1D5C94; --info-soft:#DFEBF7;
+  --shadow:0 1px 2px rgba(27,24,38,.06),0 8px 24px rgba(27,24,38,.06);
+  --font:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#121118; --surface:#1B1A23; --surface-2:#26242F; --ink:#ECEAF4; --muted:#A5A1B7; --line:#34313F;
+  --accent:#B8A0EC; --accent-ink:#1A1128; --accent-soft:#2E2641;
+  --ok:#72D09B; --ok-soft:#163023; --warn:#EDB85C; --warn-soft:#33270F;
+  --bad:#F28A81; --bad-soft:#3A1B18; --info:#86B9EA; --info-soft:#15283B;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--font)}
+a{color:var(--accent)}
+h1,h2,h3{margin:0;line-height:1.3}
+h1{font-size:26px} h2{font-size:18px} h3{font-size:15px}
+.muted{color:var(--muted)}
+.num{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{background:var(--surface);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:10px 20px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.mark{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:20px}
+.brand b{display:block;font-size:16px;line-height:1.2}
+.brand small{color:var(--muted);font-size:12px;direction:ltr;display:block;text-align:right}
+.top nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
+.top nav a{text-decoration:none;color:var(--muted);padding:7px 14px;border-radius:8px;font-weight:500}
+.top nav a:hover{background:var(--surface-2);color:var(--ink)}
+.top nav a.on{background:var(--accent-soft);color:var(--accent)}
+.who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+.who form{margin:0}
+
+main{max-width:1280px;margin:0 auto;padding:24px 20px 48px;display:flex;flex-direction:column;gap:20px}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px}
+.head p{margin:4px 0 0;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.btn{cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 16px;font:inherit;font-weight:500;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.link{background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline}
+
+.msgs{display:flex;flex-direction:column;gap:6px}
+.msg{border-radius:10px;padding:10px 14px;background:var(--info-soft)}
+.msg.success{background:var(--ok-soft)} .msg.error{background:var(--bad-soft)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.panel-b{padding:16px}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:960px){.cols{grid-template-columns:1fr}}
+
+.strip{display:flex;flex-wrap:wrap;gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 16px;display:flex;gap:8px;align-items:baseline}
+.stat b{font-size:17px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:13px}
+
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:last-child td{border-bottom:0}
+tr.rowlink{cursor:pointer} tr.rowlink:hover{background:var(--surface-2)}
+td a.name{font-weight:600;color:var(--ink);text-decoration:none}
+td a.name:hover{text-decoration:underline}
+
+.chip{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:500;white-space:nowrap;background:var(--surface-2);color:var(--muted)}
+.chip.accent,.chip.IN_CONSULTATION{background:var(--accent-soft);color:var(--accent)}
+.chip.ok,.chip.COMPLETED,.chip.IMPROVING{background:var(--ok-soft);color:var(--ok)}
+.chip.info,.chip.CHECKED_IN,.chip.STABLE{background:var(--info-soft);color:var(--info)}
+.chip.warn,.chip.UNDER_EVALUATION{background:var(--warn-soft);color:var(--warn)}
+.chip.bad,.chip.NO_SHOW,.chip.DETERIORATING{background:var(--bad-soft);color:var(--bad)}
+
+.visit{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.visit:last-child{border-bottom:0}
+.visit .t{font-variant-numeric:tabular-nums;font-weight:600}
+.visit.dim{opacity:.55}
+.visit .meta{font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:4px 12px}
+.stform{margin:0}
+.stform select{width:auto;padding:4px 8px;font-size:13px}
+@media (max-width:520px){.visit{grid-template-columns:52px minmax(0,1fr)}.visit .stform{grid-column:2}}
+
+.flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.box.hot{border-color:var(--accent);background:var(--accent-soft)}
+.box-h{display:flex;justify-content:space-between;align-items:center}
+.box .item{font-size:13.5px;line-height:1.4}
+@media (max-width:520px){.flow{grid-template-columns:1fr}}
+
+form.stack{display:flex;flex-direction:column;gap:20px}
+fieldset{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:16px 18px 18px;margin:0}
+legend{font-weight:600;padding:0 6px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.wide{grid-column:1/-1}
+.field label{font-size:13px;font-weight:600;color:var(--muted)}
+.field .help{font-size:12.5px;color:var(--muted)}
+.field .errorlist{margin:0;padding:0;list-style:none;color:var(--bad);font-size:13px}
+input,select,textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;min-width:0}
+textarea{resize:vertical}
+input[type=file]{padding:6px}
+@media (max-width:640px){.grid{grid-template-columns:1fr}}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar input[type=search]{max-width:340px}
+.toolbar select{width:auto}
+.pager{display:flex;gap:8px;align-items:center;justify-content:center;padding:12px}
+
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line)}
+.tabs a{text-decoration:none;color:var(--muted);padding:9px 14px;border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+.tabs a.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs .n{font-size:12px;background:var(--surface-2);border-radius:999px;padding:0 7px;margin-inline-start:4px}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fact{background:var(--surface);padding:10px 14px;display:flex;flex-direction:column;gap:2px}
+.fact .k{font-size:12px;color:var(--muted);font-weight:600}
+.fact .v{font-weight:500;white-space:pre-wrap}
+.blocks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.block{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.block .k{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}
+.block p{margin:0;white-space:pre-wrap;unicode-bidi:plaintext}
+@media (max-width:640px){.blocks{grid-template-columns:1fr}}
+
+.week{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.day{background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column}
+.day.today{border-color:var(--accent)}
+.day-h{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.day-l{display:flex;flex-direction:column;gap:2px;padding:6px}
+.mini{border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;font-size:13px;text-decoration:none;color:var(--ink);border-inline-start:3px solid var(--line)}
+.mini:hover{background:var(--surface-2)}
+.mini.CHECKED_IN{border-inline-start-color:var(--info)} .mini.IN_CONSULTATION{border-inline-start-color:var(--accent)}
+.mini.COMPLETED{border-inline-start-color:var(--ok)} .mini.NO_SHOW,.mini.CANCELLED{opacity:.5}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{% url 'dashboard-home' %}">
+    <span class="mark" aria-hidden="true">ق</span>
+    <span><b>عيادة قطب للأورام</b><small>Qutb Onco Clinic</small></span>
+  </a>
+  {% if user.is_authenticated %}
+  {% with ns=request.resolver_match.namespace %}
+  <nav>
+    <a href="{% url 'dashboard-home' %}" {% if request.resolver_match.url_name == 'dashboard-home' %}class="on"{% endif %}>لوحة التحكم</a>
+    <a href="{% url 'patients:list' %}" {% if ns == 'patients' %}class="on"{% endif %}>المرضى</a>
+    <a href="{% url 'followups:schedule' %}" {% if ns == 'followups' %}class="on"{% endif %}>المواعيد</a>
+    {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
+  </nav>
+  {% endwith %}
+  <div class="who">
+    <span>{{ user.get_full_name|default:user.username }} · {{ user.get_role_display }}</span>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">تسجيل الخروج</button></form>
+  </div>
+  {% endif %}
+</header>
+<main>
+  {% if messages %}
+  <div class="msgs" role="status">
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+  </div>
+  {% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

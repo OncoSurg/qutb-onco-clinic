@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}المرضى{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>المرضى</h1>
+    <p>{{ total }} مريض مسجل{% if q or status %} · {{ page.paginator.count }} نتيجة{% endif %}</p>
+  </div>
+  <div class="actions"><a class="btn primary" href="{% url 'patients:create' %}">تسجيل مريض جديد</a></div>
+</div>
+
+<form method="get" class="toolbar">
+  <input type="search" name="q" value="{{ q }}" placeholder="بحث بالاسم، رقم الملف، الهاتف، الرقم القومي، التشخيص، طبيب الأورام" aria-label="بحث عن مريض" autofocus>
+  <select name="status" aria-label="الحالة" onchange="this.form.submit()">
+    <option value="">كل الحالات</option>
+    {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">بحث</button>
+  {% if q or status %}<a href="{% url 'patients:list' %}">مسح البحث</a>{% endif %}
+</form>
+
+<section class="panel">
+  <div class="tablewrap">
+    <table>
+      <thead><tr>
+        <th>المريض</th><th>السن</th><th>الهاتف</th><th>التشخيص · المرحلة</th><th>طبيب الأورام المعالج</th><th>العلاج المُعطى</th><th>الحالة</th><th>الموعد القادم</th>
+      </tr></thead>
+      <tbody>
+      {% for p in page %}
+        <tr>
+          <td><a class="name" href="{% url 'patients:detail' p.pk %}">{{ p.full_name }}</a><div class="muted num">{{ p.file_number }}</div></td>
+          <td class="num">{{ p.age|default_if_none:"—" }} · {{ p.get_gender_display }}</td>
+          <td class="num">{{ p.phone }}</td>
+          <td>{{ p.tumor_type|default:"—" }}{% if p.tumor_stage %}<div class="muted">{{ p.tumor_stage }}</div>{% endif %}</td>
+          <td>{{ p.treating_oncologist|default:"—" }}{% if p.treating_center %}<div class="muted">{{ p.treating_center }}</div>{% endif %}</td>
+          <td>
+            {% if p.chemotherapy_given %}<span class="chip accent">كيماوي</span>{% endif %}
+            {% if p.radiotherapy_given %}<span class="chip warn">إشعاعي</span>{% endif %}
+            {% if not p.chemotherapy_given and not p.radiotherapy_given %}<span class="muted">لا يوجد</span>{% endif %}
+          </td>
+          <td><span class="chip {{ p.current_status }}">{{ p.get_current_status_display }}</span></td>
+          <td>{% if p.next_visit %}<span class="num">{{ p.next_visit|date:"Y-m-d H:i" }}</span>{% else %}<span class="muted">لا يوجد</span>{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8" class="empty">{% if q or status %}لا يوجد مريض مطابق للبحث.{% else %}لم يُسجَّل أي مريض بعد.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="pager">
+    {% if page.has_previous %}<a class="btn sm" href="?{{ filters }}{% if filters %}&{% endif %}page={{ page.previous_page_number }}">→ السابق</a>{% endif %}
+    <span class="muted">صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn sm" href="?{{ filters }}{% if filters %}&{% endif %}page={{ page.next_page_number }}">التالي ←</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

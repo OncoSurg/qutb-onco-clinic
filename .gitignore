@@ -1,0 +1,21 @@
+﻿# Patient data and secrets: never commit
+*.sqlite3
+*.sqlite3-journal
+media/
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Local tooling (machine-specific paths)
+**/.claude/launch.json
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

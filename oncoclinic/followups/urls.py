@@ -1,0 +1,11 @@
+from django.urls import path
+from . import views
+
+app_name = "followups"
+
+urlpatterns = [
+    path("", views.schedule, name="schedule"),
+    path("new/", views.followup_create, name="create"),
+    path("<int:pk>/edit/", views.followup_update, name="update"),
+    path("<int:pk>/status/", views.set_status, name="set-status"),
+]
