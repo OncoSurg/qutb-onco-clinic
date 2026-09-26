@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 {% block title %}لوحة التحكم{% endblock %}
 {% block content %}
 <div class="head">
@@ -19,7 +20,7 @@
   <div class="stat"><b>{{ completed_count }}</b><span>تمت</span></div>
   <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد اليوم</span></div>
   <div class="stat"><b>{{ total_patients }}</b><span>إجمالي المرضى</span></div>
-  {% if show_revenue %}<div class="stat"><b>{{ today_revenue }}</b><span>إيرادات اليوم</span></div>{% endif %}
+  {% if show_revenue %}<a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>{% endif %}
 </div>
 
 <div class="cols">

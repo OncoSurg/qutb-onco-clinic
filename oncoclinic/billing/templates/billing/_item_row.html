@@ -1,0 +1,9 @@
+<tr{% if f.initial.item_type and not f.instance.pk %} class="suggested"{% endif %}>
+  <td>{{ f.id }}{{ f.item_type }}{{ f.item_type.errors }}</td>
+  <td>{{ f.description }}{{ f.description.errors }}</td>
+  <td>{{ f.payee }}{{ f.payee.errors }}</td>
+  <td>{{ f.quantity }}{{ f.quantity.errors }}</td>
+  <td>{{ f.unit_price }}{{ f.unit_price.errors }}</td>
+  <td class="money line-total">—</td>
+  <td>{% if f.DELETE %}<label style="display:inline-flex;gap:4px;align-items:center" title="حذف البند">{{ f.DELETE }}<span class="muted" style="font-size:12px">حذف</span></label>{% endif %}</td>
+</tr>

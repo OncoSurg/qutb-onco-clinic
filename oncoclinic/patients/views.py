@@ -1,3 +1,4 @@
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -9,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from billing.views import with_totals
 from followups.models import FollowUp
 from .forms import PatientAttachmentForm, PatientForm
 from .models import Patient
@@ -95,7 +97,7 @@ def patient_detail(request, pk):
 
     followups = patient.followups.select_related("doctor", "related_surgery__surgery_type")
     surgeries = patient.surgeries.select_related("surgery_type", "lead_surgeon")
-    invoices = patient.invoices.prefetch_related("items")
+    invoices = with_totals(patient.invoices.select_related("related_surgery__surgery_type")).order_by("-created_at")
     attachments = patient.attachments.select_related("uploaded_by").order_by("-uploaded_at")
     next_visit = (
         patient.followups.filter(scheduled_at__gte=timezone.now(), status__in=UPCOMING_STATUSES)
@@ -116,6 +118,7 @@ def patient_detail(request, pk):
         "attachments": attachments,
         "attachment_form": PatientAttachmentForm(),
         "next_visit": next_visit,
+        "outstanding": sum((inv.remaining for inv in invoices), Decimal("0")),
     })
 
 

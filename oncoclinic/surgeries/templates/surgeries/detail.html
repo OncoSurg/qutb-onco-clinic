@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load money %}
 {% block title %}{{ surgery.surgery_type.name }} · {{ surgery.patient.full_name }}{% endblock %}
 {% block content %}
 {% with s=surgery %}
@@ -25,9 +26,10 @@
 <div class="facts">
   <div class="fact"><span class="k">الجراح الرئيسي</span><span class="v">{{ s.lead_surgeon.get_full_name|default:s.lead_surgeon.username|default:"—" }}</span></div>
   <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a.get_full_name|default:a.username }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
+  <div class="fact"><span class="k">طبيب التخدير</span><span class="v">{{ s.anesthesiologist|default:"—" }}</span></div>
   <div class="fact"><span class="k">نوع التخدير</span><span class="v">{{ s.get_anesthesia_type_display }}</span></div>
   <div class="fact"><span class="k">مدة العملية</span><span class="v"><span class="num">{{ s.duration_minutes }}</span> دقيقة</span></div>
-  <div class="fact"><span class="k">السعر الافتراضي</span><span class="v"><span class="num">{{ s.surgery_type.default_price|floatformat:0 }}</span> ج.م</span></div>
+  <div class="fact"><span class="k">السعر الافتراضي</span><span class="v"><span class="money">{{ s.surgery_type.default_price|money }}</span> ج.م</span></div>
   <div class="fact"><span class="k">التشخيص</span><span class="v">{{ s.patient.tumor_type|default:"—" }}{% if s.patient.tumor_stage %} · {{ s.patient.tumor_stage }}{% endif %}</span></div>
 </div>
 
@@ -57,16 +59,16 @@
   </section>
 
   <section class="panel">
-    <div class="panel-h"><h2>الفواتير</h2>{% if user.is_staff %}<a class="btn sm" href="{% url 'admin:billing_invoice_add' %}?patient={{ s.patient_id }}&related_surgery={{ s.pk }}">+ فاتورة</a>{% endif %}</div>
+    <div class="panel-h"><h2>الفواتير</h2><a class="btn sm" href="{% url 'billing:create' %}?surgery={{ s.pk }}">+ فاتورة العملية</a></div>
     <div class="tablewrap"><table>
       <thead><tr><th>رقم الفاتورة</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
       <tbody>
       {% for inv in invoices %}
         <tr>
-          <td class="num">{{ inv.invoice_number }}</td>
-          <td class="num">{{ inv.total_amount }}</td>
-          <td class="num">{{ inv.remaining_amount }}</td>
-          <td>{{ inv.get_payment_status_display }}</td>
+          <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
+          <td class="money">{{ inv.total_amount|money }}</td>
+          <td class="money">{{ inv.remaining_amount|money }}</td>
+          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
         </tr>
       {% empty %}<tr><td colspan="4" class="empty">لا توجد فواتير لهذه العملية.</td></tr>{% endfor %}
       </tbody>

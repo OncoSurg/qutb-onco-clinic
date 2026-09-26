@@ -11,6 +11,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from accounts.models import User
+from billing.models import ConsultationPrice
 from followups.models import FollowUp
 from patients.models import Patient
 from surgeries.models import Surgery, SurgeryType
@@ -82,6 +83,11 @@ class Command(BaseCommand):
             if created:
                 self.stdout.write(f"patient: {p}")
 
+        for kind, price in ((ConsultationPrice.ConsultationType.INITIAL, 500),
+                            (ConsultationPrice.ConsultationType.FOLLOWUP, 300),
+                            (ConsultationPrice.ConsultationType.EMERGENCY, 700)):
+            ConsultationPrice.objects.get_or_create(consultation_type=kind, defaults={"price": Decimal(price)})
+
         mastectomy, _ = SurgeryType.objects.get_or_create(
             name="استئصال الثدي الجذري المعدل", defaults={"default_price": Decimal("25000")})
         colectomy, _ = SurgeryType.objects.get_or_create(
@@ -96,7 +102,8 @@ class Command(BaseCommand):
                                    lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=150,
                                    outcome=Surgery.Outcome.SUCCESS)
             Surgery.objects.create(patient=patients[1], surgery_type=colectomy, date=at(today + timedelta(days=3), 9),
-                                   lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=210)
+                                   lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=210,
+                                   anesthesiologist="د. سامي نبيل")
 
         if not FollowUp.objects.exists():
             now = timezone.now()

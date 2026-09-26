@@ -38,17 +38,24 @@ Last updated 2026-09-26.
 - Follow-ups (`/followups/`): `FollowUpForm`; views `schedule` (day/week, week starts Saturday), `followup_create`, `followup_update`, `set_status` (quick status change, records check-in time).
 - Dashboard (`/`): today's visits with status change, waiting room with wait time, with-doctor, late arrivals, upcoming surgeries; revenue shown only to admin/accountant.
 - Surgeries (`/surgeries/`): `SurgeryForm` (doctors only as surgeons, lead can't also be assistant, Arabic labels), `SurgeryAttachmentForm`. Views `surgery_list` (upcoming/past/all, search, surgeon filter, count of past surgeries with no outcome), `surgery_create` (`?patient=`, `?date=`; doctor pre-filled as lead), `surgery_update`, `surgery_detail` (team, notes, linked follow-ups, invoices, attachments), `attachment_upload`. `Surgery.outcome` is now optional (blank until done, migration `surgeries/0002`); `Surgery.is_upcoming`. Follow-up booking accepts `?surgery=` to link a post-op visit. Verified in the browser 2026-09-26.
-- Billing: still admin-only (patient and surgery pages link to the admin invoice pages for staff users).
+- Billing (`/billing/`): verified in the browser 2026-09-26.
+  - `InvoiceItem.ItemType` adds `ANESTHESIOLOGIST`, `ASSISTANTS`, `ANESTHESIA`, `EQUIPMENT_RENTAL`, `SUPPLIES`; `InvoiceItem.payee` = who the amount goes to. `PASS_THROUGH_TYPES` = amounts collected for others; `Invoice.payee_breakdown()` returns those plus the clinic net. `Invoice.notes`. `Surgery.anesthesiologist` (free text; external doctor).
+  - `amount_paid` / `payment_status` are derived from `Payment` rows via `Invoice.refresh_payment_totals()` (called after create/edit/payment and in admin `save_related`; read-only in admin).
+  - Views: `invoice_list` (open/paid/all, search; collected today/month and outstanding for admin/accountant), `invoice_create` (`?patient=` / `?surgery=` / `?followup=`, with `suggested_items`: surgery price, anesthesiologist, assistants, then optional anesthesia/equipment/supplies rows; consultation price from `ConsultationPrice`), `invoice_update`, `invoice_detail` (print layout, payout breakdown for admin/accountant), `payment_add` (no overpayment).
+  - Items formset: `BaseItemFormSet.save_new_objects` also saves untouched suggested rows that carry a price (Django would skip them). `with_totals()` annotates `total` / `remaining` in SQL.
+  - Money: `{% load money %}{{ x|money }}` → "40,000" / "1,250.50"; `FORMAT_MODULE_PATH` sets "." as decimal separator for `ar`. Don't enable `USE_THOUSAND_SEPARATOR` (would break pks in URLs).
+  - Dashboard revenue = `Payment` rows paid today.
+  - Patient detail shows outstanding balance; invoices tab, surgery page and follow-up page link to billing.
 - Test server note: `runserver --noreload` caches templates; restart it after template edits. `run_clinic.bat` uses autoreload.
 - `.gitignore` in project root (sqlite, media, .env, venv).
-- **Next step:** billing screens (roadmap item 4).
+- **Next step:** role-based access in views and navbar (roadmap item 6).
 
 ## Roadmap
 1. ~~Patient registration, list and detail templates.~~ Done.
 2. ~~Surgeries screens: create/list/detail, linked to the patient.~~ Done.
 3. ~~Follow-ups screens: appointments and visits calendar/list.~~ Done.
-4. Billing screens: invoice, partial payments, outstanding balance per patient.
-5. Dashboard: today's appointments, surgeries, and payments collected. Mostly done; "payments collected" still sums `Invoice.amount_paid` for invoices created today, not `Payment` rows paid today.
+4. ~~Billing screens: invoice, partial payments, outstanding balance per patient.~~ Done, plus anesthesiologist/assistant fees, anesthesia, equipment rental and supplies items.
+5. ~~Dashboard: today's appointments, surgeries, and payments collected.~~ Done.
 6. Role-based access in views and navbar (per role).
 
 ## Working rules

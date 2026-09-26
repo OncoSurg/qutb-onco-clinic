@@ -120,6 +120,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'ar'  # يفعّل اتجاه RTL تلقائيًا في قوالب Django و admin
 
+FORMAT_MODULE_PATH = ['oncoclinic_core.formats']  # "." decimal separator for Egypt
+
 TIME_ZONE = 'Africa/Cairo'
 
 USE_I18N = True

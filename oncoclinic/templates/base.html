@@ -149,6 +149,28 @@ input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--accent)}
 .mini:hover{background:var(--surface-2)}
 .mini.CHECKED_IN{border-inline-start-color:var(--info)} .mini.IN_CONSULTATION{border-inline-start-color:var(--accent)}
 .mini.COMPLETED{border-inline-start-color:var(--ok)} .mini.NO_SHOW,.mini.CANCELLED{opacity:.5}
+
+.chip.PAID{background:var(--ok-soft);color:var(--ok)}
+.chip.PARTIAL{background:var(--warn-soft);color:var(--warn)}
+.chip.UNPAID{background:var(--bad-soft);color:var(--bad)}
+.money{font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+table.items input,table.items select{padding:6px 8px}
+table.items td{padding:6px 8px;vertical-align:middle}
+table.items .errorlist{margin:4px 0 0;padding:0;list-style:none;color:var(--bad);font-size:12.5px}
+table.items tr.suggested td:first-child{border-inline-start:3px solid var(--accent-soft)}
+tfoot td{font-weight:600;border-top:2px solid var(--line)}
+.totals{display:flex;flex-direction:column;gap:6px;min-width:240px}
+.totals div{display:flex;justify-content:space-between;gap:24px}
+.totals .big{font-size:18px;font-weight:700}
+.print-only{display:none}
+@media print{
+  body{background:#fff;color:#000;font-size:13px}
+  .top,.no-print,.msgs,form{display:none!important}
+  .print-only{display:block}
+  main{padding:0;max-width:none}
+  .panel,.facts,.fact,.block{border-color:#bbb!important;box-shadow:none}
+  a{color:#000;text-decoration:none}
+}
 </style>
 </head>
 <body>
@@ -164,6 +186,7 @@ input[type=checkbox],input[type=radio]{width:auto;accent-color:var(--accent)}
     <a href="{% url 'patients:list' %}" {% if ns == 'patients' %}class="on"{% endif %}>المرضى</a>
     <a href="{% url 'followups:schedule' %}" {% if ns == 'followups' %}class="on"{% endif %}>المواعيد</a>
     <a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>
+    <a href="{% url 'billing:list' %}" {% if ns == 'billing' %}class="on"{% endif %}>الفواتير</a>
     {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
   </nav>
   {% endwith %}

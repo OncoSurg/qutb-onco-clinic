@@ -6,6 +6,7 @@
     <h1>{% if followup %}موعد متابعة{% else %}حجز موعد جديد{% endif %}</h1>
     {% if followup %}<p><a href="{% url 'patients:detail' followup.patient_id %}">{{ followup.patient }}</a></p>{% endif %}
   </div>
+  {% if followup %}<div class="actions"><a class="btn" href="{% url 'billing:create' %}?followup={{ followup.pk }}">إصدار فاتورة الكشف</a></div>{% endif %}
 </div>
 
 <form method="post" class="stack" novalidate>

@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{% if invoice %}تعديل فاتورة {{ invoice.invoice_number }}{% else %}فاتورة جديدة{% endif %}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{% if invoice %}تعديل الفاتورة <span class="num">{{ invoice.invoice_number }}</span>{% else %}فاتورة جديدة{% endif %}</h1>
+    <p>{% if surgery %}فاتورة عملية {{ surgery.surgery_type.name }} · {{ surgery.date|date:"Y-m-d" }}. البنود التي بلا سعر اختيارية: اكتب المبلغ إن وُجد، أو اتركها فارغة.{% elif invoice %}<a href="{% url 'patients:detail' invoice.patient_id %}">{{ invoice.patient }}</a>{% else %}اختر المريض ثم أضف البنود{% endif %}</p>
+  </div>
+</div>
+
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.errors or formset.total_error_count %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% if formset.non_form_errors %}<div class="msg error">{{ formset.non_form_errors|join:" " }}</div>{% endif %}
+
+  <fieldset>
+    <legend>بيانات الفاتورة</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.patient %}
+      {% include "_field.html" with field=form.payment_method %}
+      {% include "_field.html" with field=form.related_surgery %}
+      {% include "_field.html" with field=form.related_followup %}
+      {% include "_field.html" with field=form.notes %}
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>البنود</legend>
+    {{ formset.management_form }}
+    <div class="tablewrap">
+      <table class="items">
+        <thead><tr><th style="min-width:170px">نوع البند</th><th style="min-width:170px">البيان</th><th style="min-width:150px">المستحق (إن وُجد)</th><th style="width:80px">الكمية</th><th style="width:130px">سعر الوحدة</th><th style="width:110px">الإجمالي</th><th>حذف</th></tr></thead>
+        <tbody id="item-rows">
+          {% for f in formset %}
+            {% include "billing/_item_row.html" %}
+          {% endfor %}
+        </tbody>
+        <tfoot><tr><td colspan="5">إجمالي الفاتورة</td><td class="money" id="grand-total">0</td><td></td></tr></tfoot>
+      </table>
+    </div>
+    <template id="empty-row">{% with f=formset.empty_form %}{% include "billing/_item_row.html" %}{% endwith %}</template>
+    <div class="actions" style="margin-top:12px"><button class="btn sm" type="button" id="add-row">+ إضافة بند</button></div>
+  </fieldset>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">{% if invoice %}حفظ الفاتورة{% else %}إصدار الفاتورة{% endif %}</button>
+    <a class="btn" href="{% if invoice %}{% url 'billing:detail' invoice.pk %}{% else %}{% url 'billing:list' %}{% endif %}">إلغاء</a>
+  </div>
+</form>
+
+<script>
+(function () {
+  const rows = document.getElementById("item-rows");
+  const total = document.getElementById("items-TOTAL_FORMS") || document.querySelector("[name=items-TOTAL_FORMS]");
+  const fmt = n => n.toLocaleString("en-US", {maximumFractionDigits: 2});
+  function recalc() {
+    let sum = 0;
+    rows.querySelectorAll("tr").forEach(tr => {
+      const q = parseFloat(tr.querySelector(".qty")?.value) || 0;
+      const p = parseFloat(tr.querySelector(".price")?.value) || 0;
+      const del = tr.querySelector("input[type=checkbox][name$=DELETE]");
+      const line = (del && del.checked) ? 0 : q * p;
+      const cell = tr.querySelector(".line-total");
+      if (cell) cell.textContent = line ? fmt(line) : "—";
+      sum += line;
+    });
+    document.getElementById("grand-total").textContent = fmt(sum) + " ج.م";
+  }
+  document.getElementById("add-row").addEventListener("click", () => {
+    const i = parseInt(total.value, 10);
+    const html = document.getElementById("empty-row").innerHTML.replace(/__prefix__/g, i);
+    rows.insertAdjacentHTML("beforeend", html);
+    total.value = i + 1;
+    rows.lastElementChild.querySelector("select")?.focus();
+  });
+  rows.addEventListener("input", recalc);
+  rows.addEventListener("change", recalc);
+  recalc();
+})();
+</script>
+{% endblock %}

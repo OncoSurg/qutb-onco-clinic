@@ -39,6 +39,7 @@ class Surgery(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
         related_name="lead_surgeries", verbose_name="الجراح الرئيسي"
     )
+    anesthesiologist = models.CharField(max_length=200, blank=True, verbose_name="طبيب التخدير")
     assistant_surgeons = models.ManyToManyField(
         settings.AUTH_USER_MODEL, blank=True, related_name="assisted_surgeries", verbose_name="الجراحون المساعدون"
     )
@@ -65,7 +66,7 @@ class Surgery(models.Model):
         return self.date >= timezone.now()
 
     def __str__(self):
-        return f"{self.surgery_type.name} - {self.patient.full_name} ({self.date:%Y-%m-%d})"
+        return f"{self.surgery_type.name} - {self.patient.full_name} ({timezone.localtime(self.date):%Y-%m-%d})"
 
 
 def surgery_attachment_path(instance, filename):

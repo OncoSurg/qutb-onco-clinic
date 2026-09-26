@@ -8,7 +8,7 @@ from patients.models import Patient
 from followups.models import FollowUp
 from followups.views import annotate_waiting
 from surgeries.models import Surgery
-from billing.models import Invoice
+from billing.models import Payment
 
 Status = FollowUp.VisitStatus
 
@@ -44,7 +44,8 @@ def home(request):
             .select_related("patient", "surgery_type", "lead_surgeon").order_by("date")[:10],
         "total_patients": Patient.objects.count(),
         "show_revenue": user.is_superuser or user.role in (user.Role.ADMIN, user.Role.ACCOUNTANT),
-        "today_revenue": Invoice.objects.filter(created_at__date=today)
-            .aggregate(total=Sum("amount_paid"))["total"] or 0,
+        # Money actually collected today (payments), not invoices issued today
+        "today_revenue": Payment.objects.filter(paid_at__date=today)
+            .aggregate(total=Sum("amount"))["total"] or 0,
     }
     return render(request, "dashboard/home.html", context)

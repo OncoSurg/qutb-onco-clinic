@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from patients.models import Patient
 from surgeries.models import Surgery
 
@@ -54,4 +55,4 @@ class FollowUp(models.Model):
         ordering = ["-scheduled_at"]
 
     def __str__(self):
-        return f"متابعة {self.patient.full_name} - {self.scheduled_at:%Y-%m-%d %H:%M}"
+        return f"متابعة {self.patient.full_name} - {timezone.localtime(self.scheduled_at):%Y-%m-%d %H:%M}"

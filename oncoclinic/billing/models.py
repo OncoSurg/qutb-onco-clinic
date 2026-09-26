@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.db import models
+from django.db.models import Sum
 from django.conf import settings
 from patients.models import Patient
 from surgeries.models import Surgery
@@ -38,14 +41,24 @@ class Invoice(models.Model):
         PARTIAL = "PARTIAL", "مدفوع جزئيًا"
         UNPAID = "UNPAID", "غير مدفوع"
 
-    invoice_number = models.CharField(max_length=20, unique=True, editable=False)
-    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="invoices")
-    related_followup = models.ForeignKey(FollowUp, on_delete=models.SET_NULL, null=True, blank=True)
-    related_surgery = models.ForeignKey(Surgery, on_delete=models.SET_NULL, null=True, blank=True)
+    invoice_number = models.CharField(max_length=20, unique=True, editable=False, verbose_name="رقم الفاتورة")
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="invoices", verbose_name="المريض")
+    related_followup = models.ForeignKey(
+        FollowUp, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="متابعة مرتبطة"
+    )
+    related_surgery = models.ForeignKey(
+        Surgery, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="عملية مرتبطة"
+    )
 
-    payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.CASH)
-    payment_status = models.CharField(max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID)
-    amount_paid = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    payment_method = models.CharField(
+        max_length=20, choices=PaymentMethod.choices, default=PaymentMethod.CASH, verbose_name="طريقة الدفع"
+    )
+    # payment_status and amount_paid are derived from Payment rows (see refresh_payment_totals)
+    payment_status = models.CharField(
+        max_length=20, choices=PaymentStatus.choices, default=PaymentStatus.UNPAID, verbose_name="حالة الدفع"
+    )
+    amount_paid = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name="المدفوع")
+    notes = models.TextField(blank=True, verbose_name="ملاحظات")
 
     issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -70,6 +83,30 @@ class Invoice(models.Model):
     def remaining_amount(self):
         return self.total_amount - self.amount_paid
 
+    def refresh_payment_totals(self):
+        """Recompute amount_paid and payment_status from the recorded payments."""
+        paid = self.payments.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        total = self.total_amount
+        if paid <= 0:
+            status = self.PaymentStatus.UNPAID
+        elif paid >= total:
+            status = self.PaymentStatus.PAID
+        else:
+            status = self.PaymentStatus.PARTIAL
+        self.amount_paid = paid
+        self.payment_status = status
+        self.save(update_fields=["amount_paid", "payment_status"])
+
+    def payee_breakdown(self):
+        """Amounts owed to others (anesthesiologist, assistants, suppliers) and the clinic's net."""
+        owed = {}
+        for item in self.items.all():
+            if item.item_type in InvoiceItem.PASS_THROUGH_TYPES:
+                key = (item.get_item_type_display(), item.payee or "—")
+                owed[key] = owed.get(key, Decimal("0")) + item.total_price
+        rows = [{"type": t, "payee": p, "amount": a} for (t, p), a in owed.items()]
+        return rows, self.total_amount - sum(owed.values(), Decimal("0"))
+
     def __str__(self):
         return f"{self.invoice_number} - {self.patient.full_name}"
 
@@ -80,17 +117,31 @@ class InvoiceItem(models.Model):
     class ItemType(models.TextChoices):
         CONSULTATION = "CONSULTATION", "كشف / استشارة"
         SURGERY = "SURGERY", "عملية جراحية"
+        ANESTHESIOLOGIST = "ANESTHESIOLOGIST", "أتعاب طبيب التخدير"
+        ASSISTANTS = "ASSISTANTS", "أتعاب الجراحين المساعدين"
+        ANESTHESIA = "ANESTHESIA", "التخدير (أدوية وغازات)"
+        EQUIPMENT_RENTAL = "EQUIPMENT_RENTAL", "إيجار أجهزة طبية"
+        SUPPLIES = "SUPPLIES", "شراء مستلزمات طبية"
         LAB = "LAB", "تحاليل"
         RADIOLOGY = "RADIOLOGY", "أشعة"
         MEDICATION = "MEDICATION", "أدوية"
         ACCOMMODATION = "ACCOMMODATION", "إقامة"
         OTHER = "OTHER", "أخرى"
 
+    # Amounts collected on behalf of someone else (paid out by the clinic)
+    PASS_THROUGH_TYPES = {
+        ItemType.ANESTHESIOLOGIST, ItemType.ASSISTANTS, ItemType.EQUIPMENT_RENTAL, ItemType.SUPPLIES,
+    }
+
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="items")
-    item_type = models.CharField(max_length=20, choices=ItemType.choices)
-    description = models.CharField(max_length=255)
-    quantity = models.PositiveIntegerField(default=1)
-    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    item_type = models.CharField(max_length=20, choices=ItemType.choices, verbose_name="نوع البند")
+    description = models.CharField(max_length=255, verbose_name="البيان")
+    payee = models.CharField(
+        max_length=200, blank=True, verbose_name="المستحق",
+        help_text="اسم طبيب التخدير أو المساعدين أو الشركة المورِّدة، إن وُجد",
+    )
+    quantity = models.PositiveIntegerField(default=1, verbose_name="الكمية")
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="سعر الوحدة")
 
     class Meta:
         verbose_name = "بند فاتورة"
@@ -107,8 +158,8 @@ class InvoiceItem(models.Model):
 class Payment(models.Model):
     """سجل دفعات الفاتورة (يدعم الدفع الجزئي على أكثر من دفعة)"""
     invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name="payments")
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
-    method = models.CharField(max_length=20, choices=Invoice.PaymentMethod.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="المبلغ")
+    method = models.CharField(max_length=20, choices=Invoice.PaymentMethod.choices, verbose_name="طريقة الدفع")
     paid_at = models.DateTimeField(auto_now_add=True)
     received_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
 

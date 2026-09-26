@@ -10,7 +10,7 @@ class SurgeryForm(ArabicEmptyLabelMixin, forms.ModelForm):
         model = Surgery
         fields = [
             "patient", "surgery_type", "date", "duration_minutes", "anesthesia_type",
-            "lead_surgeon", "assistant_surgeons",
+            "lead_surgeon", "assistant_surgeons", "anesthesiologist",
             "pre_op_notes", "post_op_notes", "complications", "outcome",
         ]
         labels = {

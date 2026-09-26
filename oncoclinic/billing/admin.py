@@ -23,5 +23,10 @@ class InvoiceAdmin(admin.ModelAdmin):
     list_filter = ("payment_status", "payment_method")
     search_fields = ("invoice_number", "patient__full_name")
     inlines = [InvoiceItemInline, PaymentInline]
-    readonly_fields = ("invoice_number",)
+    # Paid amount and status are derived from the Payment rows
+    readonly_fields = ("invoice_number", "amount_paid", "payment_status")
     autocomplete_fields = ["patient"]
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        form.instance.refresh_payment_totals()
