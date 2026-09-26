@@ -20,6 +20,7 @@ DEMO_PASSWORD = "qutb-demo-2026"
 DEMO_USERS = [
     ("admin", "مدير", "النظام", User.Role.ADMIN, True),
     ("dr_demo", "د. أحمد", "سالم", User.Role.DOCTOR, False),
+    ("dr_demo2", "د. مروان", "عادل", User.Role.DOCTOR, False),
     ("reception", "منى", "حسن", User.Role.RECEPTION, False),
     ("accountant", "خالد", "فؤاد", User.Role.ACCOUNTANT, False),
 ]
@@ -64,7 +65,7 @@ class Command(BaseCommand):
                 user.set_password(DEMO_PASSWORD)
                 user.save()
                 self.stdout.write(f"user: {username}")
-            users[role] = user
+            users.setdefault(role, user)
         doctor = users[User.Role.DOCTOR]
 
         patients = []
@@ -92,7 +93,8 @@ class Command(BaseCommand):
 
         if not Surgery.objects.exists():
             Surgery.objects.create(patient=patients[0], surgery_type=mastectomy, date=at(today - timedelta(days=150), 10),
-                                   lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=150)
+                                   lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=150,
+                                   outcome=Surgery.Outcome.SUCCESS)
             Surgery.objects.create(patient=patients[1], surgery_type=colectomy, date=at(today + timedelta(days=3), 9),
                                    lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=210)
 

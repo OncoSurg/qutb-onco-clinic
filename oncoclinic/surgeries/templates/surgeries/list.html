@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}العمليات{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>العمليات الجراحية</h1>
+    <p>{{ page.paginator.count }} عملية{% if pending_outcome %} · <a href="?period=past">{{ pending_outcome }} عملية سابقة لم تُسجَّل نتيجتها</a>{% endif %}</p>
+  </div>
+  <div class="actions"><a class="btn primary" href="{% url 'surgeries:create' %}">تسجيل عملية</a></div>
+</div>
+
+<nav class="tabs" aria-label="الفترة">
+  {% for key, label in periods %}
+    <a href="?period={{ key }}" {% if key == period %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+
+<form method="get" class="toolbar">
+  <input type="hidden" name="period" value="{{ period }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="بحث باسم المريض، رقم الملف، نوع العملية" aria-label="بحث">
+  <select name="surgeon" aria-label="الجراح" onchange="this.form.submit()">
+    <option value="">كل الجراحين</option>
+    {% for d in surgeons %}<option value="{{ d.pk }}"{% if d.pk|stringformat:"d" == surgeon %} selected{% endif %}>{{ d.get_full_name|default:d.username }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">بحث</button>
+  {% if q or surgeon %}<a href="?period={{ period }}">مسح البحث</a>{% endif %}
+</form>
+
+<section class="panel">
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>التاريخ</th><th>المريض</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
+      <tbody>
+      {% for s in page %}
+        <tr>
+          <td class="num"><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.date|date:"Y-m-d H:i" }}</a><div class="muted">{{ s.date|date:"l" }}</div></td>
+          <td><a class="name" href="{% url 'patients:detail' s.patient_id %}">{{ s.patient.full_name }}</a><div class="muted num">{{ s.patient.file_number }}</div></td>
+          <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a></td>
+          <td>{{ s.lead_surgeon.get_full_name|default:s.lead_surgeon.username|default:"—" }}</td>
+          <td>{{ s.get_anesthesia_type_display }}</td>
+          <td><span class="num">{{ s.duration_minutes }}</span> د</td>
+          <td>{% include "surgeries/_outcome.html" %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7" class="empty">{% if q or surgeon %}لا توجد عملية مطابقة للبحث.{% elif period == "upcoming" %}لا توجد عمليات قادمة.{% else %}لا توجد عمليات مسجلة.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.has_other_pages %}
+  <div class="pager">
+    {% if page.has_previous %}<a class="btn sm" href="?{{ filters }}&page={{ page.previous_page_number }}">→ السابق</a>{% endif %}
+    <span class="muted">صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn sm" href="?{{ filters }}&page={{ page.next_page_number }}">التالي ←</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

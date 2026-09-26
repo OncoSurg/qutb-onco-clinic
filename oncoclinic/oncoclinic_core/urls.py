@@ -26,6 +26,7 @@ urlpatterns = [
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('patients/', include('patients.urls')),
     path('followups/', include('followups.urls')),
+    path('surgeries/', include('surgeries.urls')),
     path('', include('dashboard.urls')),
 ]
 

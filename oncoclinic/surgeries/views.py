@@ -1,3 +1,120 @@
-from django.shortcuts import render
+from datetime import datetime, time
+from urllib.parse import urlencode
 
-# Create your views here.
+from django.contrib import messages
+from django.contrib.auth import get_user_model
+from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from followups.views import safe_date
+from patients.models import Patient
+from .forms import SurgeryAttachmentForm, SurgeryForm
+from .models import Surgery
+
+PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "الكل")]
+
+
+@login_required
+def surgery_list(request):
+    """Surgery log: upcoming / past, search by patient or surgery type, filter by lead surgeon."""
+    period = request.GET.get("period", "upcoming")
+    if period not in dict(PERIODS):
+        period = "upcoming"
+    q = request.GET.get("q", "").strip()
+    surgeon = request.GET.get("surgeon", "")
+
+    now = timezone.now()
+    surgeries = Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon")
+    if period == "upcoming":
+        surgeries = surgeries.filter(date__gte=now).order_by("date")
+    elif period == "past":
+        surgeries = surgeries.filter(date__lt=now).order_by("-date")
+    else:
+        surgeries = surgeries.order_by("-date")
+    if q:
+        surgeries = surgeries.filter(
+            Q(patient__full_name__icontains=q) | Q(patient__file_number__icontains=q)
+            | Q(surgery_type__name__icontains=q)
+        )
+    if surgeon.isdigit():
+        surgeries = surgeries.filter(Q(lead_surgeon_id=surgeon) | Q(assistant_surgeons__id=surgeon)).distinct()
+
+    User = get_user_model()
+    page = Paginator(surgeries, 25).get_page(request.GET.get("page"))
+    filters = urlencode({k: v for k, v in {"period": period, "q": q, "surgeon": surgeon}.items() if v})
+    return render(request, "surgeries/list.html", {
+        "page": page,
+        "period": period,
+        "periods": PERIODS,
+        "q": q,
+        "surgeon": surgeon,
+        "surgeons": User.objects.filter(role=User.Role.DOCTOR, is_active=True).order_by("first_name"),
+        "filters": filters,
+        "pending_outcome": Surgery.objects.filter(date__lt=now, outcome="").count(),
+    })
+
+
+@login_required
+def surgery_create(request):
+    initial = {}
+    patient_id = request.GET.get("patient", "")
+    if patient_id.isdigit() and Patient.objects.filter(pk=patient_id).exists():
+        initial["patient"] = patient_id
+    day = safe_date(request.GET.get("date"))
+    if day:
+        initial["date"] = timezone.make_aware(datetime.combine(day, time(9, 0)))
+    if request.user.is_doctor():
+        initial["lead_surgeon"] = request.user.pk
+
+    form = SurgeryForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        surgery = form.save()
+        messages.success(request, f"تم تسجيل عملية {surgery.surgery_type.name} للمريض {surgery.patient.full_name}")
+        return redirect("surgeries:detail", pk=surgery.pk)
+    return render(request, "surgeries/form.html", {"form": form})
+
+
+@login_required
+def surgery_update(request, pk):
+    surgery = get_object_or_404(Surgery.objects.select_related("patient"), pk=pk)
+    form = SurgeryForm(request.POST or None, instance=surgery)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, "تم حفظ بيانات العملية")
+        return redirect("surgeries:detail", pk=surgery.pk)
+    return render(request, "surgeries/form.html", {"form": form, "surgery": surgery})
+
+
+@login_required
+def surgery_detail(request, pk):
+    surgery = get_object_or_404(
+        Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon"), pk=pk
+    )
+    return render(request, "surgeries/detail.html", {
+        "surgery": surgery,
+        "assistants": surgery.assistant_surgeons.all(),
+        "attachments": surgery.attachments.order_by("-uploaded_at"),
+        "followups": surgery.followups.select_related("doctor").order_by("scheduled_at"),
+        "invoices": surgery.invoice_set.prefetch_related("items"),
+        "attachment_form": SurgeryAttachmentForm(),
+    })
+
+
+@login_required
+@require_POST
+def attachment_upload(request, pk):
+    surgery = get_object_or_404(Surgery, pk=pk)
+    form = SurgeryAttachmentForm(request.POST, request.FILES)
+    if form.is_valid():
+        attachment = form.save(commit=False)
+        attachment.surgery = surgery
+        attachment.save()
+        messages.success(request, f"تم رفع المرفق: {attachment.title}")
+    else:
+        messages.error(request, "لم يتم رفع المرفق. أدخل العنوان واختر الملف ثم حاول مرة أخرى.")
+    return redirect(reverse("surgeries:detail", args=[surgery.pk]) + "#attachments")

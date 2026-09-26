@@ -53,3 +53,4 @@ class PatientAttachmentForm(ArabicEmptyLabelMixin, forms.ModelForm):
     class Meta:
         model = PatientAttachment
         fields = ["attachment_type", "title", "file"]
+        labels = {"attachment_type": "نوع المرفق", "file": "الملف"}

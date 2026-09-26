@@ -1,4 +1,4 @@
-<div class="field{% if field.field.widget.attrs.rows %} wide{% endif %}">
+<div class="field{% if field.field.widget.attrs.rows %} wide{% endif %}{% if field.field.widget.allow_multiple_selected and field.field.widget.input_type == 'checkbox' %} wide checks{% endif %}">
   <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
   {{ field }}
   {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}

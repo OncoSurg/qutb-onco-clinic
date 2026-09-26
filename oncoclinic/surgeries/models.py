@@ -1,5 +1,6 @@
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
 from patients.models import Patient
 
 
@@ -44,7 +45,10 @@ class Surgery(models.Model):
     anesthesia_type = models.CharField(max_length=20, choices=AnesthesiaType.choices)
     duration_minutes = models.PositiveIntegerField(verbose_name="مدة العملية (بالدقائق)")
     complications = models.TextField(blank=True, verbose_name="المضاعفات إن وجدت")
-    outcome = models.CharField(max_length=20, choices=Outcome.choices, default=Outcome.SUCCESS)
+    # Blank until the surgery has been done
+    outcome = models.CharField(
+        max_length=20, choices=Outcome.choices, blank=True, default="", verbose_name="نتيجة العملية"
+    )
 
     pre_op_notes = models.TextField(blank=True, verbose_name="ملاحظات ما قبل العملية")
     post_op_notes = models.TextField(blank=True, verbose_name="ملاحظات ما بعد العملية")
@@ -55,6 +59,10 @@ class Surgery(models.Model):
         verbose_name = "عملية جراحية"
         verbose_name_plural = "العمليات الجراحية"
         ordering = ["-date"]
+
+    @property
+    def is_upcoming(self):
+        return self.date >= timezone.now()
 
     def __str__(self):
         return f"{self.surgery_type.name} - {self.patient.full_name} ({self.date:%Y-%m-%d})"

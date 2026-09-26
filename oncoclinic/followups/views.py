@@ -10,6 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from patients.models import Patient
+from surgeries.models import Surgery
 from .forms import FollowUpForm
 from .models import FollowUp
 
@@ -76,6 +77,9 @@ def followup_create(request):
     patient_id = request.GET.get("patient")
     if patient_id and patient_id.isdigit() and Patient.objects.filter(pk=patient_id).exists():
         initial["patient"] = patient_id
+        surgery_id = request.GET.get("surgery", "")
+        if surgery_id.isdigit() and Surgery.objects.filter(pk=surgery_id, patient_id=patient_id).exists():
+            initial["related_surgery"] = surgery_id
     day = safe_date(request.GET.get("date"))
     if day:
         initial["scheduled_at"] = timezone.make_aware(datetime.combine(day, time(9, 0)))

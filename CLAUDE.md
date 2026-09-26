@@ -37,13 +37,15 @@ Last updated 2026-09-26.
 - Patients (`/patients/`): `PatientForm` (sections; Arabic error on duplicate national ID), `PatientAttachmentForm` (single upload on the detail page, not a formset). Views `patient_list` (search + status filter + pagination), `patient_create`, `patient_update`, `patient_detail` (tabs: overview, followups, surgeries, attachments, invoices), `attachment_upload`.
 - Follow-ups (`/followups/`): `FollowUpForm`; views `schedule` (day/week, week starts Saturday), `followup_create`, `followup_update`, `set_status` (quick status change, records check-in time).
 - Dashboard (`/`): today's visits with status change, waiting room with wait time, with-doctor, late arrivals, upcoming surgeries; revenue shown only to admin/accountant.
-- Surgeries and billing: still admin-only (patient detail links to the admin add/change pages for staff users).
+- Surgeries (`/surgeries/`): `SurgeryForm` (doctors only as surgeons, lead can't also be assistant, Arabic labels), `SurgeryAttachmentForm`. Views `surgery_list` (upcoming/past/all, search, surgeon filter, count of past surgeries with no outcome), `surgery_create` (`?patient=`, `?date=`; doctor pre-filled as lead), `surgery_update`, `surgery_detail` (team, notes, linked follow-ups, invoices, attachments), `attachment_upload`. `Surgery.outcome` is now optional (blank until done, migration `surgeries/0002`); `Surgery.is_upcoming`. Follow-up booking accepts `?surgery=` to link a post-op visit. Verified in the browser 2026-09-26.
+- Billing: still admin-only (patient and surgery pages link to the admin invoice pages for staff users).
+- Test server note: `runserver --noreload` caches templates; restart it after template edits. `run_clinic.bat` uses autoreload.
 - `.gitignore` in project root (sqlite, media, .env, venv).
-- **Next step:** surgeries screens (roadmap item 2).
+- **Next step:** billing screens (roadmap item 4).
 
 ## Roadmap
 1. ~~Patient registration, list and detail templates.~~ Done.
-2. Surgeries screens: create/list/detail, linked to the patient.
+2. ~~Surgeries screens: create/list/detail, linked to the patient.~~ Done.
 3. ~~Follow-ups screens: appointments and visits calendar/list.~~ Done.
 4. Billing screens: invoice, partial payments, outstanding balance per patient.
 5. Dashboard: today's appointments, surgeries, and payments collected. Mostly done; "payments collected" still sums `Invoice.amount_paid` for invoices created today, not `Payment` rows paid today.

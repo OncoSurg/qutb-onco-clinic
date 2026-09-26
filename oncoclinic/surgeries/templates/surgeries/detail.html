@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}{{ surgery.surgery_type.name }} · {{ surgery.patient.full_name }}{% endblock %}
+{% block content %}
+{% with s=surgery %}
+<div class="head">
+  <div>
+    <h1>{{ s.surgery_type.name }}</h1>
+    <p>
+      <a href="{% url 'patients:detail' s.patient_id %}">{{ s.patient.full_name }}</a> ·
+      <span class="num">{{ s.patient.file_number }}</span> ·
+      <span class="num">{{ s.date|date:"Y-m-d H:i" }}</span> ({{ s.date|date:"l" }}) ·
+      {% include "surgeries/_outcome.html" %}
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'surgeries:update' s.pk %}">تعديل العملية</a>
+    <a class="btn primary" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">حجز متابعة بعد العملية</a>
+  </div>
+</div>
+
+{% if not s.is_upcoming and not s.outcome %}
+<div class="msg error">العملية تمت ولم تُسجَّل نتيجتها بعد. <a href="{% url 'surgeries:update' s.pk %}">سجِّل النتيجة</a></div>
+{% endif %}
+
+<div class="facts">
+  <div class="fact"><span class="k">الجراح الرئيسي</span><span class="v">{{ s.lead_surgeon.get_full_name|default:s.lead_surgeon.username|default:"—" }}</span></div>
+  <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a.get_full_name|default:a.username }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
+  <div class="fact"><span class="k">نوع التخدير</span><span class="v">{{ s.get_anesthesia_type_display }}</span></div>
+  <div class="fact"><span class="k">مدة العملية</span><span class="v"><span class="num">{{ s.duration_minutes }}</span> دقيقة</span></div>
+  <div class="fact"><span class="k">السعر الافتراضي</span><span class="v"><span class="num">{{ s.surgery_type.default_price|floatformat:0 }}</span> ج.م</span></div>
+  <div class="fact"><span class="k">التشخيص</span><span class="v">{{ s.patient.tumor_type|default:"—" }}{% if s.patient.tumor_stage %} · {{ s.patient.tumor_stage }}{% endif %}</span></div>
+</div>
+
+<div class="blocks">
+  <div class="block"><div class="k">ملاحظات ما قبل العملية</div><p>{{ s.pre_op_notes|default:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">ملاحظات ما بعد العملية</div><p>{{ s.post_op_notes|default:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">المضاعفات</div><p>{{ s.complications|default:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">حساسية المريض</div><p>{{ s.patient.allergies|default:"لا يوجد" }}</p></div>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>المتابعات المرتبطة</h2><a class="btn sm" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">+ حجز متابعة</a></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>الموعد</th><th>الطبيب</th><th>الحالة</th><th></th></tr></thead>
+      <tbody>
+      {% for f in followups %}
+        <tr>
+          <td class="num">{{ f.scheduled_at|date:"Y-m-d H:i" }}</td>
+          <td>{{ f.doctor.get_full_name|default:f.doctor.username|default:"—" }}</td>
+          <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
+          <td><a href="{% url 'followups:update' f.pk %}">فتح</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="empty">لا توجد متابعات مرتبطة بهذه العملية.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-h"><h2>الفواتير</h2>{% if user.is_staff %}<a class="btn sm" href="{% url 'admin:billing_invoice_add' %}?patient={{ s.patient_id }}&related_surgery={{ s.pk }}">+ فاتورة</a>{% endif %}</div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>رقم الفاتورة</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for inv in invoices %}
+        <tr>
+          <td class="num">{{ inv.invoice_number }}</td>
+          <td class="num">{{ inv.total_amount }}</td>
+          <td class="num">{{ inv.remaining_amount }}</td>
+          <td>{{ inv.get_payment_status_display }}</td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="empty">لا توجد فواتير لهذه العملية.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+<section class="panel" id="attachments">
+  <div class="panel-h"><h2>صور وتقارير العملية</h2></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>العنوان</th><th>تاريخ الرفع</th></tr></thead>
+    <tbody>
+    {% for a in attachments %}
+      <tr><td><a href="{{ a.file.url }}" target="_blank" rel="noopener">{{ a.title }}</a></td><td class="num">{{ a.uploaded_at|date:"Y-m-d" }}</td></tr>
+    {% empty %}<tr><td colspan="2" class="empty">لا توجد مرفقات.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<form method="post" action="{% url 'surgeries:attachment-upload' s.pk %}" enctype="multipart/form-data" class="stack">
+  {% csrf_token %}
+  <fieldset>
+    <legend>رفع صورة أو تقرير</legend>
+    <div class="grid">
+      {% include "_field.html" with field=attachment_form.title %}
+      {% include "_field.html" with field=attachment_form.file %}
+    </div>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">رفع المرفق</button></div>
+  </fieldset>
+</form>
+{% endwith %}
+{% endblock %}

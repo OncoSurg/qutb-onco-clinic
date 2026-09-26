@@ -76,18 +76,18 @@
 
 {% elif tab == "surgeries" %}
   <section class="panel">
-    <div class="panel-h"><h2>العمليات الجراحية</h2>{% if user.is_staff %}<a class="btn sm" href="{% url 'admin:surgeries_surgery_add' %}?patient={{ patient.pk }}">+ تسجيل عملية</a>{% endif %}</div>
+    <div class="panel-h"><h2>العمليات الجراحية</h2><a class="btn sm" href="{% url 'surgeries:create' %}?patient={{ patient.pk }}">+ تسجيل عملية</a></div>
     <div class="tablewrap"><table>
       <thead><tr><th>التاريخ</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
       <tbody>
       {% for s in surgeries %}
         <tr>
-          <td class="num">{{ s.date|date:"Y-m-d H:i" }}</td>
-          <td>{{ s.surgery_type.name }}</td>
+          <td class="num"><a href="{% url 'surgeries:detail' s.pk %}">{{ s.date|date:"Y-m-d H:i" }}</a></td>
+          <td><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a></td>
           <td>{{ s.lead_surgeon.get_full_name|default:s.lead_surgeon.username|default:"—" }}</td>
           <td>{{ s.get_anesthesia_type_display }}</td>
           <td><span class="num">{{ s.duration_minutes }}</span> دقيقة</td>
-          <td><span class="chip {% if s.outcome == 'SUCCESS' %}ok{% elif s.outcome == 'COMPLICATED' %}bad{% else %}warn{% endif %}">{{ s.get_outcome_display }}</span></td>
+          <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
       {% empty %}<tr><td colspan="6" class="empty">لا توجد عمليات مسجلة.</td></tr>{% endfor %}
       </tbody>

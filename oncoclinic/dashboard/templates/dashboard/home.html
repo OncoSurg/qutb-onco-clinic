@@ -55,9 +55,9 @@
         {% empty %}<span class="muted">الجميع في الموعد</span>{% endfor %}
       </div>
       <div class="box">
-        <div class="box-h"><b>العمليات القادمة</b><span class="chip">{{ upcoming_surgeries|length }}</span></div>
+        <div class="box-h"><b><a href="{% url 'surgeries:list' %}" style="color:inherit">العمليات القادمة</a></b><span class="chip">{{ upcoming_surgeries|length }}</span></div>
         {% for s in upcoming_surgeries %}
-          <div class="item"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · <a href="{% url 'patients:detail' s.patient_id %}">{{ s.patient.full_name }}</a> <span class="muted">· {{ s.surgery_type.name }}</span></div>
+          <div class="item"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · <a href="{% url 'surgeries:detail' s.pk %}">{{ s.patient.full_name }}</a> <span class="muted">· {{ s.surgery_type.name }}</span></div>
         {% empty %}<span class="muted">لا توجد عمليات قادمة</span>{% endfor %}
       </div>
     </div>

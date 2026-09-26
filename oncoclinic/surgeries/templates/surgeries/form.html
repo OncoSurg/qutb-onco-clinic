@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}{% if surgery %}تعديل عملية{% else %}تسجيل عملية{% endif %}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>{% if surgery %}تعديل بيانات العملية{% else %}تسجيل عملية جراحية{% endif %}</h1>
+    {% if surgery %}<p>{{ surgery.surgery_type.name }} · <a href="{% url 'patients:detail' surgery.patient_id %}">{{ surgery.patient }}</a></p>{% endif %}
+  </div>
+</div>
+
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  <fieldset>
+    <legend>العملية</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.patient %}
+      {% include "_field.html" with field=form.surgery_type %}
+      {% include "_field.html" with field=form.date %}
+      {% include "_field.html" with field=form.duration_minutes %}
+      {% include "_field.html" with field=form.anesthesia_type %}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>الفريق الجراحي</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.lead_surgeon %}
+      {% include "_field.html" with field=form.assistant_surgeons %}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>الملاحظات والنتيجة</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.pre_op_notes %}
+      {% include "_field.html" with field=form.post_op_notes %}
+      {% include "_field.html" with field=form.complications %}
+      {% include "_field.html" with field=form.outcome %}
+    </div>
+  </fieldset>
+  <div class="actions">
+    <button class="btn primary" type="submit">{% if surgery %}حفظ التعديلات{% else %}تسجيل العملية{% endif %}</button>
+    <a class="btn" href="{% if surgery %}{% url 'surgeries:detail' surgery.pk %}{% else %}{% url 'surgeries:list' %}{% endif %}">إلغاء</a>
+  </div>
+</form>
+{% endblock %}
