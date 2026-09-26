@@ -37,13 +37,13 @@
 <section class="panel">
   <div class="tablewrap">
     <table>
-      <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>المريض</th><th>مرتبطة بـ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>مرتبطة بـ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
       <tbody>
       {% for inv in page %}
         <tr>
           <td><a class="name num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
           <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
-          <td>{% include "_patient_ref.html" with p=inv.patient %}</td>
+          {% include "_patient_cells.html" with p=inv.patient %}
           <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}متابعة{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="money">{{ inv.total|money }}</td>
           <td class="money">{{ inv.amount_paid|money }}</td>
@@ -51,7 +51,7 @@
           <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
         </tr>
       {% empty %}
-        <tr><td colspan="8" class="empty">{% if q %}لا توجد فاتورة مطابقة للبحث.{% elif status == "open" %}لا توجد فواتير عليها مستحقات.{% else %}لا توجد فواتير.{% endif %}</td></tr>
+        <tr><td colspan="10" class="empty">{% if q %}لا توجد فاتورة مطابقة للبحث.{% elif status == "open" %}لا توجد فواتير عليها مستحقات.{% else %}لا توجد فواتير.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

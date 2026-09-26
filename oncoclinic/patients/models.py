@@ -1,7 +1,37 @@
 from datetime import date
 
-from django.db import models
+from django.db import IntegrityError, models, transaction
+from django.db.models.functions import Length
 from django.conf import settings
+from django.utils import timezone
+
+
+def file_number_for(year, serial):
+    """Last two digits of the Gregorian year, then a serial that restarts every year: 26-0001."""
+    return f"{year % 100:02d}-{serial:04d}"
+
+
+def file_number_search(q, prefix=""):
+    """Q() matching a file number typed with or without the dash ("260003" finds "26-0003").
+    prefix="patient__" when searching from a related model (invoices, surgeries)."""
+    field = f"{prefix}file_number__icontains"
+    query = models.Q(**{field: q})
+    digits = q.replace("-", "").replace(" ", "")
+    if digits.isdigit() and len(digits) >= 3:
+        query |= models.Q(**{field: f"{digits[:2]}-{digits[2:]}"})
+    return query
+
+
+def next_file_number(on=None):
+    year = (on or timezone.localdate()).year
+    prefix = file_number_for(year, 0)[:3]  # "26-"
+    last = (
+        Patient.objects.filter(file_number__startswith=prefix)
+        .order_by(Length("file_number").desc(), "-file_number")  # "26-10000" after "26-9999"
+        .values_list("file_number", flat=True).first()
+    )
+    serial = int(last[3:]) + 1 if last else 1
+    return file_number_for(year, serial)
 
 
 class Patient(models.Model):
@@ -11,7 +41,7 @@ class Patient(models.Model):
         MALE = "M", "ذكر"
         FEMALE = "F", "أنثى"
 
-    # رقم الملف الطبي الفريد - يُنشأ تلقائيًا عند الحفظ (مثال: ONC-000123)
+    # Unique file number, generated on first save: year's last two digits + yearly serial (26-0001)
     file_number = models.CharField(max_length=20, unique=True, editable=False, verbose_name="رقم الملف الطبي")
 
     full_name = models.CharField(max_length=200, verbose_name="الاسم الكامل")
@@ -72,11 +102,20 @@ class Patient(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        if not self.file_number:
-            last = Patient.objects.order_by("id").last()
-            next_id = (last.id + 1) if last else 1
-            self.file_number = f"ONC-{next_id:06d}"
-        super().save(*args, **kwargs)
+        if self.file_number:
+            return super().save(*args, **kwargs)
+        # Two receptionists registering at the same moment could pick the same number:
+        # the unique constraint rejects the second one, which then takes the next number.
+        for attempt in range(5):
+            self.file_number = next_file_number()
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                taken = Patient.objects.filter(file_number=self.file_number).exists()
+                self.file_number = ""
+                if not taken or attempt == 4:
+                    raise
 
     @property
     def age(self):

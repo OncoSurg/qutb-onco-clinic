@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from followups.views import safe_date
-from patients.models import Patient
+from patients.models import Patient, file_number_search
 from .forms import SurgeryAttachmentForm, SurgeryForm
 from .models import Surgery
 
@@ -38,7 +38,7 @@ def surgery_list(request):
         surgeries = surgeries.order_by("-date")
     if q:
         surgeries = surgeries.filter(
-            Q(patient__full_name__icontains=q) | Q(patient__file_number__icontains=q)
+            Q(patient__full_name__icontains=q) | file_number_search(q, prefix="patient__")
             | Q(patient__phone__icontains=q) | Q(surgery_type__name__icontains=q)
         )
     if surgeon.isdigit():

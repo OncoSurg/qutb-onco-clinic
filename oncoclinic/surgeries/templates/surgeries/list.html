@@ -30,12 +30,12 @@
 <section class="panel">
   <div class="tablewrap">
     <table>
-      <thead><tr><th>التاريخ</th><th>المريض</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
+      <thead><tr><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
       <tbody>
       {% for s in page %}
         <tr>
           <td class="num"><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.date|date:"Y-m-d H:i" }}</a><div class="muted">{{ s.date|date:"l" }}</div></td>
-          <td>{% include "_patient_ref.html" with p=s.patient %}</td>
+          {% include "_patient_cells.html" with p=s.patient %}
           <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a></td>
           <td>{{ s.lead_surgeon|person }}</td>
           <td>{{ s.get_anesthesia_type_display }}</td>
@@ -43,7 +43,7 @@
           <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="7" class="empty">{% if q or surgeon %}لا توجد عملية مطابقة للبحث.{% elif period == "upcoming" %}لا توجد عمليات قادمة.{% else %}لا توجد عمليات مسجلة.{% endif %}</td></tr>
+        <tr><td colspan="9" class="empty">{% if q or surgeon %}لا توجد عملية مطابقة للبحث.{% elif period == "upcoming" %}لا توجد عمليات قادمة.{% else %}لا توجد عمليات مسجلة.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

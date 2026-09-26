@@ -39,7 +39,8 @@
         <a class="mini {{ f.status }}" href="{% url 'followups:update' f.pk %}">
           <span class="muted num">{{ f.scheduled_at|time:"H:i" }}</span>
           <b>{{ f.patient.full_name }}</b>
-          <span class="muted"><span class="num">{{ f.patient.file_number }}</span> · <span class="num">{{ f.patient.phone }}</span></span>
+          <span class="muted">رقم الملف: <span class="num">{{ f.patient.file_number }}</span></span>
+          <span class="muted">التليفون: <span class="num">{{ f.patient.phone }}</span></span>
           <span class="muted">{{ f.get_status_display }}{% if f.doctor %} · {{ f.doctor|person }}{% endif %}</span>
         </a>
       {% empty %}

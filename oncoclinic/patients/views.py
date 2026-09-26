@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 from billing.views import with_totals
 from followups.models import FollowUp
 from .forms import PatientAttachmentForm, PatientForm
-from .models import Patient
+from .models import Patient, file_number_search, next_file_number
 
 UPCOMING_STATUSES = [
     FollowUp.VisitStatus.SCHEDULED,
@@ -31,7 +31,7 @@ def patient_list(request):
 
     patients = Patient.objects.all()
     if q:
-        match = (Q(full_name__icontains=q) | Q(file_number__icontains=q) | Q(phone__icontains=q)
+        match = (Q(full_name__icontains=q) | file_number_search(q) | Q(phone__icontains=q)
                  | Q(national_id__icontains=q))
         if medical:  # searching by diagnosis would reveal medical data to non-clinical roles
             match |= (Q(treating_oncologist__icontains=q) | Q(tumor_type__icontains=q)
@@ -65,9 +65,9 @@ def patient_create(request):
         patient = form.save(commit=False)
         patient.registered_by = request.user
         patient.save()
-        messages.success(request, f"تم تسجيل المريض {patient.full_name} برقم ملف {patient.file_number}")
+        messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}")
         return redirect("patients:detail", pk=patient.pk)
-    return render(request, "patients/form.html", {"form": form})
+    return render(request, "patients/form.html", {"form": form, "next_file_number": next_file_number()})
 
 
 @role_required("patients.edit")

@@ -4,7 +4,16 @@
 <div class="head">
   <div>
     <h1>{% if patient %}تعديل بيانات المريض{% else %}تسجيل مريض جديد{% endif %}</h1>
-    <p>{% if patient %}<span class="num">{{ patient.file_number }}</span> · {{ patient.full_name }}{% else %}يُنشأ رقم الملف تلقائيًا عند الحفظ{% endif %}</p>
+    <div class="idline">
+      {% if patient %}
+        <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ patient.file_number }}</b></span>
+        <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone }}</b></span>
+        <span class="muted">{{ patient.full_name }}</span>
+      {% else %}
+        <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ next_file_number }}</b></span>
+        <span class="muted">يُثبَّت الرقم عند الحفظ (آخر رقمين من السنة ثم مسلسل)</span>
+      {% endif %}
+    </div>
   </div>
 </div>
 

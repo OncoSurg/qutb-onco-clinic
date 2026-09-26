@@ -13,7 +13,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from followups.models import FollowUp
-from patients.models import Patient
+from patients.models import Patient, file_number_search
 from surgeries.models import Surgery
 from django.http import HttpResponse
 
@@ -52,7 +52,7 @@ def invoice_list(request):
     if q:
         invoices = invoices.filter(
             Q(invoice_number__icontains=q) | Q(patient__full_name__icontains=q)
-            | Q(patient__file_number__icontains=q) | Q(patient__phone__icontains=q)
+            | file_number_search(q, prefix="patient__") | Q(patient__phone__icontains=q)
         )
     invoices = invoices.order_by("-created_at")
 

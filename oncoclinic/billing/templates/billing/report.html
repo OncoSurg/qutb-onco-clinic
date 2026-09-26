@@ -124,17 +124,17 @@
 <section class="panel">
   <div class="panel-h"><h2>سجل الدفعات</h2><span class="muted">{{ summary.payments_count }} دفعة</span></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>التاريخ</th><th>الفاتورة</th><th>المريض</th><th>طريقة الدفع</th><th>المبلغ</th></tr></thead>
+    <thead><tr><th>التاريخ</th><th>الفاتورة</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>طريقة الدفع</th><th>المبلغ</th></tr></thead>
     <tbody>
     {% for p in payments %}
       <tr>
         <td class="num">{{ p.paid_at|date:"Y-m-d H:i" }}</td>
         <td><a class="num" href="{% url 'billing:detail' p.invoice_id %}">{{ p.invoice.invoice_number }}</a></td>
-        <td>{% include "_patient_ref.html" with p=p.invoice.patient %}</td>
+        {% include "_patient_cells.html" with p=p.invoice.patient %}
         <td>{{ p.get_method_display }}</td>
         <td class="money">{{ p.amount|money }}</td>
       </tr>
-    {% empty %}<tr><td colspan="5" class="empty">لا توجد دفعات في هذه الفترة.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="empty">لا توجد دفعات في هذه الفترة.</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>
@@ -142,20 +142,20 @@
 <section class="panel">
   <div class="panel-h"><h2>الفواتير غير المسددة حتى الآن</h2><span class="muted">كل الفترات · الأقدم أولًا</span></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المريض</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+    <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
     <tbody>
     {% for inv in open_invoices %}
       <tr>
         <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
         <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
-        <td>{% include "_patient_ref.html" with p=inv.patient %}</td>
+        {% include "_patient_cells.html" with p=inv.patient %}
         <td class="money">{{ inv.total|money }}</td>
         <td class="money">{{ inv.amount_paid|money }}</td>
         <td class="money">{{ inv.remaining|money }}</td>
       </tr>
-    {% empty %}<tr><td colspan="6" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
     </tbody>
-    {% if open_invoices %}<tfoot><tr><td colspan="5">الإجمالي</td><td class="money">{{ summary.outstanding_all|money }}</td></tr></tfoot>{% endif %}
+    {% if open_invoices %}<tfoot><tr><td colspan="7">الإجمالي</td><td class="money">{{ summary.outstanding_all|money }}</td></tr></tfoot>{% endif %}
   </table></div>
 </section>
 

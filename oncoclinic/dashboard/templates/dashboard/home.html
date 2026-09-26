@@ -88,16 +88,16 @@
   <section class="panel">
     <div class="panel-h"><h2>فواتير عليها مستحقات</h2><a href="{% url 'billing:list' %}">كل الفواتير</a></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>الفاتورة</th><th>المريض</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>الفاتورة</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>المتبقي</th><th>الحالة</th></tr></thead>
       <tbody>
       {% for inv in open_invoices %}
         <tr>
           <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a><div class="muted num">{{ inv.created_at|date:"Y-m-d" }}</div></td>
-          <td>{% include "_patient_ref.html" with p=inv.patient %}</td>
+          {% include "_patient_cells.html" with p=inv.patient %}
           <td class="money">{{ inv.remaining|money }}</td>
           <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
         </tr>
-      {% empty %}<tr><td colspan="4" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
