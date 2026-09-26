@@ -6,32 +6,40 @@ from django.conf import settings
 from django.utils import timezone
 
 
-def file_number_for(year, serial):
-    """Last two digits of the Gregorian year, then a serial that restarts every year: 26-0001."""
-    return f"{year % 100:02d}-{serial:04d}"
+def file_number_prefix(year, month):
+    """Year (last two digits) then month, read left to right: "26-9-"."""
+    return f"{year % 100:02d}-{month}-"
+
+
+def file_number_for(year, month, serial):
+    """Year, month, then a serial that restarts every month: 26-9-0001."""
+    return f"{file_number_prefix(year, month)}{serial:04d}"
 
 
 def file_number_search(q, prefix=""):
-    """Q() matching a file number typed with or without the dash ("260003" finds "26-0003").
+    """Q() matching a file number typed with or without dashes ("2690003" finds "26-9-0003").
     prefix="patient__" when searching from a related model (invoices, surgeries)."""
     field = f"{prefix}file_number__icontains"
     query = models.Q(**{field: q})
     digits = q.replace("-", "").replace(" ", "")
-    if digits.isdigit() and len(digits) >= 3:
-        query |= models.Q(**{field: f"{digits[:2]}-{digits[2:]}"})
+    if digits.isdigit() and len(digits) >= 4:
+        # The month may be one digit (26-9-…) or two (26-10-…): try both readings
+        query |= models.Q(**{field: f"{digits[:2]}-{digits[2]}-{digits[3:]}"})
+        if len(digits) >= 5 and 10 <= int(digits[2:4]) <= 12:
+            query |= models.Q(**{field: f"{digits[:2]}-{digits[2:4]}-{digits[4:]}"})
     return query
 
 
 def next_file_number(on=None):
-    year = (on or timezone.localdate()).year
-    prefix = file_number_for(year, 0)[:3]  # "26-"
+    day = on or timezone.localdate()
+    prefix = file_number_prefix(day.year, day.month)  # "26-1-" never matches "26-10-…"
     last = (
         Patient.objects.filter(file_number__startswith=prefix)
-        .order_by(Length("file_number").desc(), "-file_number")  # "26-10000" after "26-9999"
+        .order_by(Length("file_number").desc(), "-file_number")  # "…-10000" after "…-9999"
         .values_list("file_number", flat=True).first()
     )
-    serial = int(last[3:]) + 1 if last else 1
-    return file_number_for(year, serial)
+    serial = int(last[len(prefix):]) + 1 if last else 1
+    return file_number_for(day.year, day.month, serial)
 
 
 class Patient(models.Model):
@@ -41,7 +49,7 @@ class Patient(models.Model):
         MALE = "M", "ذكر"
         FEMALE = "F", "أنثى"
 
-    # Unique file number, generated on first save: year's last two digits + yearly serial (26-0001)
+    # Unique file number, generated on first save: year-month-serial, serial restarts monthly (26-9-0001)
     file_number = models.CharField(max_length=20, unique=True, editable=False, verbose_name="رقم الملف الطبي")
 
     full_name = models.CharField(max_length=200, verbose_name="الاسم الكامل")

@@ -62,7 +62,7 @@ Last updated 2026-09-26.
   - Backups: `manage.py backup_clinic [--daily]` â†’ zip (SQLite online backup + media) in `BACKUP_DIR` (env; default `F:\oncoclinic_project\backups`, git-ignored), keeps `BACKUP_KEEP` (30).
   - `check --deploy`: HTTPS warnings are expected on the LAN (plain HTTP). For an internet server: HTTPS reverse proxy + the SECURE_* settings noted in settings.py, PostgreSQL, off-site backups.
   - The Windows firewall prompt ("Allow access" for python/waitress on Private networks) must be accepted by the user; don't change firewall settings for them.
-- Tests: `python manage.py test` (accounts, followups, billing, dashboard, patients: 34 tests). `BackupTests` must stay a `TransactionTestCase` (SQLite backup waits forever on TestCase's open transaction).
+- Tests: `python manage.py test` (accounts, followups, billing, dashboard, patients: 35 tests). `BackupTests` must stay a `TransactionTestCase` (SQLite backup waits forever on TestCase's open transaction).
 - **Next step:** candidates: payouts ledger (record what was actually paid to anesthesiologist/assistants/suppliers vs dues), automatic reminder sending via a provider, deployment (PostgreSQL, HTTPS, backups).
 
 ## Roadmap
