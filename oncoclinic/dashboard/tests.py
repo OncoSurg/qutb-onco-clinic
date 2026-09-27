@@ -90,3 +90,113 @@ class BackupTests(TransactionTestCase):
                 names = [r[0] for r in db.execute("SELECT full_name FROM patients_patient")]
                 db.close()
             self.assertIn("مريض نسخة", names)
+
+
+class StatisticsTests(TestCase):
+    """September 2026: 3 new patients (2 from Dr. Kamal, 1 unreferred), one of Dr. Kamal's
+    patients operated; August: 1 patient. Visits in September: 3 completed, 1 no-show, 1 cancelled."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from datetime import datetime, time as dtime
+        from decimal import Decimal
+        from django.utils import timezone
+        from followups.models import FollowUp
+        from surgeries.models import Surgery, SurgeryType
+
+        def at(d, h=10):
+            return timezone.make_aware(datetime.combine(d, dtime(h, 0)))
+
+        cls.admin = User.objects.create_user("adm", password="x", role=User.Role.ADMIN)
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR, first_name="د. أحمد")
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        cls.accountant = User.objects.create_user("acc", password="x", role=User.Role.ACCOUNTANT)
+
+        def patient(n, created, **extra):
+            p = Patient.objects.create(full_name=f"مريض {n}", national_id=f"2800101{n:07d}",
+                                       birth_date=date(1960, 1, 1), gender="F", phone=f"0100000{n:04d}", **extra)
+            Patient.objects.filter(pk=p.pk).update(created_at=at(created))
+            return p
+
+        a = patient(1, date(2026, 9, 2), tumor_type="سرطان الثدي", area="الواسطى", referring_doctor="د. كمال")
+        patient(2, date(2026, 9, 10), tumor_type="سرطان الثدي", area="الواسطى", referring_doctor="د. كمال")
+        patient(3, date(2026, 9, 20), tumor_type="سرطان القولون", area="ببا")
+        patient(4, date(2026, 8, 15), tumor_type="سرطان المعدة", area="ناصر", referring_doctor="د. كمال")
+
+        stype = SurgeryType.objects.create(name="استئصال الثدي", default_price=Decimal("1000"))
+        Surgery.objects.create(patient=a, surgery_type=stype, date=at(date(2026, 9, 12)), lead_surgeon=cls.doctor,
+                               anesthesia_type="GENERAL", duration_minutes=90, outcome="SUCCESS")
+        for day, status in ((3, "COMPLETED"), (3, "COMPLETED"), (4, "COMPLETED"), (5, "NO_SHOW"), (6, "CANCELLED")):
+            FollowUp.objects.create(patient=a, doctor=cls.doctor, scheduled_at=at(date(2026, 9, day)), status=status)
+
+    def stats(self, **params):
+        from billing.reports import parse_period
+        from .stats import build_stats
+        return build_stats(parse_period(params))
+
+    def test_numbers_for_the_month(self):
+        s = self.stats(period="month", month="2026-09")
+        self.assertEqual(s["summary"]["patients_new"], 3)
+        self.assertEqual(s["summary"]["patients_total"], 4)
+        self.assertEqual(s["summary"]["surgeries"], 1)
+        as_dict = lambda rows: {r["label"]: r["count"] for r in rows}
+        self.assertEqual(as_dict(s["diagnosis"]), {"سرطان الثدي": 2, "سرطان القولون": 1})
+        self.assertEqual(as_dict(s["areas"]), {"الواسطى": 2, "ببا": 1})
+        self.assertEqual(as_dict(s["surgeries"]["by_type"]), {"استئصال الثدي": 1})
+        self.assertEqual(as_dict(s["surgeries"]["by_surgeon"]), {"د. أحمد": 1})
+        kamal = next(r for r in s["referrals"] if r["label"] == "د. كمال")
+        self.assertEqual((kamal["count"], kamal["operated"], kamal["operated_pct"]), (2, 1, 50))
+        self.assertEqual(next(r for r in s["referrals"] if r["label"] == "غير محدد")["count"], 1)
+
+        r = s["rates"]
+        self.assertEqual((r["visits_held"], r["working_days"], r["visits_per_day"]), (3, 2, 1.5))
+        self.assertEqual((r["attendance_pct"], r["no_show_pct"], r["cancelled_pct"]), (75, 25, 20))
+        self.assertEqual((r["surgery_conversion_pct"], r["days_to_surgery"]), (33, 10))
+        self.assertEqual(len(s["patients"]["trend"]), 30)  # one row per day of September
+
+    def test_year_and_all_periods(self):
+        year = self.stats(period="year", year="2026")
+        self.assertEqual(year["summary"]["patients_new"], 4)
+        self.assertTrue(year["patients"]["trend_monthly"])
+        self.assertEqual(len(year["patients"]["trend"]), 12)
+        everything = self.stats(period="all")
+        self.assertEqual(everything["summary"]["patients_new"], 4)
+
+    def test_access_and_excel(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        for user, code in ((self.admin, 200), (self.doctor, 200), (self.reception, 403), (self.accountant, 403)):
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                self.assertEqual(self.client.get("/statistics/?period=month&month=2026-09").status_code, code)
+        self.client.force_login(self.doctor)
+        page = self.client.get("/statistics/?period=month&month=2026-09").content.decode()
+        for text in ("سرطان الثدي", "الواسطى", "د. كمال", "75%"):
+            self.assertIn(text, page)
+        self.assertNotIn("مريض 1", page)  # aggregates only, no patient names
+        response = self.client.get("/statistics/excel/?period=month&month=2026-09")
+        wb = load_workbook(BytesIO(response.content))
+        self.assertIn("الأطباء المحولون", wb.sheetnames)
+        self.assertTrue(wb["الملخص"].sheet_view.rightToLeft)
+
+    def test_patient_form_offers_suggestions(self):
+        self.client.force_login(self.admin)
+        page = self.client.get("/patients/new/").content.decode()
+        self.assertIn('list="id_area-options"', page)
+        self.assertIn('<option value="الفشن">', page)      # default district
+        self.assertIn('<option value="د. كمال">', page)     # referring doctor already used
+
+    def test_scheduled_surgery_not_counted_as_operated_and_all_covers_it(self):
+        from datetime import datetime, time as dtime, timedelta
+        from django.utils import timezone
+        from surgeries.models import Surgery, SurgeryType
+        future = timezone.now() + timedelta(days=40)
+        p2 = Patient.objects.get(full_name="مريض 2")
+        Surgery.objects.create(patient=p2, surgery_type=SurgeryType.objects.get(), date=future,
+                               lead_surgeon=self.doctor, anesthesia_type="GENERAL", duration_minutes=60)
+        s = self.stats(period="month", month="2026-09")
+        kamal = next(r for r in s["referrals"] if r["label"] == "د. كمال")
+        self.assertEqual(kamal["operated"], 1)  # the scheduled one doesn't count yet
+        everything = self.stats(period="all")
+        self.assertEqual(everything["summary"]["surgeries"], 2)  # done + scheduled
+        self.assertEqual(everything["period"].end, timezone.localtime(future).date())

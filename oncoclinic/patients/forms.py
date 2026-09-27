@@ -1,7 +1,13 @@
 from django import forms
 
-from oncoclinic_core.forms import ArabicEmptyLabelMixin
+from oncoclinic_core.forms import ArabicEmptyLabelMixin, DatalistInput, distinct_values
 from .models import Patient, PatientAttachment
+
+# Beni Suef districts first (the clinic's area), then the nearby governorates
+BENI_SUEF_AREAS = [
+    "بني سويف", "بني سويف الجديدة", "الواسطى", "ناصر", "إهناسيا", "ببا", "الفشن", "سمسطا",
+    "الفيوم", "المنيا", "الجيزة", "القاهرة",
+]
 
 
 def _text(rows=3):
@@ -11,7 +17,8 @@ def _text(rows=3):
 class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
     # Form sections, in the order they appear on the register/edit screen
     SECTIONS = [
-        ("البيانات الأساسية", ["full_name", "national_id", "birth_date", "gender", "phone", "email", "address"]),
+        ("البيانات الأساسية", ["full_name", "national_id", "birth_date", "gender", "phone", "email",
+                               "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
         ("بيانات الورم", ["tumor_type", "tumor_stage", "tumor_location", "current_status"]),
         ("العلاج الأورامي", ["treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given"]),
@@ -20,7 +27,8 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
     class Meta:
         model = Patient
         fields = [
-            "full_name", "national_id", "birth_date", "gender", "phone", "email", "address",
+            "full_name", "national_id", "birth_date", "gender", "phone", "email",
+            "area", "referring_doctor", "address",
             "chronic_diseases", "allergies", "current_medications", "family_cancer_history",
             "tumor_type", "tumor_stage", "tumor_location", "current_status",
             "treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given",
@@ -35,6 +43,24 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             "chemotherapy_given": _text(4),
             "radiotherapy_given": _text(4),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Suggestions keep spellings consistent so statistics can group them
+        suggest = {
+            "area": BENI_SUEF_AREAS,
+            "referring_doctor": (),
+            "tumor_type": (),
+            "treating_oncologist": (),
+            "treating_center": (),
+        }
+        for name, defaults in suggest.items():
+            field = self.fields[name]
+            field.widget = DatalistInput(
+                options=distinct_values(Patient.objects.all(), name, defaults),
+                attrs=field.widget.attrs,
+            )
+            field.widget.is_required = field.required
 
     def clean_national_id(self):
         national_id = self.cleaned_data["national_id"].strip()

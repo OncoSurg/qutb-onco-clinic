@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, DecimalField, F, Sum
+from django.db.models import Count, DecimalField, F, Max, Min, Sum
 from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
@@ -29,7 +29,7 @@ ARABIC_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "ماي
 
 @dataclass
 class Period:
-    kind: str      # day / month / range
+    kind: str      # day / month / year / all / range
     start: date
     end: date
 
@@ -39,6 +39,10 @@ class Period:
             return f"يوم {self.start:%Y-%m-%d}"
         if self.kind == "month":
             return f"شهر {ARABIC_MONTHS[self.start.month - 1]} {self.start.year}"
+        if self.kind == "year":
+            return f"سنة {self.start.year}"
+        if self.kind == "all":
+            return f"كل الفترات (منذ {self.start:%Y-%m-%d})"
         return f"من {self.start:%Y-%m-%d} إلى {self.end:%Y-%m-%d}"
 
     @property
@@ -47,11 +51,16 @@ class Period:
             return f"{self.start:%Y-%m}"
         if self.kind == "day":
             return f"{self.start:%Y-%m-%d}"
+        if self.kind == "year":
+            return f"{self.start.year}"
+        if self.kind == "all":
+            return "all"
         return f"{self.start:%Y-%m-%d}_{self.end:%Y-%m-%d}"
 
 
 def parse_period(params):
-    """?period=day&date=YYYY-MM-DD | ?period=month&month=YYYY-MM | ?period=range&from=..&to=.. (default: this month)."""
+    """?period=day&date=YYYY-MM-DD | ?period=month&month=YYYY-MM | ?period=year&year=YYYY | ?period=all
+    | ?period=range&from=..&to=.. (default: this month)."""
     from followups.views import safe_date
 
     today = timezone.localdate()
@@ -59,6 +68,20 @@ def parse_period(params):
     if kind == "day":
         day = safe_date(params.get("date")) or today
         return Period("day", day, day)
+    if kind == "year":
+        year = params.get("year", "")
+        year = int(year) if year.isdigit() and 2000 <= int(year) <= 2100 else today.year
+        return Period("year", date(year, 1, 1), date(year, 12, 31))
+    if kind == "all":
+        # Everything on record: from the oldest to the latest date of any kind (incl. scheduled ones)
+        bounds = [
+            Patient.objects.aggregate(a=Min("created_at"), b=Max("created_at")),
+            Surgery.objects.aggregate(a=Min("date"), b=Max("date")),
+            FollowUp.objects.aggregate(a=Min("scheduled_at"), b=Max("scheduled_at")),
+            Invoice.objects.aggregate(a=Min("created_at"), b=Max("created_at")),
+        ]
+        dates = [timezone.localtime(v).date() for row in bounds for v in row.values() if v]
+        return Period("all", min(dates + [today]), max(dates + [today]))
     if kind == "range":
         start, end = safe_date(params.get("from")), safe_date(params.get("to"))
         if start and end:

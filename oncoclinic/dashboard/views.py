@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.db.models import Sum
@@ -10,6 +11,10 @@ from followups.views import annotate_waiting
 from surgeries.models import Surgery
 from billing.models import Invoice, Payment
 from billing.views import with_totals
+from billing.reports import parse_period
+from accounts.permissions import role_required
+from .excel import stats_workbook
+from .stats import build_stats
 
 Status = FollowUp.VisitStatus
 
@@ -59,3 +64,24 @@ def home(request):
         context["today_revenue"] = Payment.objects.filter(paid_at__date=today).aggregate(s=Sum("amount"))["s"] or 0
         context["outstanding"] = open_qs.aggregate(s=Sum("remaining"))["s"] or 0
     return render(request, "dashboard/home.html", context)
+
+
+@role_required("stats.view")
+def statistics(request):
+    period = parse_period(request.GET)
+    return render(request, "dashboard/statistics.html", {
+        **build_stats(period),
+        "query": request.GET.urlencode(),
+        "today": timezone.localdate(),
+    })
+
+
+@role_required("stats.view")
+def statistics_excel(request):
+    period = parse_period(request.GET)
+    response = HttpResponse(
+        stats_workbook(build_stats(period)),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="qutb-statistics-{period.filename_part}.xlsx"'
+    return response

@@ -44,6 +44,8 @@
     {% endif %}
     <div class="fact"><span class="k">تاريخ الميلاد</span><span class="v num">{{ patient.birth_date|date:"Y-m-d" }}</span></div>
     <div class="fact"><span class="k">الرقم القومي</span><span class="v num">{{ patient.national_id }}</span></div>
+    <div class="fact"><span class="k">المركز / المدينة</span><span class="v">{{ patient.area|default:"—" }}</span></div>
+    <div class="fact"><span class="k">الطبيب المحوِّل</span><span class="v">{{ patient.referring_doctor|default:"—" }}</span></div>
     <div class="fact"><span class="k">العنوان</span><span class="v">{{ patient.address|default:"—" }}</span></div>
   </div>
 

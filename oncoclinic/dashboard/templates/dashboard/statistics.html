@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}الإحصائيات{% endblock %}
+{% block content %}
+{% url 'statistics' as here %}
+<div class="print-only" style="text-align:center;margin-bottom:12px">
+  <h2>عيادة د. ياسر قطب لجراحة الأورام والمناظير</h2>
+  <div>الإحصائيات · {{ period.label }}</div>
+</div>
+
+<div class="head">
+  <div>
+    <h1>الإحصائيات</h1>
+    <p>{{ period.label }} · المرضى بتاريخ التسجيل، والعمليات بتاريخ العملية</p>
+  </div>
+  <div class="actions no-print">
+    <a class="btn primary" href="{% url 'statistics-excel' %}?{{ query }}">تنزيل Excel</a>
+    <button class="btn" type="button" onclick="window.print()">طباعة</button>
+  </div>
+</div>
+
+<form method="get" action="{{ here }}" class="toolbar no-print" id="period-form">
+  <select name="period" id="period-kind" aria-label="نوع الفترة">
+    <option value="month"{% if period.kind == "month" %} selected{% endif %}>شهر</option>
+    <option value="year"{% if period.kind == "year" %} selected{% endif %}>سنة</option>
+    <option value="all"{% if period.kind == "all" %} selected{% endif %}>كل الفترات</option>
+    <option value="range"{% if period.kind == "range" %} selected{% endif %}>من تاريخ إلى تاريخ</option>
+  </select>
+  <span data-kind="month"><input type="month" name="month" value="{{ period.start|date:'Y-m' }}" aria-label="الشهر" style="width:auto"></span>
+  <span data-kind="year"><input type="number" name="year" min="2000" max="2100" value="{{ period.start|date:'Y' }}" aria-label="السنة" style="width:7em"></span>
+  <span data-kind="range" class="actions">
+    <label for="r-from" class="muted">من</label><input type="date" id="r-from" name="from" value="{{ period.start|date:'Y-m-d' }}" style="width:auto">
+    <label for="r-to" class="muted">إلى</label><input type="date" id="r-to" name="to" value="{{ period.end|date:'Y-m-d' }}" style="width:auto">
+  </span>
+  <button class="btn" type="submit">عرض</button>
+  <a href="{{ here }}">هذا الشهر</a>
+  <a href="{{ here }}?period=year&year={{ today|date:'Y' }}">هذه السنة</a>
+  <a href="{{ here }}?period=all">كل الفترات</a>
+</form>
+
+<div class="kpis">
+  <div class="kpi"><span class="k">عدد المرضى</span><b class="num">{{ summary.patients_new }}</b><span class="muted">مريض جديد في الفترة · الإجمالي منذ البداية <span class="num">{{ summary.patients_total }}</span></span></div>
+  <div class="kpi"><span class="k">عدد العمليات</span><b class="num">{{ summary.surgeries }}</b><span class="muted">متوسط <span class="num">{{ rates.surgeries_per_month }}</span> عملية في الشهر</span></div>
+  <div class="kpi"><span class="k">الزيارات التي تمت</span><b class="num">{{ summary.visits_held }}</b><span class="muted">{% if rates.visits_per_day is not None %}متوسط <span class="num">{{ rates.visits_per_day }}</span> زيارة في يوم العمل ({{ rates.working_days }} يوم){% else %}لا توجد زيارات تمت{% endif %}</span></div>
+  <div class="kpi"><span class="k">تحويل إلى عملية</span><b class="num">{% if rates.surgery_conversion_pct is not None %}{{ rates.surgery_conversion_pct }}%{% else %}—{% endif %}</b><span class="muted">من المرضى الجدد أجروا عملية ({{ rates.new_operated }} من {{ summary.patients_new }})</span></div>
+</div>
+
+<section class="panel">
+  <div class="panel-h"><h2>معدلات العيادة</h2><span class="muted">في الفترة المختارة</span></div>
+  <div class="rates">
+    <div class="rate"><span class="k">نسبة الحضور</span><b class="num">{% if rates.attendance_pct is not None %}{{ rates.attendance_pct }}%{% else %}—{% endif %}</b><span class="muted">من المواعيد التي حان وقتها (تمت أو لم يحضر)</span></div>
+    <div class="rate"><span class="k">نسبة عدم الحضور</span><b class="num">{% if rates.no_show_pct is not None %}{{ rates.no_show_pct }}%{% else %}—{% endif %}</b><span class="muted">مرضى لم يحضروا مواعيدهم</span></div>
+    <div class="rate"><span class="k">المواعيد الملغاة</span><b class="num">{% if rates.cancelled_pct is not None %}{{ rates.cancelled_pct }}%{% else %}—{% endif %}</b><span class="muted">من كل المواعيد المحجوزة</span></div>
+    <div class="rate"><span class="k">مرضى جدد في الشهر</span><b class="num">{{ rates.new_per_month }}</b><span class="muted">في المتوسط</span></div>
+    <div class="rate"><span class="k">من التسجيل حتى العملية</span><b class="num">{% if rates.days_to_surgery is not None %}{{ rates.days_to_surgery }} يوم{% else %}—{% endif %}</b><span class="muted">الوسيط للمرضى الجدد الذين أجروا عملية</span></div>
+  </div>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>المرضى الجدد حسب التشخيص</h2></div>
+    {% include "dashboard/_bars.html" with rows=diagnosis title="المرضى حسب التشخيص" %}
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>المرضى الجدد حسب المركز / المدينة</h2></div>
+    {% include "dashboard/_bars.html" with rows=areas title="المرضى حسب المركز" %}
+  </section>
+</div>
+
+<section class="panel">
+  <div class="panel-h"><h2>الأطباء المحوِّلون</h2><span class="muted">عدد المرضى الجدد من كل طبيب، وكم منهم أجرى عملية</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>الطبيب المحوِّل</th><th style="width:40%">عدد المرضى</th><th>النسبة</th><th>أجروا عملية</th></tr></thead>
+    <tbody>
+    {% for r in referrals %}
+      <tr>
+        <td>{{ r.label }}</td>
+        <td><span class="bar-track inline-bar" aria-hidden="true"><span class="bar-fill nonzero" style="width:{{ r.width|stringformat:'s' }}%"></span></span> <b class="num">{{ r.count }}</b></td>
+        <td class="num">{{ r.pct }}%</td>
+        <td class="num">{{ r.operated }} <span class="muted">({{ r.operated_pct }}%)</span></td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="empty">لا يوجد مرضى جدد في هذه الفترة.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب النوع</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_type title="العمليات حسب النوع" empty="لا توجد عمليات في هذه الفترة." %}
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب الجراح الرئيسي</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_surgeon title="العمليات حسب الجراح" empty="لا توجد عمليات في هذه الفترة." %}
+    <div class="panel-h" style="border-top:1px solid var(--line)"><h2>نتيجة العمليات</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_outcome title="نتيجة العمليات" empty="لا توجد عمليات في هذه الفترة." %}
+  </section>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>المرضى الجدد حسب {% if patients.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
+    {% include "dashboard/_bars.html" with rows=patients.trend title="المرضى الجدد عبر الزمن" hide_pct=True %}
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب {% if surgeries.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.trend title="العمليات عبر الزمن" hide_pct=True %}
+  </section>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>المرضى الجدد حسب السن</h2></div>
+    {% include "dashboard/_bars.html" with rows=patients.by_age title="المرضى حسب السن" %}
+    <div class="panel-h" style="border-top:1px solid var(--line)"><h2>حسب الجنس</h2></div>
+    {% include "dashboard/_bars.html" with rows=patients.by_gender title="المرضى حسب الجنس" %}
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>حسب موقع الورم</h2></div>
+    {% include "dashboard/_bars.html" with rows=tumor_location title="المرضى حسب موقع الورم" %}
+    <div class="panel-h" style="border-top:1px solid var(--line)"><h2>حسب حالة المريض</h2></div>
+    {% include "dashboard/_bars.html" with rows=patients.by_status title="المرضى حسب الحالة" %}
+  </section>
+</div>
+
+<p class="muted" style="margin:0">التشخيص والمركز والطبيب المحوِّل تُجمَّع حسب الكتابة كما هي: اختيار الاسم من القائمة المقترحة في ملف المريض يُبقي الإحصائيات دقيقة. «غير محدد» = الخانة فارغة.</p>
+
+<script>
+(function () {
+  const kind = document.getElementById("period-kind");
+  const sync = () => document.querySelectorAll("#period-form [data-kind]").forEach(el => {
+    const on = el.dataset.kind === kind.value;
+    el.hidden = !on;
+    el.querySelectorAll("input").forEach(i => { i.disabled = !on; });
+  });
+  kind.addEventListener("change", sync);
+  sync();
+})();
+</script>
+{% endblock %}

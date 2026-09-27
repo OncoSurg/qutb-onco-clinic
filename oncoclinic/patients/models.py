@@ -58,6 +58,15 @@ class Patient(models.Model):
     gender = models.CharField(max_length=1, choices=Gender.choices, verbose_name="الجنس")
     phone = models.CharField(max_length=20, verbose_name="رقم الهاتف")
     address = models.TextField(blank=True, verbose_name="العنوان")
+    # Structured place for statistics (the free-text address can't be grouped)
+    area = models.CharField(
+        max_length=100, blank=True, db_index=True, verbose_name="المركز / المدينة",
+        help_text="اختر من القائمة أو اكتب اسم المكان",
+    )
+    referring_doctor = models.CharField(
+        max_length=200, blank=True, db_index=True, verbose_name="الطبيب المحوِّل",
+        help_text="الطبيب الذي حوّل المريض إلى العيادة، إن وُجد",
+    )
     email = models.EmailField(blank=True, verbose_name="البريد الإلكتروني")
 
     # التاريخ المرضي

@@ -28,6 +28,7 @@ CAPABILITIES = {
     "billing.create": {R.ADMIN, R.RECEPTION, R.ACCOUNTANT},  # issue invoices, record payments
     "billing.edit": {R.ADMIN, R.ACCOUNTANT},                 # change items after issue
     "billing.finance": {R.ADMIN, R.ACCOUNTANT},              # revenue totals, payout breakdown
+    "stats.view": {R.ADMIN, R.DOCTOR},                       # clinic statistics (aggregates only)
 }
 
 

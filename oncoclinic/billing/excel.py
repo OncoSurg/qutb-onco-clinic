@@ -14,7 +14,7 @@ THIN = Border(bottom=Side(style="thin", color="DAD8E3"))
 MONEY_FORMAT = "#,##0.00"
 
 
-def _sheet(wb, title, report, heading, columns, rows, money_cols=(), total_row=None):
+def add_sheet(wb, title, report, heading, columns, rows, money_cols=(), total_row=None):
     ws = wb.create_sheet(title)
     ws.sheet_view.rightToLeft = True
     ws.append([settings.CLINIC_NAME])
@@ -51,7 +51,7 @@ def report_workbook(report):
     wb.remove(wb.active)
     s = report["summary"]
 
-    _sheet(wb, "الملخص", report, "الملخص المالي", ["البند", "القيمة"], [
+    add_sheet(wb, "الملخص", report, "الملخص المالي", ["البند", "القيمة"], [
         ["المحصَّل فعلاً (بتاريخ الدفع)", s["collected"]],
         ["عدد الدفعات", s["payments_count"]],
         ["قيمة الفواتير الصادرة (بتاريخ الفاتورة)", s["invoiced"]],
@@ -67,25 +67,25 @@ def report_workbook(report):
     for r in (5, 7, 9, 10, 11):
         ws.cell(row=r, column=2).number_format = MONEY_FORMAT
 
-    _sheet(wb, "طرق الدفع", report, "التحصيل حسب طريقة الدفع", ["طريقة الدفع", "عدد الدفعات", "المبلغ"],
+    add_sheet(wb, "طرق الدفع", report, "التحصيل حسب طريقة الدفع", ["طريقة الدفع", "عدد الدفعات", "المبلغ"],
            [[m["label"], m["count"], m["amount"]] for m in report["by_method"]], money_cols=(3,),
            total_row=["الإجمالي", s["payments_count"], s["collected"]])
 
-    _sheet(wb, "حسب البند", report, "قيمة الفواتير حسب نوع البند", ["نوع البند", "عدد البنود", "المبلغ", "لصالح"],
+    add_sheet(wb, "حسب البند", report, "قيمة الفواتير حسب نوع البند", ["نوع البند", "عدد البنود", "المبلغ", "لصالح"],
            [[t["label"], t["count"], t["amount"], "الغير" if t["pass_through"] else "العيادة"] for t in report["by_type"]],
            money_cols=(3,), total_row=["الإجمالي", "", s["invoiced"], ""])
 
-    _sheet(wb, "مستحقات الغير", report, "مستحقات الغير", ["البند", "المستحق", "عدد البنود", "المبلغ"],
+    add_sheet(wb, "مستحقات الغير", report, "مستحقات الغير", ["البند", "المستحق", "عدد البنود", "المبلغ"],
            [[p["type"], p["payee"], p["count"], p["amount"]] for p in report["payees"]],
            money_cols=(4,), total_row=["الإجمالي", "", "", s["owed_to_others"]])
 
-    _sheet(wb, "الحركة", report, "الحركة " + ("الشهرية" if report["timeline_monthly"] else "اليومية"),
+    add_sheet(wb, "الحركة", report, "الحركة " + ("الشهرية" if report["timeline_monthly"] else "اليومية"),
            ["الفترة", "فواتير صادرة", "قيمة الفواتير", "المحصَّل"],
            [[t["label"], t["invoices"], t["invoiced"], t["collected"]] for t in report["timeline"]],
            money_cols=(3, 4), total_row=["الإجمالي", s["invoices_count"], s["invoiced"], s["collected"]])
 
     tz = timezone.get_current_timezone()
-    _sheet(wb, "سجل الدفعات", report, "سجل الدفعات",
+    add_sheet(wb, "سجل الدفعات", report, "سجل الدفعات",
            ["التاريخ", "رقم الفاتورة", "اسم المريض", "رقم الملف", "التليفون", "طريقة الدفع", "المبلغ", "استلمها"],
            [[timezone.localtime(p.paid_at, tz).strftime("%Y-%m-%d %H:%M"), p.invoice.invoice_number,
              p.invoice.patient.full_name, p.invoice.patient.file_number, p.invoice.patient.phone,
@@ -94,7 +94,7 @@ def report_workbook(report):
             for p in report["payments"]],
            money_cols=(7,), total_row=["الإجمالي", "", "", "", "", "", s["collected"], ""])
 
-    _sheet(wb, "فواتير مفتوحة", report, "الفواتير غير المسددة حتى الآن",
+    add_sheet(wb, "فواتير مفتوحة", report, "الفواتير غير المسددة حتى الآن",
            ["رقم الفاتورة", "التاريخ", "اسم المريض", "رقم الملف", "التليفون", "الإجمالي", "المدفوع", "المتبقي"],
            [[i.invoice_number, timezone.localtime(i.created_at, tz).strftime("%Y-%m-%d"),
              i.patient.full_name, i.patient.file_number, i.patient.phone, i.total, i.amount_paid, i.remaining]
