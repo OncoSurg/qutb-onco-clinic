@@ -19,6 +19,7 @@ CAPABILITIES = {
     "patients.view": ALL,
     "patients.edit": CLINICAL,
     "patients.medical": CLINICAL,          # diagnosis, history, treatment, attachments
+    "patients.clinical": {R.ADMIN, R.DOCTOR},  # exam sheet: write history, clinical exam, diagnosis
     "followups.view": CLINICAL,
     "followups.book": CLINICAL,            # book, reschedule, change status
     "followups.clinical": {R.ADMIN, R.DOCTOR},  # visit notes, tests, results, recommendations

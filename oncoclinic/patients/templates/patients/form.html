@@ -11,13 +11,13 @@
         <span class="muted">{{ patient.full_name }}</span>
       {% else %}
         <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ next_file_number }}</b></span>
-        <span class="muted">يُثبَّت الرقم عند الحفظ (آخر رقمين من السنة ثم مسلسل)</span>
+        <span class="muted">يُثبَّت الرقم عند الحفظ (السنة - الشهر - مسلسل)</span>
       {% endif %}
     </div>
   </div>
 </div>
 
-<form method="post" class="stack" novalidate>
+<form method="post" class="stack" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
   {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
   {% for title, fields in form.sections %}

@@ -1,7 +1,10 @@
 from decimal import Decimal
+from urllib.parse import quote
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from accounts.permissions import role_required
 from django.core.paginator import Paginator
 from django.db.models import Min, Q
@@ -12,7 +15,8 @@ from django.views.decorators.http import require_POST
 
 from billing.views import with_totals
 from followups.models import FollowUp
-from .forms import PatientAttachmentForm, PatientForm
+from followups.reminders import whatsapp_number
+from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
 from .models import Patient, file_number_search, next_file_number
 
 UPCOMING_STATUSES = [
@@ -60,12 +64,17 @@ def patient_list(request):
 
 @role_required("patients.edit")
 def patient_create(request):
-    form = PatientForm(request.POST or None)
+    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True)
     if request.method == "POST" and form.is_valid():
-        patient = form.save(commit=False)
-        patient.registered_by = request.user
-        patient.save()
-        messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}")
+        with transaction.atomic():
+            patient = form.save(commit=False)
+            patient.registered_by = request.user
+            patient.save()
+            form.remember_new_diagnosis()
+            files = save_uploads(patient, form.cleaned_data["upload_files"], request.user,
+                                 form.cleaned_data["upload_type"], form.cleaned_data["upload_source"])
+        extra = f" · رُفع {len(files)} ملف" if files else ""
+        messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}{extra}")
         return redirect("patients:detail", pk=patient.pk)
     return render(request, "patients/form.html", {"form": form, "next_file_number": next_file_number()})
 
@@ -83,6 +92,7 @@ def patient_update(request, pk):
 
 # (key, label, capability needed to see the tab)
 TABS = [
+    ("exam", "ورقة الكشف", "patients.clinical"),
     ("overview", "الملف الطبي", "patients.view"),
     ("followups", "المتابعات", "followups.view"),
     ("surgeries", "العمليات", "surgeries.view"),
@@ -95,9 +105,10 @@ TABS = [
 def patient_detail(request, pk):
     patient = get_object_or_404(Patient.objects.select_related("registered_by"), pk=pk)
     allowed = [(key, label) for key, label, cap in TABS if request.user.can(cap)]
-    tab = request.GET.get("tab", "overview")
+    default = "exam" if request.user.can("patients.clinical") else "overview"
+    tab = request.GET.get("tab", default)
     if tab not in dict(allowed):
-        tab = "overview"
+        tab = default
 
     followups = patient.followups.select_related("doctor", "related_surgery__surgery_type")
     surgeries = patient.surgeries.select_related("surgery_type", "lead_surgeon")
@@ -111,6 +122,7 @@ def patient_detail(request, pk):
     counts = {
         "followups": followups.count(), "surgeries": surgeries.count(),
         "attachments": attachments.count(), "invoices": invoices.count(),
+        "exam": patient.exams.count(),
     }
     return render(request, "patients/detail.html", {
         "patient": patient,
@@ -124,7 +136,10 @@ def patient_detail(request, pk):
         "surgeries": surgeries,
         "invoices": invoices,
         "attachments": attachments,
-        "attachment_form": PatientAttachmentForm(),
+        "attachment_form": AttachmentUploadForm(),
+        "exam_form": ExamSheetForm(patient=patient) if request.user.can("patients.clinical") else None,
+        "exams": patient.exams.select_related("doctor")[:20],
+        "whatsapp_request_url": _whatsapp_request_url(patient),
         "next_visit": next_visit,
         "outstanding": (
             sum((inv.remaining for inv in invoices), Decimal("0")) if request.user.can("billing.view") else 0
@@ -136,13 +151,37 @@ def patient_detail(request, pk):
 @require_POST
 def attachment_upload(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
-    form = PatientAttachmentForm(request.POST, request.FILES)
+    form = AttachmentUploadForm(request.POST, request.FILES)
     if form.is_valid():
-        attachment = form.save(commit=False)
-        attachment.patient = patient
-        attachment.uploaded_by = request.user
-        attachment.save()
-        messages.success(request, f"تم رفع المرفق: {attachment.title}")
+        created = form.save(patient, request.user)
+        messages.success(request, f"تم رفع {len(created)} ملف: " + "، ".join(a.title for a in created))
     else:
-        messages.error(request, "لم يتم رفع المرفق. أدخل العنوان واختر الملف ثم حاول مرة أخرى.")
-    return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=attachments")
+        messages.error(request, "لم يتم رفع الملفات. " + " ".join(e for errs in form.errors.values() for e in errs))
+    back = request.POST.get("back_tab") if request.POST.get("back_tab") in ("exam", "attachments") else "attachments"
+    return redirect(reverse("patients:detail", args=[patient.pk]) + f"?tab={back}#labs")
+
+
+@role_required("patients.clinical")
+@require_POST
+def exam_save(request, pk):
+    patient = get_object_or_404(Patient, pk=pk)
+    form = ExamSheetForm(request.POST, patient=patient)
+    if form.is_valid():
+        exam = form.save(request.user)
+        messages.success(request, "تم حفظ ورقة الكشف" + (" وتسجيل الفحص السريري" if exam else ""))
+        return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+    messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
+    return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+
+
+def _whatsapp_request_url(patient):
+    """Prefilled WhatsApp chat asking the patient to send lab and radiology images to the clinic."""
+    number = whatsapp_number(patient.phone)
+    if not number:
+        return None
+    text = "\n".join([
+        f"السلام عليكم أ/ {patient.full_name}،",
+        f"برجاء إرسال صور التحاليل والأشعة والتقارير الطبية على هذا الرقم لإضافتها إلى ملفك في {settings.CLINIC_NAME}.",
+        f"رقم الملف: {patient.file_number}",
+    ])
+    return f"https://wa.me/{number}?text={quote(text)}"

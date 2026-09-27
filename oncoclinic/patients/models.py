@@ -74,6 +74,8 @@ class Patient(models.Model):
     allergies = models.TextField(blank=True, verbose_name="الحساسية")
     current_medications = models.TextField(blank=True, verbose_name="الأدوية الحالية")
     family_cancer_history = models.TextField(blank=True, verbose_name="التاريخ العائلي للسرطان")
+    # Doctor's free-text history (complaint and course of the illness), written on the exam sheet
+    present_history = models.TextField(blank=True, verbose_name="التاريخ المرضي")
 
     # بيانات الورم الأولية
     tumor_type = models.CharField(max_length=200, blank=True, verbose_name="نوع الورم / التشخيص الأولي")
@@ -154,15 +156,23 @@ class PatientAttachment(models.Model):
     """مرفقات المريض: تقارير أشعة، تحاليل، تقارير مرضية...الخ"""
 
     class AttachmentType(models.TextChoices):
-        RADIOLOGY = "RADIOLOGY", "تقرير أشعة"
-        LAB = "LAB", "تحليل معملي"
-        PATHOLOGY = "PATHOLOGY", "تقرير مرضي"
+        RADIOLOGY = "RADIOLOGY", "أشعة"
+        LAB = "LAB", "تحاليل"
+        PATHOLOGY = "PATHOLOGY", "تقرير باثولوجي"
         OTHER = "OTHER", "أخرى"
 
+    class Source(models.TextChoices):
+        CLINIC = "CLINIC", "رُفع في العيادة"
+        WHATSAPP = "WHATSAPP", "واتساب من المريض"
+
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="attachments")
-    attachment_type = models.CharField(max_length=20, choices=AttachmentType.choices, default=AttachmentType.OTHER)
+    attachment_type = models.CharField(
+        max_length=20, choices=AttachmentType.choices, default=AttachmentType.OTHER, verbose_name="النوع"
+    )
     title = models.CharField(max_length=200, verbose_name="عنوان المرفق")
-    file = models.FileField(upload_to=patient_attachment_path)
+    file = models.FileField(upload_to=patient_attachment_path, verbose_name="الملف")
+    source = models.CharField(max_length=20, choices=Source.choices, default=Source.CLINIC, verbose_name="المصدر")
+    test_date = models.DateField(null=True, blank=True, verbose_name="تاريخ التحليل / الأشعة")
     uploaded_at = models.DateTimeField(auto_now_add=True)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
 
@@ -170,5 +180,51 @@ class PatientAttachment(models.Model):
         verbose_name = "مرفق مريض"
         verbose_name_plural = "مرفقات المرضى"
 
+    @property
+    def is_image(self):
+        return self.file.name.lower().rsplit(".", 1)[-1] in {"jpg", "jpeg", "png", "webp", "gif"}
+
     def __str__(self):
         return f"{self.patient.file_number} - {self.title}"
+
+
+class Diagnosis(models.Model):
+    """The diagnosis dropdown list (managed from the admin; doctors can add a missing one)."""
+
+    class Category(models.TextChoices):
+        BREAST = "BREAST", "الثدي"
+        ENDOCRINE = "ENDOCRINE", "الغدد والرقبة"
+        GI = "GI", "الجهاز الهضمي والكبد والبنكرياس"
+        SKIN_SOFT = "SKIN_SOFT", "الجلد والأنسجة الرخوة"
+        OTHER = "OTHER", "أخرى"
+
+    name = models.CharField(max_length=200, unique=True, verbose_name="التشخيص")
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER, verbose_name="المجموعة")
+    is_active = models.BooleanField(default=True, verbose_name="يظهر في القائمة")
+    sort_order = models.PositiveIntegerField(default=100, verbose_name="الترتيب")
+
+    class Meta:
+        verbose_name = "تشخيص"
+        verbose_name_plural = "قائمة التشخيصات"
+        ordering = ["category", "sort_order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class ClinicalExam(models.Model):
+    """One clinical examination (الفحص السريري), dated and signed by the doctor."""
+    patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="exams")
+    doctor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                               related_name="+", verbose_name="الطبيب")
+    examined_at = models.DateTimeField(default=timezone.now, verbose_name="تاريخ الكشف")
+    findings = models.TextField(verbose_name="الفحص السريري")
+    diagnosis = models.CharField(max_length=200, blank=True, verbose_name="التشخيص وقت الكشف")
+
+    class Meta:
+        verbose_name = "فحص سريري"
+        verbose_name_plural = "الفحوص السريرية"
+        ordering = ["-examined_at"]
+
+    def __str__(self):
+        return f"{self.patient.file_number} - {timezone.localtime(self.examined_at):%Y-%m-%d}"

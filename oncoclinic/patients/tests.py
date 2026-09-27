@@ -87,3 +87,103 @@ class FileNumberDisplayTests(TestCase):
     def test_register_page_shows_next_number(self):
         page = self.client.get(reverse("patients:create")).content.decode()
         self.assertIn(next_file_number(), page)
+
+
+class ExamSheetAndLabsTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import tempfile
+        from django.test import override_settings
+        cls.media = tempfile.TemporaryDirectory()
+        cls.media_override = override_settings(MEDIA_ROOT=cls.media.name)
+        cls.media_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.media_override.disable()
+        cls.media.cleanup()
+        super().tearDownClass()
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR, first_name="د. أحمد")
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        cls.patient = make_patient(1, allergies="بنسلين")
+
+    @staticmethod
+    def image(name="scan.jpg"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile(name, b"\xff\xd8\xff fake jpeg", content_type="image/jpeg")
+
+    def detail(self, **params):
+        return self.client.get(reverse("patients:detail", args=[self.patient.pk]), params).content.decode()
+
+    def test_doctor_opens_on_exam_sheet(self):
+        self.client.force_login(self.doctor)
+        page = self.detail()
+        for text in ("ورقة الكشف", "التاريخ المرضي", "الفحص السريري", "التحاليل والأشعات", "حساسية: بنسلين"):
+            self.assertIn(text, page)
+        self.assertIn('<optgroup label="الثدي">', page)          # diagnosis dropdown grouped by organ
+        self.assertIn("سرطان الثدي - Breast carcinoma", page)
+
+    def test_reception_has_no_exam_sheet(self):
+        self.client.force_login(self.reception)
+        self.assertNotIn("ورقة الكشف", self.detail())
+        response = self.client.post(reverse("patients:exam-save", args=[self.patient.pk]), {"findings": "x"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_save_exam_sheet(self):
+        from .models import ClinicalExam, Diagnosis
+        self.client.force_login(self.doctor)
+        url = reverse("patients:exam-save", args=[self.patient.pk])
+        self.client.post(url, {"present_history": "كتلة بالثدي الأيمن منذ 3 شهور",
+                               "findings": "كتلة 3 سم بالربع العلوي الخارجي", "tumor_type": "سرطان الثدي - Breast carcinoma",
+                               "tumor_stage": "IIA"})
+        self.patient.refresh_from_db()
+        self.assertEqual(self.patient.present_history, "كتلة بالثدي الأيمن منذ 3 شهور")
+        self.assertEqual(self.patient.tumor_type, "سرطان الثدي - Breast carcinoma")
+        exam = ClinicalExam.objects.get()
+        self.assertEqual((exam.doctor, exam.diagnosis), (self.doctor, "سرطان الثدي - Breast carcinoma"))
+
+        # second visit: history edited, a new exam entry, a diagnosis missing from the list
+        self.client.post(url, {"present_history": "بعد العملية", "findings": "الجرح ملتئم",
+                               "new_diagnosis": "ورم حميد نادر - Rare benign tumor"})
+        self.patient.refresh_from_db()
+        self.assertEqual(ClinicalExam.objects.count(), 2)
+        self.assertEqual(self.patient.tumor_type, "ورم حميد نادر - Rare benign tumor")
+        self.assertTrue(Diagnosis.objects.filter(name="ورم حميد نادر - Rare benign tumor").exists())
+        self.assertIn("الجرح ملتئم", self.detail())  # previous exams listed
+
+    def test_reception_uploads_during_registration(self):
+        self.client.force_login(self.reception)
+        response = self.client.post(reverse("patients:create"), {
+            "full_name": "مريضة جديدة", "national_id": "29505051234567", "birth_date": "1995-05-05",
+            "gender": "F", "phone": "01122334455", "current_status": "UNDER_EVALUATION",
+            "tumor_type": "عقدة بالغدة الدرقية - Thyroid nodule",
+            "upload_files": [self.image("cbc.jpg"), self.image("us.jpg")],
+            "upload_type": "LAB", "upload_source": "CLINIC",
+        })
+        self.assertEqual(response.status_code, 302)
+        created = Patient.objects.get(national_id="29505051234567")
+        self.assertEqual(created.attachments.count(), 2)
+        self.assertEqual(created.tumor_type, "عقدة بالغدة الدرقية - Thyroid nodule")
+
+    def test_upload_from_whatsapp_and_reject_bad_files(self):
+        self.client.force_login(self.reception)
+        url = reverse("patients:attachment-upload", args=[self.patient.pk])
+        self.client.post(url, {"files": [self.image("wa-1.jpg"), self.image("wa-2.jpg")], "attachment_type": "RADIOLOGY",
+                               "source": "WHATSAPP", "test_date": "2026-09-20", "back_tab": "attachments"})
+        items = list(self.patient.attachments.order_by("id"))
+        self.assertEqual(len(items), 2)
+        self.assertTrue(all(a.source == "WHATSAPP" and a.attachment_type == "RADIOLOGY" for a in items))
+        self.assertEqual(items[0].title, "أشعة 2026-09-20 (1)")
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self.client.post(url, {"files": [SimpleUploadedFile("virus.exe", b"MZ")], "attachment_type": "LAB",
+                               "source": "CLINIC"})
+        self.assertEqual(self.patient.attachments.count(), 2)
+
+    def test_whatsapp_request_link(self):
+        self.client.force_login(self.doctor)
+        self.assertIn("https://wa.me/201000000001?text=", self.detail())

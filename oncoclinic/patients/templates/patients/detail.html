@@ -33,7 +33,48 @@
   {% endfor %}
 </nav>
 
-{% if tab == "overview" %}
+{% if tab == "exam" %}
+  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet">
+    {% csrf_token %}
+    <fieldset>
+      <legend><span class="step">1</span> التاريخ المرضي</legend>
+      {% if patient.allergies or patient.chronic_diseases or patient.current_medications %}
+      <div class="alerts">
+        {% if patient.allergies %}<span class="chip bad">حساسية: {{ patient.allergies }}</span>{% endif %}
+        {% if patient.chronic_diseases %}<span class="chip">أمراض مزمنة: {{ patient.chronic_diseases }}</span>{% endif %}
+        {% if patient.current_medications %}<span class="chip">أدوية: {{ patient.current_medications }}</span>{% endif %}
+      </div>
+      {% endif %}
+      {% include "_field.html" with field=exam_form.present_history %}
+    </fieldset>
+
+    <fieldset>
+      <legend><span class="step">2</span> الفحص السريري والتشخيص</legend>
+      {% include "_field.html" with field=exam_form.findings %}
+      {% if exams %}
+      <details class="history" {% if not patient.present_history %}open{% endif %}>
+        <summary>الكشوفات السابقة ({{ exams|length }})</summary>
+        {% for e in exams %}
+          <div class="exam">
+            <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
+            <p>{{ e.findings }}</p>
+          </div>
+        {% endfor %}
+      </details>
+      {% endif %}
+      <div class="grid" style="margin-top:14px">
+        {% include "_field.html" with field=exam_form.tumor_type %}
+        {% include "_field.html" with field=exam_form.tumor_stage %}
+        {% include "_field.html" with field=exam_form.new_diagnosis %}
+      </div>
+    </fieldset>
+    <div class="actions"><button class="btn primary" type="submit">حفظ ورقة الكشف</button></div>
+  </form>
+
+  <h2 class="step-title"><span class="step">3</span> التحاليل والأشعات</h2>
+  {% include "patients/_labs.html" with back_tab="exam" %}
+
+{% elif tab == "overview" %}
   <div class="facts">
     {% if can.patients_medical %}
     <div class="fact"><span class="k">التشخيص / نوع الورم</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
@@ -109,34 +150,7 @@
   </section>
 
 {% elif tab == "attachments" %}
-  <section class="panel">
-    <div class="panel-h"><h2>المرفقات</h2></div>
-    <div class="tablewrap"><table>
-      <thead><tr><th>العنوان</th><th>النوع</th><th>تاريخ الرفع</th><th>بواسطة</th></tr></thead>
-      <tbody>
-      {% for a in attachments %}
-        <tr>
-          <td><a href="{{ a.file.url }}" target="_blank" rel="noopener">{{ a.title }}</a></td>
-          <td>{{ a.get_attachment_type_display }}</td>
-          <td class="num">{{ a.uploaded_at|date:"Y-m-d" }}</td>
-          <td>{{ a.uploaded_by|person }}</td>
-        </tr>
-      {% empty %}<tr><td colspan="4" class="empty">لا توجد مرفقات.</td></tr>{% endfor %}
-      </tbody>
-    </table></div>
-  </section>
-  <form method="post" action="{% url 'patients:attachment-upload' patient.pk %}" enctype="multipart/form-data" class="stack">
-    {% csrf_token %}
-    <fieldset>
-      <legend>رفع مرفق جديد</legend>
-      <div class="grid">
-        {% include "_field.html" with field=attachment_form.title %}
-        {% include "_field.html" with field=attachment_form.attachment_type %}
-        {% include "_field.html" with field=attachment_form.file %}
-      </div>
-      <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">رفع المرفق</button></div>
-    </fieldset>
-  </form>
+  {% include "patients/_labs.html" with back_tab="attachments" %}
 
 {% elif tab == "invoices" %}
   <section class="panel">

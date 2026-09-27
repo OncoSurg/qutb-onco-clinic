@@ -1,0 +1,91 @@
+{% load people %}
+<section class="panel" id="labs">
+  <div class="panel-h">
+    <h2>التحاليل والأشعات</h2>
+    {% if whatsapp_request_url and can.patients_medical %}
+      <a class="btn sm" href="{{ whatsapp_request_url }}" target="_blank" rel="noopener">اطلب التحاليل من المريض على واتساب</a>
+    {% endif %}
+  </div>
+
+  {% if attachments %}
+  <div class="labs">
+    {% for a in attachments %}
+    <a class="lab" href="{{ a.file.url }}" target="_blank" rel="noopener" title="{{ a.title }}">
+      {% if a.is_image %}
+        <img src="{{ a.file.url }}" alt="{{ a.title }}" loading="lazy">
+      {% else %}
+        <span class="lab-doc" aria-hidden="true">{{ a.file.name|slice:"-4:"|upper|cut:"." }}</span>
+      {% endif %}
+      <span class="lab-meta">
+        <b>{{ a.title }}</b>
+        <span class="chips">
+          <span class="chip {% if a.attachment_type == 'LAB' %}info{% elif a.attachment_type == 'RADIOLOGY' %}accent{% elif a.attachment_type == 'PATHOLOGY' %}warn{% endif %}">{{ a.get_attachment_type_display }}</span>
+          {% if a.source == "WHATSAPP" %}<span class="chip ok">واتساب</span>{% endif %}
+        </span>
+        <span class="muted">{% if a.test_date %}بتاريخ <span class="num">{{ a.test_date|date:"Y-m-d" }}</span> · {% endif %}رُفع <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }}</span>
+      </span>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">لا توجد تحاليل أو أشعات بعد.</div>
+  {% endif %}
+
+  {% if can.patients_medical %}
+  <form method="post" action="{% url 'patients:attachment-upload' patient.pk %}" enctype="multipart/form-data" class="upload" id="upload-form" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="back_tab" value="{{ back_tab }}">
+    <label class="drop" id="drop-zone" for="{{ attachment_form.files.id_for_label }}">
+      <b>اسحب الملفات هنا، أو اضغط للاختيار، أو الصق صورة (Ctrl+V)</b>
+      <span class="muted">صور أو PDF · أكثر من ملف مرة واحدة · صور واتساب: من واتساب ويب اضغط على الصورة بزر الفأرة الأيمن ← «نسخ الصورة» ثم الصقها هنا</span>
+      <span class="picked" id="picked"></span>
+    </label>
+    {{ attachment_form.files }}
+    <div class="grid">
+      {% include "_field.html" with field=attachment_form.attachment_type %}
+      {% include "_field.html" with field=attachment_form.source %}
+      {% include "_field.html" with field=attachment_form.test_date %}
+      {% include "_field.html" with field=attachment_form.title %}
+    </div>
+    <div class="actions"><button class="btn primary" type="submit">رفع الملفات</button></div>
+  </form>
+  {% endif %}
+</section>
+
+{% if can.patients_medical %}
+<script>
+(function () {
+  const form = document.getElementById("upload-form");
+  const input = form.querySelector('input[type=file]');
+  const zone = document.getElementById("drop-zone");
+  const picked = document.getElementById("picked");
+  const source = form.querySelector('[name=source]');
+  const show = () => {
+    const names = [...input.files].map(f => f.name);
+    picked.textContent = names.length ? "تم اختيار: " + names.join("، ") : "";
+    zone.classList.toggle("has-files", names.length > 0);
+  };
+  const add = (files, fromWhatsapp) => {
+    const dt = new DataTransfer();
+    [...input.files, ...files].forEach(f => dt.items.add(f));
+    input.files = dt.files;
+    if (fromWhatsapp) source.value = "WHATSAPP";
+    show();
+  };
+  input.addEventListener("change", show);
+  ["dragenter", "dragover"].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave", "drop"].forEach(e => zone.addEventListener(e, ev => { ev.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", ev => add(ev.dataTransfer.files, false));
+  // Pasted images usually come from WhatsApp Web: name them and mark the source
+  document.addEventListener("paste", ev => {
+    if (ev.target.closest("textarea, input[type=text]")) return;
+    const images = [...ev.clipboardData.files].filter(f => f.type.startsWith("image/"));
+    if (!images.length) return;
+    ev.preventDefault();
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+    add(images.map((f, i) => new File([f], `whatsapp-${stamp}-${i + 1}.${f.type.split("/")[1] || "png"}`, {type: f.type})), true);
+    zone.scrollIntoView({block: "center"});
+  });
+})();
+</script>
+{% endif %}
