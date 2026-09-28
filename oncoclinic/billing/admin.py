@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ConsultationPrice, Invoice, InvoiceItem, Payment
+from .models import ConsultationPrice, Expense, Invoice, InvoiceItem, Payment, Payout
 
 
 class InvoiceItemInline(admin.TabularInline):
@@ -44,3 +44,19 @@ class InvoiceAdmin(admin.ModelAdmin):
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)
         form.instance.refresh_payment_totals()
+
+
+@admin.register(Expense)
+class ExpenseAdmin(admin.ModelAdmin):
+    list_display = ("date", "category", "description", "amount", "method", "paid_to", "recorded_by")
+    list_filter = ("category", "method")
+    search_fields = ("description", "paid_to")
+    date_hierarchy = "date"
+
+
+@admin.register(Payout)
+class PayoutAdmin(admin.ModelAdmin):
+    list_display = ("date", "payee", "item_type", "amount", "method", "recorded_by")
+    list_filter = ("item_type", "method")
+    search_fields = ("payee", "notes")
+    date_hierarchy = "date"

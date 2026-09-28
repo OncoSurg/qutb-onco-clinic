@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import models
 from django.db.models import Sum
 from django.conf import settings
+from django.utils import timezone
 from patients.models import Patient
 from surgeries.models import Surgery
 from followups.models import FollowUp
@@ -170,3 +171,67 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.invoice.invoice_number} - {self.amount}"
+
+
+class Expense(models.Model):
+    """Clinic running costs (rent, salaries, utilities...), for the real net profit."""
+
+    class Category(models.TextChoices):
+        RENT = "RENT", "إيجار"
+        SALARIES = "SALARIES", "مرتبات"
+        UTILITIES = "UTILITIES", "كهرباء ومياه وإنترنت وتليفون"
+        SUPPLIES = "SUPPLIES", "مستلزمات وأدوات"
+        MAINTENANCE = "MAINTENANCE", "صيانة"
+        MARKETING = "MARKETING", "دعاية وإعلان"
+        FEES = "FEES", "ضرائب ورسوم واشتراكات"
+        OTHER = "OTHER", "أخرى"
+
+    date = models.DateField(default=timezone.localdate, verbose_name="التاريخ")
+    category = models.CharField(max_length=20, choices=Category.choices, verbose_name="النوع")
+    description = models.CharField(max_length=250, verbose_name="البيان")
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="المبلغ")
+    method = models.CharField(max_length=20, choices=Invoice.PaymentMethod.choices,
+                              default=Invoice.PaymentMethod.CASH, verbose_name="طريقة الدفع")
+    paid_to = models.CharField(max_length=200, blank=True, verbose_name="المدفوع له")
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                    related_name="+", verbose_name="سجّله")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "مصروف"
+        verbose_name_plural = "المصروفات"
+        ordering = ["-date", "-created_at"]
+
+    def __str__(self):
+        return f"{self.date} - {self.get_category_display()} - {self.amount}"
+
+
+class Payout(models.Model):
+    """Money paid to someone whose share was collected on invoices (InvoiceItem.PASS_THROUGH_TYPES):
+    anesthesiologist, assistants, equipment rental, supplies. Matched to their dues by payee name."""
+
+    date = models.DateField(default=timezone.localdate, verbose_name="التاريخ")
+    payee = models.CharField(max_length=200, verbose_name="المستحق")
+    item_type = models.CharField(
+        max_length=20, verbose_name="عن",
+        choices=[(t.value, t.label) for t in InvoiceItem.ItemType if t in InvoiceItem.PASS_THROUGH_TYPES],
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="المبلغ")
+    method = models.CharField(max_length=20, choices=Invoice.PaymentMethod.choices,
+                              default=Invoice.PaymentMethod.CASH, verbose_name="طريقة الدفع")
+    notes = models.CharField(max_length=250, blank=True, verbose_name="ملاحظات")
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                    related_name="+", verbose_name="سجّله")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "دفعة لمستحق"
+        verbose_name_plural = "المدفوع للغير"
+        ordering = ["-date", "-created_at"]
+
+    def save(self, *args, **kwargs):
+        self.payee = self.payee.strip()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.date} - {self.payee} - {self.amount}"

@@ -75,7 +75,11 @@ Last updated 2026-09-26.
 - Surgical consent: `Surgery.consent_risks/_signed_at/_witness/_recorded_by`; printable A4 form at `surgeries:consent` (`surgeries.view` prints and records the signature). Surgery page warns while an upcoming surgery has no signed consent. Wording is a generic template: recommend legal review.
 - Post-op follow-up plan: `followups/plans.py` (`PROTOCOLS`, month offsets from the surgery date; Fridays move to Saturday; optional wound check at +10 days), `followups:plan` (`surgeries.edit`) previews then books `FollowUp`s linked to the surgery, skipping days already booked for the patient.
 - Context processor `oncoclinic_core.context_processors.clinic` gives `clinic_name` / `clinic_phone` to all templates.
-- Tests: `python manage.py test` (accounts, followups, billing, dashboard, patients, clinical: 54 tests). `BackupTests` must stay a `TransactionTestCase` (SQLite backup waits forever on TestCase's open transaction).
+- Accounts section "الحسابات" (nav link to `billing:report`, tabs in `billing/_finance_nav.html`; `billing.finance` = admin + accountant; `FINANCE_PAGES` in `oncoclinic_core/context_processors.py` highlights the nav):
+  - Expenses: `billing.Expense` (date, category, description, amount, method, paid_to); list by month/category, create/edit/delete.
+  - Dues to others: `billing.Payout` (payee, item_type from `InvoiceItem.PASS_THROUGH_TYPES`, amount). `billing/ledger.py` `payee_balances()` = dues from pass-through invoice items grouped by payee name minus payouts (matched by the stripped name; payout form suggests `known_payees()`). "دفع" prefills payee, remaining amount and type.
+  - Financial report now shows net profit (cash basis) = collected − payouts − expenses in the period, expenses by category, payouts by payee; Excel adds sheets "المصروفات" and "المدفوع للغير".
+- Tests: `python manage.py test` (accounts, followups, billing, dashboard, patients, clinical: 63 tests). `BackupTests` must stay a `TransactionTestCase` (SQLite backup waits forever on TestCase's open transaction).
 - **Next step:** candidates: payouts ledger (record what was actually paid to anesthesiologist/assistants/suppliers vs dues), automatic reminder sending via a provider, deployment (PostgreSQL, HTTPS, backups).
 
 ## Roadmap

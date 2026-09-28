@@ -4,9 +4,9 @@ from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from followups.models import FollowUp
-from oncoclinic_core.forms import ArabicEmptyLabelMixin
+from oncoclinic_core.forms import ArabicEmptyLabelMixin, DatalistInput
 from surgeries.models import Surgery
-from .models import ConsultationPrice, Invoice, InvoiceItem, Payment
+from .models import ConsultationPrice, Expense, Invoice, InvoiceItem, Payment, Payout
 
 ItemType = InvoiceItem.ItemType
 
@@ -137,4 +137,42 @@ class PaymentForm(ArabicEmptyLabelMixin, forms.ModelForm):
             raise forms.ValidationError("أدخل مبلغًا أكبر من صفر.")
         if self.remaining is not None and amount > self.remaining:
             raise forms.ValidationError(f"المبلغ أكبر من المتبقي على الفاتورة ({self.remaining:,.2f}).")
+        return amount
+
+
+class ExpenseForm(ArabicEmptyLabelMixin, forms.ModelForm):
+    class Meta:
+        model = Expense
+        fields = ["date", "category", "description", "amount", "method", "paid_to"]
+        widgets = {
+            "date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "amount": forms.NumberInput(attrs={"min": "0.01", "step": "0.01"}),
+        }
+
+    def clean_amount(self):
+        amount = self.cleaned_data["amount"]
+        if amount <= 0:
+            raise forms.ValidationError("أدخل مبلغًا أكبر من صفر.")
+        return amount
+
+
+class PayoutForm(ArabicEmptyLabelMixin, forms.ModelForm):
+    class Meta:
+        model = Payout
+        fields = ["date", "payee", "item_type", "amount", "method", "notes"]
+        widgets = {
+            "date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "amount": forms.NumberInput(attrs={"min": "0.01", "step": "0.01"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        from .ledger import known_payees
+        super().__init__(*args, **kwargs)
+        self.fields["payee"].widget = DatalistInput(options=known_payees())
+        self.fields["payee"].help_text = "اكتب الاسم كما هو مكتوب في الفواتير حتى يُخصم من مستحقاته"
+
+    def clean_amount(self):
+        amount = self.cleaned_data["amount"]
+        if amount <= 0:
+            raise forms.ValidationError("أدخل مبلغًا أكبر من صفر.")
         return amount

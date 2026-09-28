@@ -5,7 +5,7 @@ from django.contrib import messages
 from accounts.permissions import role_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import DecimalField, ExpressionWrapper, F, Q, Sum
+from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,8 +18,10 @@ from surgeries.models import Surgery
 from django.http import HttpResponse
 
 from .excel import report_workbook
-from .forms import InvoiceForm, PaymentForm, item_formset, require_priced_rows, suggested_items
-from .models import Invoice, Payment
+from .forms import (ExpenseForm, InvoiceForm, PaymentForm, PayoutForm, item_formset,
+                    require_priced_rows, suggested_items)
+from .ledger import payee_balances
+from .models import Expense, Invoice, Payment, Payout
 from .reports import build_report, parse_period
 
 STATUS_FILTERS = [("open", "عليها مستحقات"), ("PAID", "مدفوعة بالكامل"), ("all", "الكل")]
@@ -192,3 +194,84 @@ def financial_report_excel(request):
     )
     response["Content-Disposition"] = f'attachment; filename="qutb-financial-report-{period.filename_part}.xlsx"'
     return response
+
+
+# --- Accounts: expenses and dues to others (admin / accountant) ---------------------------------
+
+@role_required("billing.finance")
+def expense_list(request):
+    period = parse_period(request.GET)
+    category = request.GET.get("category", "")
+    expenses = Expense.objects.filter(date__range=(period.start, period.end)).select_related("recorded_by")
+    if category in Expense.Category.values:
+        expenses = expenses.filter(category=category)
+    by_category = [
+        {"label": Expense.Category(r["category"]).label, "total": r["total"], "n": r["n"]}
+        for r in Expense.objects.filter(date__range=(period.start, period.end)).order_by()
+        .values("category").annotate(total=Sum("amount"), n=Count("id")).order_by("-total")
+    ]
+    return render(request, "billing/expenses.html", {
+        "period": period, "expenses": expenses, "category": category,
+        "categories": Expense.Category.choices, "by_category": by_category,
+        "total": expenses.aggregate(s=Sum("amount"))["s"] or 0,
+        "query": request.GET.urlencode(), "today": timezone.localdate(),
+    })
+
+
+@role_required("billing.finance")
+def expense_edit(request, pk=None):
+    expense = get_object_or_404(Expense, pk=pk) if pk else None
+    form = ExpenseForm(request.POST or None, instance=expense)
+    if request.method == "POST" and form.is_valid():
+        expense = form.save(commit=False)
+        if not expense.pk:
+            expense.recorded_by = request.user
+        expense.save()
+        messages.success(request, f"تم حفظ المصروف: {expense.description} ({expense.amount:,.2f} ج.م)")
+        return redirect(reverse("billing:expenses") + f"?period=month&month={expense.date:%Y-%m}")
+    return render(request, "billing/expense_form.html", {"form": form, "expense": expense})
+
+
+@role_required("billing.finance")
+@require_POST
+def expense_delete(request, pk):
+    expense = get_object_or_404(Expense, pk=pk)
+    month = f"{expense.date:%Y-%m}"
+    expense.delete()
+    messages.success(request, "تم حذف المصروف")
+    return redirect(reverse("billing:expenses") + f"?period=month&month={month}")
+
+
+@role_required("billing.finance")
+def payees(request):
+    period = parse_period(request.GET)
+    payouts = Payout.objects.filter(date__range=(period.start, period.end)).select_related("recorded_by")
+    balances = payee_balances()
+    return render(request, "billing/payees.html", {
+        "balances": balances,
+        "totals": {k: sum((b[k] for b in balances), Decimal("0")) for k in ("due", "paid", "remaining")},
+        "payouts": payouts, "period": period,
+        "payouts_total": payouts.aggregate(s=Sum("amount"))["s"] or 0,
+        "query": request.GET.urlencode(), "today": timezone.localdate(),
+    })
+
+
+@role_required("billing.finance")
+def payout_create(request):
+    initial = {k: request.GET[k] for k in ("payee", "item_type", "amount") if request.GET.get(k)}
+    form = PayoutForm(request.POST or None, initial=initial)
+    if request.method == "POST" and form.is_valid():
+        payout = form.save(commit=False)
+        payout.recorded_by = request.user
+        payout.save()
+        messages.success(request, f"تم تسجيل دفع {payout.amount:,.2f} ج.م إلى {payout.payee}")
+        return redirect("billing:payees")
+    return render(request, "billing/payout_form.html", {"form": form})
+
+
+@role_required("billing.finance")
+@require_POST
+def payout_delete(request, pk):
+    get_object_or_404(Payout, pk=pk).delete()
+    messages.success(request, "تم حذف الدفعة")
+    return redirect("billing:payees")

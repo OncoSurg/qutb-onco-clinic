@@ -59,12 +59,15 @@ def report_workbook(report):
         ["منها مستحقات للغير (تخدير، مساعدون، أجهزة، مستلزمات)", s["owed_to_others"]],
         ["صافي العيادة من الفواتير الصادرة", s["clinic_net_invoiced"]],
         ["إجمالي المستحقات غير المحصَّلة حتى الآن (كل الفواتير)", s["outstanding_all"]],
+        ["المدفوع للغير (تخدير، مساعدون، أجهزة، مستلزمات)", s["payouts"]],
+        ["مصروفات العيادة", s["expenses"]],
+        ["صافي الربح (المحصَّل − المدفوع للغير − المصروفات)", s["net_profit"]],
         ["مرضى جدد", s["new_patients"]],
         ["زيارات تمت", s["completed_visits"]],
         ["عمليات", s["surgeries"]],
     ])
     ws = wb["الملخص"]
-    for r in (5, 7, 9, 10, 11):
+    for r in (5, 7, 9, 10, 11, 12, 13, 14):
         ws.cell(row=r, column=2).number_format = MONEY_FORMAT
 
     add_sheet(wb, "طرق الدفع", report, "التحصيل حسب طريقة الدفع", ["طريقة الدفع", "عدد الدفعات", "المبلغ"],
@@ -100,6 +103,17 @@ def report_workbook(report):
              i.patient.full_name, i.patient.file_number, i.patient.phone, i.total, i.amount_paid, i.remaining]
             for i in report["open_invoices"]],
            money_cols=(6, 7, 8), total_row=["الإجمالي", "", "", "", "", "", "", s["outstanding_all"]])
+
+    add_sheet(wb, "المصروفات", report, "مصروفات العيادة",
+              ["التاريخ", "النوع", "البيان", "المدفوع له", "طريقة الدفع", "المبلغ"],
+              [[x.date.strftime("%Y-%m-%d"), x.get_category_display(), x.description, x.paid_to,
+                x.get_method_display(), x.amount] for x in report["expenses"]],
+              money_cols=(6,), total_row=["الإجمالي", "", "", "", "", s["expenses"]])
+    add_sheet(wb, "المدفوع للغير", report, "المدفوع للغير",
+              ["التاريخ", "المستحق", "عن", "طريقة الدفع", "المبلغ", "ملاحظات"],
+              [[x.date.strftime("%Y-%m-%d"), x.payee, x.get_item_type_display(), x.get_method_display(),
+                x.amount, x.notes] for x in report["payouts"]],
+              money_cols=(5,), total_row=["الإجمالي", "", "", "", s["payouts"], ""])
 
     buffer = BytesIO()
     wb.save(buffer)

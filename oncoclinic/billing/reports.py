@@ -16,7 +16,7 @@ from django.utils import timezone
 from followups.models import FollowUp
 from patients.models import Patient
 from surgeries.models import Surgery
-from .models import Invoice, InvoiceItem, Payment
+from .models import Expense, Invoice, InvoiceItem, Payment, Payout
 
 MONEY = DecimalField(max_digits=14, decimal_places=2)
 LINE_TOTAL = F("quantity") * F("unit_price")
@@ -165,9 +165,27 @@ def build_report(period):
         .select_related("patient").order_by("created_at")
     )
 
+    # Money going out in the period (by date paid): dues paid to others and clinic expenses
+    expenses = Expense.objects.filter(date__range=rng)
+    payouts = Payout.objects.filter(date__range=rng)
+    expenses_total = expenses.aggregate(s=Sum("amount"))["s"] or ZERO
+    payouts_total = payouts.aggregate(s=Sum("amount"))["s"] or ZERO
+    expense_rows = [
+        {"label": Expense.Category(r["category"]).label, "count": r["n"], "amount": r["total"]}
+        for r in expenses.order_by().values("category").annotate(n=Count("id"), total=Sum("amount")).order_by("-total")
+    ]
+    payout_rows = [
+        {"payee": r["payee"], "count": r["n"], "amount": r["total"]}
+        for r in payouts.order_by().values("payee").annotate(n=Count("id"), total=Sum("amount")).order_by("-total")
+    ]
+
     return {
         "period": period,
         "timeline_monthly": monthly,
+        "expense_rows": expense_rows,
+        "expenses": list(expenses.order_by("date", "id")),
+        "payout_rows": payout_rows,
+        "payouts": list(payouts.order_by("date", "id")),
         "summary": {
             "collected": collected,
             "payments_count": payments.count(),
@@ -180,6 +198,10 @@ def build_report(period):
             "completed_visits": FollowUp.objects.filter(
                 scheduled_at__date__range=rng, status=FollowUp.VisitStatus.COMPLETED).count(),
             "surgeries": sum(s["n"] for s in surgeries),
+            "expenses": expenses_total,
+            "payouts": payouts_total,
+            # Cash basis: what came in minus what went out in the period
+            "net_profit": collected - payouts_total - expenses_total,
         },
         "by_method": by_method,
         "by_type": by_type,

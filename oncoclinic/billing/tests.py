@@ -99,7 +99,7 @@ class FinancialReportTests(TestCase):
         self.assertIn("qutb-financial-report-2026-09.xlsx", response["Content-Disposition"])
         wb = load_workbook(BytesIO(response.content))
         self.assertEqual(wb.sheetnames, ["الملخص", "طرق الدفع", "حسب البند", "مستحقات الغير",
-                                         "الحركة", "سجل الدفعات", "فواتير مفتوحة"])
+                                         "الحركة", "سجل الدفعات", "فواتير مفتوحة", "المصروفات", "المدفوع للغير"])
         self.assertTrue(wb["الملخص"].sheet_view.rightToLeft)
         payments = [[c.value for c in row] for row in wb["سجل الدفعات"].iter_rows(min_row=5)]
         self.assertIn(["سامي فؤاد", self.patient.file_number, "01234567890"], [row[2:5] for row in payments])
@@ -108,3 +108,73 @@ class FinancialReportTests(TestCase):
         self.client.force_login(self.reception)
         self.assertEqual(self.client.get(reverse("billing:report")).status_code, 403)
         self.assertEqual(self.client.get(reverse("billing:report-excel")).status_code, 403)
+
+
+class AccountsTests(FinancialReportTests):
+    """Same September data, plus: rent 4,000 and salaries 2,500 in September, an August expense,
+    and 1,500 paid to the anesthesiologist in September (he is owed 2,000 on invoice A)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        from .models import Expense, Payout
+        Expense.objects.create(date=date(2026, 9, 1), category="RENT", description="إيجار سبتمبر", amount=Decimal("4000"))
+        Expense.objects.create(date=date(2026, 9, 28), category="SALARIES", description="مرتب الاستقبال", amount=Decimal("2500"))
+        Expense.objects.create(date=date(2026, 8, 31), category="RENT", description="إيجار أغسطس", amount=Decimal("4000"))
+        Payout.objects.create(date=date(2026, 9, 15), payee="د. سامي", item_type="ANESTHESIOLOGIST", amount=Decimal("1500"))
+
+    def test_net_profit(self):
+        s = self.report(period="month", month="2026-09")["summary"]
+        self.assertEqual((s["collected"], s["payouts"], s["expenses"]), (Decimal("11000"), Decimal("1500"), Decimal("6500")))
+        self.assertEqual(s["net_profit"], Decimal("3000"))
+        self.client.force_login(self.accountant)
+        page = self.client.get(reverse("billing:report"), {"period": "month", "month": "2026-09"}).content.decode()
+        for text in ("صافي الربح في الفترة", "3,000", "6,500", "1,500", "إيجار"):
+            self.assertIn(text, page)
+
+    def test_payee_balances_and_payout(self):
+        from .ledger import payee_balances
+        from .models import Payout
+        rows = {r["payee"]: r for r in payee_balances()}
+        sami = rows["د. سامي"]
+        self.assertEqual((sami["due"], sami["paid"], sami["remaining"]), (Decimal("2000"), Decimal("1500"), Decimal("500")))
+        self.assertEqual(sami["type_code"], "ANESTHESIOLOGIST")
+        self.assertEqual(rows["شركة الشفاء"]["remaining"], Decimal("500"))
+
+        self.client.force_login(self.accountant)
+        page = self.client.get(reverse("billing:payees")).content.decode()
+        self.assertIn("item_type=ANESTHESIOLOGIST", page)
+        self.client.post(reverse("billing:payout-create"), {
+            "date": "2026-09-30", "payee": " د. سامي ", "item_type": "ANESTHESIOLOGIST", "amount": "500", "method": "CASH",
+        })
+        self.assertEqual(Payout.objects.filter(payee="د. سامي").count(), 2)   # name stripped -> same payee
+        rows = {r["payee"]: r for r in payee_balances()}
+        self.assertEqual(rows["د. سامي"]["remaining"], Decimal("0"))
+
+    def test_expenses_crud_and_access(self):
+        from .models import Expense
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(reverse("billing:expenses")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("billing:payees")).status_code, 403)
+
+        self.client.force_login(self.accountant)
+        self.client.post(reverse("billing:expense-create"), {
+            "date": "2026-09-10", "category": "UTILITIES", "description": "فاتورة كهرباء", "amount": "850", "method": "CASH",
+        })
+        e = Expense.objects.get(description="فاتورة كهرباء")
+        self.assertEqual(e.recorded_by, self.accountant)
+        page = self.client.get(reverse("billing:expenses"), {"period": "month", "month": "2026-09"}).content.decode()
+        self.assertIn("فاتورة كهرباء", page)
+        self.assertNotIn("إيجار أغسطس", page)
+        self.client.post(reverse("billing:expense-update", args=[e.pk]), {
+            "date": "2026-09-10", "category": "UTILITIES", "description": "فاتورة كهرباء", "amount": "900", "method": "CASH",
+        })
+        e.refresh_from_db()
+        self.assertEqual(e.amount, Decimal("900"))
+        self.client.post(reverse("billing:expense-delete", args=[e.pk]))
+        self.assertFalse(Expense.objects.filter(pk=e.pk).exists())
+        # zero or negative amounts are rejected
+        self.client.post(reverse("billing:expense-create"), {
+            "date": "2026-09-10", "category": "OTHER", "description": "خطأ", "amount": "0", "method": "CASH",
+        })
+        self.assertFalse(Expense.objects.filter(description="خطأ").exists())

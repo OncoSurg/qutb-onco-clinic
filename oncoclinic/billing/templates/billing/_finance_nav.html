@@ -1,0 +1,7 @@
+{% with here=request.resolver_match.url_name %}
+<nav class="tabs no-print" aria-label="الحسابات">
+  <a href="{% url 'billing:report' %}" {% if here == 'report' %}class="on" aria-current="page"{% endif %}>التقرير المالي وصافي الربح</a>
+  <a href="{% url 'billing:expenses' %}" {% if here == 'expenses' or here == 'expense-create' or here == 'expense-update' %}class="on" aria-current="page"{% endif %}>المصروفات</a>
+  <a href="{% url 'billing:payees' %}" {% if here == 'payees' or here == 'payout-create' %}class="on" aria-current="page"{% endif %}>مستحقات الغير</a>
+</nav>
+{% endwith %}

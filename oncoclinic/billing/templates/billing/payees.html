@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load money people %}
+{% block title %}مستحقات الغير{% endblock %}
+{% block content %}
+{% url 'billing:payees' as here %}
+<div class="head">
+  <div>
+    <h1>الحسابات</h1>
+    <p>ما يستحقه طبيب التخدير والمساعدون والشركات من الفواتير، وما دُفع لهم</p>
+  </div>
+  <div class="actions"><a class="btn primary" href="{% url 'billing:payout-create' %}">+ تسجيل دفعة لمستحق</a></div>
+</div>
+{% include "billing/_finance_nav.html" %}
+
+<div class="strip">
+  <div class="stat"><b class="money">{{ totals.due|money }}</b><span>ج.م مستحق من الفواتير</span></div>
+  <div class="stat"><b class="money">{{ totals.paid|money }}</b><span>ج.م دُفع</span></div>
+  <div class="stat"><b class="money" style="color:var(--bad)">{{ totals.remaining|money }}</b><span>ج.م متبقٍّ لم يُدفع</span></div>
+</div>
+
+<section class="panel">
+  <div class="panel-h"><h2>الأرصدة</h2><span class="muted">كل الفترات</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>المستحق</th><th>عن</th><th>المستحق من الفواتير</th><th>المدفوع</th><th>المتبقي</th><th></th></tr></thead>
+    <tbody>
+    {% for b in balances %}
+      <tr>
+        <td><b>{{ b.payee }}</b>{% if b.unnamed %}<div class="muted" style="font-size:12px">بنود في الفواتير بدون اسم المستحق: اكتب الاسم في الفاتورة</div>{% endif %}</td>
+        <td class="muted">{{ b.types }}</td>
+        <td class="money">{{ b.due|money }}</td>
+        <td class="money">{{ b.paid|money }}</td>
+        <td class="money"{% if b.remaining > 0 %} style="color:var(--bad);font-weight:600"{% endif %}>{{ b.remaining|money }}</td>
+        <td>{% if b.remaining > 0 and not b.unnamed %}<a class="btn sm" href="{% url 'billing:payout-create' %}?payee={{ b.payee|urlencode }}&amount={{ b.remaining|stringformat:'s' }}{% if b.type_code %}&item_type={{ b.type_code }}{% endif %}">دفع</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">لا توجد مستحقات للغير في الفواتير بعد.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="panel">
+  <div class="panel-h">
+    <h2>الدفعات · {{ period.label }}</h2>
+    <form method="get" action="{{ here }}" class="actions" style="margin:0">
+      <input type="hidden" name="period" value="month">
+      <input type="month" name="month" value="{{ period.start|date:'Y-m' }}" aria-label="الشهر" style="width:auto" onchange="this.form.submit()">
+    </form>
+  </div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>التاريخ</th><th>المستحق</th><th>عن</th><th>طريقة الدفع</th><th>المبلغ</th><th>ملاحظات</th><th>سجّله</th><th></th></tr></thead>
+    <tbody>
+    {% for p in payouts %}
+      <tr>
+        <td class="num">{{ p.date|date:"Y-m-d" }}</td>
+        <td>{{ p.payee }}</td>
+        <td>{{ p.get_item_type_display }}</td>
+        <td>{{ p.get_method_display }}</td>
+        <td class="money">{{ p.amount|money }}</td>
+        <td class="muted">{{ p.notes|default:"—" }}</td>
+        <td class="muted">{{ p.recorded_by|person }}</td>
+        <td>
+          <form method="post" action="{% url 'billing:payout-delete' p.pk %}" style="margin:0" class="js-confirm" data-confirm="حذف هذه الدفعة؟">
+            {% csrf_token %}<button class="link" type="submit" style="color:var(--bad)">حذف</button>
+          </form>
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="8" class="empty">لا توجد دفعات في هذه الفترة.</td></tr>{% endfor %}
+    </tbody>
+    {% if payouts %}<tfoot><tr><td colspan="4">الإجمالي</td><td class="money">{{ payouts_total|money }}</td><td colspan="3"></td></tr></tfoot>{% endif %}
+  </table></div>
+</section>
+<script>
+document.querySelectorAll("form.js-confirm").forEach(f => f.addEventListener("submit", ev => {
+  if (!confirm(f.dataset.confirm)) ev.preventDefault();
+}));
+</script>
+{% endblock %}

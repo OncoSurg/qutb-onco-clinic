@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{% if expense %}تعديل مصروف{% else %}تسجيل مصروف{% endif %}{% endblock %}
+{% block content %}
+<div class="head">
+  <div><h1>{% if expense %}تعديل مصروف{% else %}تسجيل مصروف{% endif %}</h1></div>
+</div>
+{% include "billing/_finance_nav.html" %}
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  <fieldset>
+    <legend>المصروف</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.date %}
+      {% include "_field.html" with field=form.category %}
+      {% include "_field.html" with field=form.description %}
+      {% include "_field.html" with field=form.amount %}
+      {% include "_field.html" with field=form.method %}
+      {% include "_field.html" with field=form.paid_to %}
+    </div>
+  </fieldset>
+  <div class="actions">
+    <button class="btn primary" type="submit">حفظ</button>
+    <a class="btn" href="{% url 'billing:expenses' %}">إلغاء</a>
+  </div>
+</form>
+{% if expense %}
+<form method="post" action="{% url 'billing:expense-delete' expense.pk %}" class="actions js-confirm" data-confirm="حذف هذا المصروف نهائيًا؟">
+  {% csrf_token %}<button class="btn" type="submit" style="color:var(--bad)">حذف المصروف</button>
+</form>
+{% endif %}
+<script>
+document.querySelectorAll("form.js-confirm").forEach(f => f.addEventListener("submit", ev => {
+  if (!confirm(f.dataset.confirm)) ev.preventDefault();
+}));
+</script>
+{% endblock %}

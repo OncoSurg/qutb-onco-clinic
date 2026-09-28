@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% load money people %}
+{% block title %}المصروفات{% endblock %}
+{% block content %}
+{% url 'billing:expenses' as here %}
+<div class="head">
+  <div>
+    <h1>الحسابات</h1>
+    <p>{{ period.label }}</p>
+  </div>
+  <div class="actions"><a class="btn primary" href="{% url 'billing:expense-create' %}">+ تسجيل مصروف</a></div>
+</div>
+{% include "billing/_finance_nav.html" %}
+
+<form method="get" action="{{ here }}" class="toolbar">
+  <input type="hidden" name="period" value="month">
+  <input type="month" name="month" value="{{ period.start|date:'Y-m' }}" aria-label="الشهر" style="width:auto">
+  <select name="category" aria-label="النوع">
+    <option value="">كل الأنواع</option>
+    {% for value, label in categories %}<option value="{{ value }}"{% if value == category %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <button class="btn" type="submit">عرض</button>
+  <a href="{{ here }}?period=year&year={{ today|date:'Y' }}">هذه السنة</a>
+</form>
+
+<div class="strip">
+  <div class="stat"><b class="money">{{ total|money }}</b><span>ج.م إجمالي المصروفات المعروضة</span></div>
+  {% for c in by_category %}<div class="stat"><b class="money">{{ c.total|money }}</b><span>{{ c.label }}</span></div>{% endfor %}
+</div>
+
+<section class="panel">
+  <div class="tablewrap"><table>
+    <thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>المدفوع له</th><th>طريقة الدفع</th><th>المبلغ</th><th>سجّله</th><th></th></tr></thead>
+    <tbody>
+    {% for e in expenses %}
+      <tr>
+        <td class="num">{{ e.date|date:"Y-m-d" }}</td>
+        <td><span class="chip">{{ e.get_category_display }}</span></td>
+        <td>{{ e.description }}</td>
+        <td>{{ e.paid_to|default:"—" }}</td>
+        <td>{{ e.get_method_display }}</td>
+        <td class="money">{{ e.amount|money }}</td>
+        <td class="muted">{{ e.recorded_by|person }}</td>
+        <td><a href="{% url 'billing:expense-update' e.pk %}">تعديل</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="8" class="empty">لا توجد مصروفات مسجلة في هذه الفترة.</td></tr>{% endfor %}
+    </tbody>
+    {% if expenses %}<tfoot><tr><td colspan="5">الإجمالي</td><td class="money">{{ total|money }}</td><td colspan="2"></td></tr></tfoot>{% endif %}
+  </table></div>
+</section>
+{% endblock %}

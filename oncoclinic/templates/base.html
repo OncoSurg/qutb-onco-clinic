@@ -240,6 +240,16 @@ details.onco[open]{display:flex;flex-direction:column;gap:12px}
 .rx-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
 .rx-row:last-child{border-bottom:0}
 .rx-row .drugs{font-size:13px;color:var(--muted);direction:ltr;unicode-bidi:plaintext;text-align:start}
+.profit-row{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;padding:14px 16px}
+.profit-row > div:not(.op){flex:1 1 150px;display:flex;flex-direction:column;gap:2px;background:var(--surface-2);border-radius:10px;padding:10px 12px}
+.profit-row .k{font-size:13px;color:var(--muted);font-weight:600}
+.profit-row b{font-size:20px}
+.profit-row a{font-size:12px}
+.profit-row .op{align-self:center;font-size:22px;color:var(--muted);font-weight:700}
+.profit-row .result{background:var(--ok-soft)!important}
+.profit-row .result b{color:var(--ok);font-size:24px}
+.profit-row .result.loss{background:var(--bad-soft)!important}
+.profit-row .result.loss b{color:var(--bad)}
 .print-only{display:none}
 @media print{
   body{background:#fff;color:#000;font-size:13px}
@@ -264,9 +274,9 @@ details.onco[open]{display:flex;flex-direction:column;gap:12px}
     <a href="{% url 'patients:list' %}" {% if ns == 'patients' %}class="on"{% endif %}>المرضى</a>
     {% if can.followups_view %}<a href="{% url 'followups:schedule' %}" {% if ns == 'followups' %}class="on"{% endif %}>المواعيد</a>{% endif %}
     {% if can.surgeries_view %}<a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>{% endif %}
-    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and request.resolver_match.url_name != 'report' %}class="on"{% endif %}>الفواتير</a>{% endif %}
+    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and request.resolver_match.url_name not in finance_pages %}class="on"{% endif %}>الفواتير</a>{% endif %}
     {% if can.stats_view %}<a href="{% url 'statistics' %}" {% if request.resolver_match.url_name == 'statistics' %}class="on"{% endif %}>الإحصائيات</a>{% endif %}
-    {% if can.billing_finance %}<a href="{% url 'billing:report' %}" {% if request.resolver_match.url_name == 'report' %}class="on"{% endif %}>التقارير المالية</a>{% endif %}
+    {% if can.billing_finance %}<a href="{% url 'billing:report' %}" {% if request.resolver_match.url_name in finance_pages %}class="on"{% endif %}>الحسابات</a>{% endif %}
     {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
   </nav>
   {% endwith %}
