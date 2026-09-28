@@ -15,10 +15,15 @@
   </div>
   <div class="actions">
     {% if can.surgeries_edit %}<a class="btn" href="{% url 'surgeries:update' s.pk %}">تعديل العملية</a>{% endif %}
+    <a class="btn" href="{% url 'surgeries:consent' s.pk %}">إقرار الموافقة {% if s.consent_signed_at %}<span class="chip ok">موقَّع</span>{% else %}<span class="chip bad">لم يُوقَّع</span>{% endif %}</a>
+    {% if can.surgeries_edit %}<a class="btn" href="{% url 'followups:plan' s.pk %}">خطة المتابعة</a>{% endif %}
     {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">حجز متابعة بعد العملية</a>{% endif %}
   </div>
 </div>
 
+{% if s.is_upcoming and not s.consent_signed_at %}
+<div class="msg error">لم يُسجَّل توقيع المريض على إقرار الموافقة بعد. <a href="{% url 'surgeries:consent' s.pk %}">اطبع الإقرار وسجّل التوقيع</a></div>
+{% endif %}
 {% if not s.is_upcoming and not s.outcome %}
 <div class="msg error">العملية تمت ولم تُسجَّل نتيجتها بعد.{% if can.surgeries_edit %} <a href="{% url 'surgeries:update' s.pk %}">سجِّل النتيجة</a>{% endif %}</div>
 {% endif %}

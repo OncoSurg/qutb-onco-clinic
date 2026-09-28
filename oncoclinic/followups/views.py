@@ -11,7 +11,8 @@ from django.views.decorators.http import require_POST
 from accounts.permissions import role_required
 from patients.models import Patient
 from surgeries.models import Surgery
-from .forms import FollowUpForm
+from .forms import FollowUpForm, FollowUpPlanForm
+from .plans import aware, plan_dates
 from .models import FollowUp
 from .reminders import reminder_message, whatsapp_url
 
@@ -196,3 +197,43 @@ def reminder_send(request, pk):
             return redirect(url)
     messages.success(request, f"تم تسجيل إرسال التذكير لـ {followup.patient.full_name}")
     return redirect(_safe_next(request, "followups:reminders"))
+
+
+@role_required("surgeries.edit")
+def plan(request, surgery_pk):
+    """Book a post-operative follow-up plan: preview the dates, then create the appointments."""
+    surgery = get_object_or_404(Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon"),
+                                pk=surgery_pk)
+    initial = {"doctor": surgery.lead_surgeon_id}
+    form = FollowUpPlanForm(request.POST or None, initial=initial)
+    surgery_day = timezone.localtime(surgery.date).date()
+    taken = {
+        timezone.localtime(dt).date()
+        for dt in FollowUp.objects.filter(patient=surgery.patient).values_list("scheduled_at", flat=True)
+    }
+
+    def preview(protocol, every, count, wound_check):
+        return [{"date": day, "label": label, "exists": day in taken}
+                for day, label in plan_dates(surgery_day, protocol, every, count, wound_check)]
+
+    visits, created = [], 0
+    if request.method == "GET":  # show the default protocol straight away
+        visits = preview(form.fields["protocol"].initial, None, None, form.fields["wound_check"].initial)
+    elif form.is_valid():
+        d = form.cleaned_data
+        visits = preview(d["protocol"], d["every"], d["count"], d["wound_check"])
+        if request.POST.get("action") == "create":
+            for v in visits:
+                if v["exists"]:
+                    continue
+                FollowUp.objects.create(
+                    patient=surgery.patient, doctor=d["doctor"], related_surgery=surgery,
+                    scheduled_at=aware(v["date"], d["at"]), status=Status.SCHEDULED,
+                    visit_notes=f"{v['label']} ({surgery.surgery_type.name})",
+                    requested_tests="" if v["label"] == "متابعة الجرح" else d["tests"],
+                )
+                created += 1
+            messages.success(request, f"تم حجز {created} موعد متابعة للمريض {surgery.patient.full_name}"
+                             + (f" · تم تخطي {len(visits) - created} يوم محجوز من قبل" if created < len(visits) else ""))
+            return redirect("surgeries:detail", pk=surgery.pk)
+    return render(request, "followups/plan.html", {"surgery": surgery, "form": form, "visits": visits})

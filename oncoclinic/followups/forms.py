@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
-from oncoclinic_core.forms import ArabicEmptyLabelMixin
+from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin
+from .plans import DEFAULT_TESTS, PROTOCOLS, WOUND_CHECK_DAYS
 from surgeries.models import Surgery
 from .models import FollowUp
 
@@ -45,3 +46,28 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         self.fields["related_surgery"].queryset = (
             surgeries.filter(patient_id=patient_id) if patient_id else surgeries.none()
         )
+
+
+class FollowUpPlanForm(ArabicEmptyLabelMixin, forms.Form):
+    protocol = forms.ChoiceField(label="البروتوكول", choices=[(k, v[0]) for k, v in PROTOCOLS.items()],
+                                 initial="3m2y_6m5y")
+    every = forms.IntegerField(label="كل كم شهر (للمخصّص)", min_value=1, max_value=24, required=False, initial=3)
+    count = forms.IntegerField(label="عدد الزيارات (للمخصّص)", min_value=1, max_value=30, required=False, initial=4)
+    wound_check = forms.BooleanField(label=f"زيارة متابعة الجرح بعد {WOUND_CHECK_DAYS} أيام من العملية",
+                                     required=False, initial=True)
+    at = forms.TimeField(label="وقت المواعيد", initial="10:00", widget=forms.TimeInput(attrs={"type": "time"}))
+    doctor = forms.ModelChoiceField(label="الطبيب", queryset=None, required=False)
+    tests = forms.CharField(label="التحاليل والأشعة المطلوبة في كل زيارة", required=False,
+                            initial=DEFAULT_TESTS, widget=forms.Textarea(attrs={"rows": 3}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        User = get_user_model()
+        self.fields["doctor"].queryset = User.objects.filter(role=User.Role.DOCTOR, is_active=True)
+        self.fields["doctor"].empty_label = EMPTY_LABEL
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get("protocol") == "custom" and not (cleaned.get("every") and cleaned.get("count")):
+            raise forms.ValidationError("للبروتوكول المخصّص حدّد كل كم شهر وعدد الزيارات.")
+        return cleaned

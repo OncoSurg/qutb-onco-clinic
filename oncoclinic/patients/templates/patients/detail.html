@@ -34,8 +34,19 @@
 </nav>
 
 {% if tab == "exam" %}
-  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet">
+  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet" id="exam-sheet">
     {% csrf_token %}
+    {% if exam_templates %}
+    <div class="toolbar tpl-bar">
+      <label for="tpl-pick" class="muted">قالب الكشف</label>
+      <select id="tpl-pick" style="width:auto">
+        <option value="">— اختر قالبًا —</option>
+        {% for tpl in exam_templates %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endfor %}
+      </select>
+      <button class="btn sm" type="button" id="tpl-apply">اكتب القالب</button>
+      <span class="muted" style="font-size:12.5px">يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)</span>
+    </div>
+    {% endif %}
     <fieldset>
       <legend><span class="step">1</span> التاريخ المرضي</legend>
       {% if patient.allergies or patient.chronic_diseases or patient.current_medications %}
@@ -67,6 +78,26 @@
         {% include "_field.html" with field=exam_form.tumor_stage %}
         {% include "_field.html" with field=exam_form.new_diagnosis %}
       </div>
+      <details class="onco" {% if patient.tnm or patient.histology or patient.receptors %}open{% endif %}>
+        <summary>بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>
+        <div class="tnm-grid">
+          {% include "_field.html" with field=exam_form.tnm_basis %}
+          {% include "_field.html" with field=exam_form.tnm_t %}
+          {% include "_field.html" with field=exam_form.tnm_n %}
+          {% include "_field.html" with field=exam_form.tnm_m %}
+        </div>
+        <div class="grid">
+          {% include "_field.html" with field=exam_form.histology %}
+          {% include "_field.html" with field=exam_form.grade %}
+        </div>
+        <div class="tnm-grid">
+          {% include "_field.html" with field=exam_form.er_status %}
+          {% include "_field.html" with field=exam_form.pr_status %}
+          {% include "_field.html" with field=exam_form.her2_status %}
+          {% include "_field.html" with field=exam_form.ki67 %}
+        </div>
+        <div class="grid">{% include "_field.html" with field=exam_form.pathology_ref %}</div>
+      </details>
     </fieldset>
     <div class="actions"><button class="btn primary" type="submit">حفظ ورقة الكشف</button></div>
   </form>
@@ -74,12 +105,62 @@
   <h2 class="step-title"><span class="step">3</span> التحاليل والأشعات</h2>
   {% include "patients/_labs.html" with back_tab="exam" %}
 
+  <h2 class="step-title" id="rx"><span class="step">4</span> الروشتة</h2>
+  {% include "patients/_prescriptions.html" %}
+
+  <h2 class="step-title" id="tumor-board"><span class="step">5</span> قرارات Tumor Board</h2>
+  <section class="panel">
+    {% for tb in tumor_boards %}
+      <div class="exam" style="padding:10px 16px">
+        <div><span class="chip accent">{{ tb.get_plan_display }}</span> <span class="muted num">{{ tb.meeting_date|date:"Y-m-d" }}</span>{% if tb.attendees %} <span class="muted">· الحضور: {{ tb.attendees }}</span>{% endif %}</div>
+        <p>{{ tb.decision }}</p>
+        <div class="muted" style="font-size:12px">سجّله {{ tb.recorded_by|person }}</div>
+      </div>
+    {% empty %}<div class="empty">لم يُسجَّل أي قرار بعد.</div>{% endfor %}
+    <form method="post" action="{% url 'clinical:tumor-board-add' patient.pk %}" class="upload">
+      {% csrf_token %}
+      <div class="grid">
+        {% include "_field.html" with field=tumor_board_form.meeting_date %}
+        {% include "_field.html" with field=tumor_board_form.plan %}
+        {% include "_field.html" with field=tumor_board_form.decision %}
+        {% include "_field.html" with field=tumor_board_form.attendees %}
+      </div>
+      <div class="actions"><button class="btn primary" type="submit">تسجيل القرار</button></div>
+    </form>
+  </section>
+
+  {{ exam_templates|json_script:"exam-templates" }}
+  <script>
+  (function () {
+    const data = document.getElementById("exam-templates");
+    const pick = document.getElementById("tpl-pick");
+    if (!data || !pick) return;
+    const templates = JSON.parse(data.textContent);
+    const sheet = document.getElementById("exam-sheet");
+    const append = (name, text) => {
+      if (!text) return;
+      const box = sheet.querySelector("[name=" + name + "]");
+      box.value = box.value.trim() ? box.value.trim() + "\n\n" + text : text;
+    };
+    document.getElementById("tpl-apply").addEventListener("click", () => {
+      const tpl = templates.find(item => String(item.id) === pick.value);
+      if (!tpl) return;
+      append("present_history", tpl.history);
+      append("findings", tpl.findings);
+      sheet.querySelector("[name=findings]").focus();
+    });
+  })();
+  </script>
+
 {% elif tab == "overview" %}
   <div class="facts">
     {% if can.patients_medical %}
     <div class="fact"><span class="k">التشخيص / نوع الورم</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
     <div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>
     <div class="fact"><span class="k">موقع الورم</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
+    <div class="fact"><span class="k">TNM</span><span class="v num">{{ patient.tnm|default:"—" }}</span></div>
+    <div class="fact"><span class="k">الباثولوجي</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}</span></div>
+    <div class="fact"><span class="k">المستقبلات</span><span class="v num">{{ patient.receptors|default:"—" }}</span></div>
     <div class="fact"><span class="k">طبيب الأورام المعالج</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
     <div class="fact"><span class="k">المستشفى / المركز المعالج</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>
     {% endif %}
@@ -105,6 +186,7 @@
     <div class="block"><div class="k">التاريخ العائلي للسرطان</div><p>{{ patient.family_cancer_history|default:"لا يوجد" }}</p></div>
   </div>
   {% endif %}
+  {% if can.patients_medical %}{% include "patients/_prescriptions.html" %}{% endif %}
   <p class="muted" style="margin:0">سُجِّل في {{ patient.created_at|date:"Y-m-d" }}{% if patient.registered_by %} بواسطة {{ patient.registered_by|person }}{% endif %} · آخر تعديل {{ patient.updated_at|date:"Y-m-d H:i" }}</p>
 
 {% elif tab == "followups" %}

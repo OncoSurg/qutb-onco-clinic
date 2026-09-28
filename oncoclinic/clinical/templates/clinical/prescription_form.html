@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}روشتة · {{ patient.full_name }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>روشتة جديدة{% if source %} <span class="muted" style="font-size:16px">(تكرار روشتة {{ source.created_at|date:"Y-m-d" }})</span>{% endif %}</h1>
+    <p class="inline">{% include "_patient_ref.html" with p=patient %}</p>
+  </div>
+</div>
+
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.errors or formset.total_error_count %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% if formset.non_form_errors %}<div class="msg error">{{ formset.non_form_errors|join:" " }}</div>{% endif %}
+  {% if patient.allergies %}<div class="msg error">حساسية: {{ patient.allergies }}</div>{% endif %}
+
+  <fieldset>
+    <legend>الأدوية</legend>
+    {{ formset.management_form }}
+    <div class="tablewrap">
+      <table class="items">
+        <thead><tr><th>#</th><th style="min-width:220px">الدواء</th><th style="min-width:180px">الجرعة</th><th style="min-width:110px">المدة</th><th style="min-width:150px">ملاحظات</th><th>حذف</th></tr></thead>
+        <tbody id="rx-rows">
+          {% for f in formset %}{% include "clinical/_rx_row.html" %}{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <template id="rx-empty">{% with f=formset.empty_form %}{% include "clinical/_rx_row.html" %}{% endwith %}</template>
+    <datalist id="drug-options">{% for d in drugs %}<option value="{{ d.label }}">{{ d.generic_name }}</option>{% endfor %}</datalist>
+    <div class="actions" style="margin-top:10px">
+      <button class="btn sm" type="button" id="rx-add">+ إضافة دواء</button>
+      <span class="muted" style="font-size:12.5px">اختر الدواء من القائمة فتُكتب الجرعة والمدة المقترحة، ثم عدّلها كما تريد. يمكن كتابة دواء غير موجود بالقائمة.</span>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>التشخيص والتعليمات</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.diagnosis %}
+      {% include "_field.html" with field=form.notes %}
+    </div>
+  </fieldset>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">حفظ وطباعة</button>
+    <a class="btn" href="{% url 'patients:detail' patient.pk %}?tab=exam#rx">إلغاء</a>
+  </div>
+</form>
+
+{{ drug_defaults|json_script:"drug-defaults" }}
+<script>
+(function () {
+  const defaults = JSON.parse(document.getElementById("drug-defaults").textContent);
+  const rows = document.getElementById("rx-rows");
+  const total = document.querySelector("[name=items-TOTAL_FORMS]");
+  const renumber = () => rows.querySelectorAll("tr").forEach((tr, i) => { tr.querySelector(".n").textContent = i + 1; });
+  rows.addEventListener("change", ev => {
+    if (!ev.target.classList.contains("drug")) return;
+    const d = defaults[ev.target.value];
+    if (!d) return;
+    const tr = ev.target.closest("tr");
+    const dose = tr.querySelector(".dose"), duration = tr.querySelector(".duration");
+    if (!dose.value) dose.value = d.dose;
+    if (!duration.value) duration.value = d.duration;
+  });
+  document.getElementById("rx-add").addEventListener("click", () => {
+    const i = parseInt(total.value, 10);
+    rows.insertAdjacentHTML("beforeend", document.getElementById("rx-empty").innerHTML.replace(/__prefix__/g, i));
+    total.value = i + 1;
+    renumber();
+    rows.lastElementChild.querySelector(".drug").focus();
+  });
+  renumber();
+})();
+</script>
+{% endblock %}

@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     'surgeries',
     'billing',
     'dashboard',
+    'clinical',
 ]
 
 AUTH_USER_MODEL = 'accounts.User'
@@ -98,6 +99,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'accounts.context_processors.capabilities',
+                'oncoclinic_core.context_processors.clinic',
             ],
         },
     },

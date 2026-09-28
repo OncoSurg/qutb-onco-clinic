@@ -1,0 +1,8 @@
+<tr>
+  <td class="n num"></td>
+  <td>{{ f.id }}{{ f.drug_name }}{{ f.drug_name.errors }}</td>
+  <td>{{ f.dose }}{{ f.dose.errors }}</td>
+  <td>{{ f.duration }}</td>
+  <td>{{ f.instructions }}</td>
+  <td>{% if f.DELETE %}{{ f.DELETE }}{% endif %}</td>
+</tr>

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}خطة متابعة · {{ surgery.patient.full_name }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>خطة المتابعة بعد العملية</h1>
+    <p class="inline">{% include "_patient_ref.html" with p=surgery.patient %} · {{ surgery.surgery_type.name }} · <span class="num">{{ surgery.date|date:"Y-m-d" }}</span></p>
+  </div>
+  <div class="actions"><a class="btn" href="{% url 'surgeries:detail' surgery.pk %}">رجوع للعملية</a></div>
+</div>
+
+<form method="post" class="stack" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <fieldset>
+    <legend>البروتوكول</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.protocol %}
+      {% include "_field.html" with field=form.doctor %}
+      {% include "_field.html" with field=form.every %}
+      {% include "_field.html" with field=form.count %}
+      {% include "_field.html" with field=form.at %}
+      {% include "_field.html" with field=form.tests %}
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px">{{ form.wound_check }} {{ form.wound_check.label }}</label>
+  </fieldset>
+  <div class="actions">
+    <button class="btn" type="submit" name="action" value="preview">عرض المواعيد</button>
+    {% if visits %}<button class="btn primary" type="submit" name="action" value="create">حجز {{ visits|length }} موعد</button>{% endif %}
+  </div>
+</form>
+
+{% if visits %}
+<section class="panel">
+  <div class="panel-h"><h2>المواعيد المقترحة</h2><span class="muted">مواعيد الجمعة تُنقل للسبت · الأيام المحجوزة من قبل تُتخطى</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>#</th><th>التاريخ</th><th>اليوم</th><th>الزيارة</th><th></th></tr></thead>
+    <tbody>
+    {% for v in visits %}
+      <tr{% if v.exists %} class="quiet"{% endif %}>
+        <td class="num">{{ forloop.counter }}</td>
+        <td class="num">{{ v.date|date:"Y-m-d" }}</td>
+        <td>{{ v.date|date:"l" }}</td>
+        <td>{{ v.label }}</td>
+        <td>{% if v.exists %}<span class="chip">محجوز من قبل</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

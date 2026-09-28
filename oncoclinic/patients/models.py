@@ -82,6 +82,34 @@ class Patient(models.Model):
     tumor_stage = models.CharField(max_length=50, blank=True, verbose_name="المرحلة (Stage)")
     tumor_location = models.CharField(max_length=200, blank=True, verbose_name="موقع الورم")
 
+    # Structured oncology data (TNM, pathology, receptors); tumor_stage stays the stage group
+    class TNMBasis(models.TextChoices):
+        CLINICAL = "c", "إكلينيكي (c)"
+        PATHOLOGICAL = "p", "باثولوجي (p)"
+        POST_NEOADJUVANT = "yp", "بعد العلاج المسبق (yp)"
+
+    class Receptor(models.TextChoices):
+        POSITIVE = "POS", "إيجابي"
+        NEGATIVE = "NEG", "سلبي"
+        EQUIVOCAL = "EQUIV", "غير حاسم"
+
+    T_VALUES = ["TX", "T0", "Tis", "T1", "T1mi", "T1a", "T1b", "T1c", "T2", "T3", "T4", "T4a", "T4b", "T4c", "T4d"]
+    N_VALUES = ["NX", "N0", "N1", "N1mi", "N1a", "N1b", "N1c", "N2", "N2a", "N2b", "N3", "N3a", "N3b", "N3c"]
+    M_VALUES = ["M0", "M1", "M1a", "M1b", "M1c"]
+
+    tnm_basis = models.CharField(max_length=2, choices=TNMBasis.choices, blank=True, verbose_name="أساس التصنيف")
+    tnm_t = models.CharField(max_length=5, choices=[(v, v) for v in T_VALUES], blank=True, verbose_name="T")
+    tnm_n = models.CharField(max_length=5, choices=[(v, v) for v in N_VALUES], blank=True, verbose_name="N")
+    tnm_m = models.CharField(max_length=5, choices=[(v, v) for v in M_VALUES], blank=True, verbose_name="M")
+    histology = models.CharField(max_length=200, blank=True, verbose_name="النوع النسيجي")
+    grade = models.CharField(max_length=2, blank=True, verbose_name="الدرجة (Grade)",
+                             choices=[("G1", "G1"), ("G2", "G2"), ("G3", "G3"), ("GX", "GX")])
+    er_status = models.CharField(max_length=5, choices=Receptor.choices, blank=True, verbose_name="ER")
+    pr_status = models.CharField(max_length=5, choices=Receptor.choices, blank=True, verbose_name="PR")
+    her2_status = models.CharField(max_length=5, choices=Receptor.choices, blank=True, verbose_name="HER2")
+    ki67 = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name="Ki-67 %")
+    pathology_ref = models.CharField(max_length=100, blank=True, verbose_name="رقم تقرير الباثولوجي")
+
     # Oncology treatment given outside the clinic
     treating_oncologist = models.CharField(max_length=200, blank=True, verbose_name="طبيب الأورام المعالج")
     treating_center = models.CharField(max_length=200, blank=True, verbose_name="المستشفى / المركز المعالج")
@@ -135,6 +163,21 @@ class Patient(models.Model):
                 self.file_number = ""
                 if not taken or attempt == 4:
                     raise
+
+    @property
+    def tnm(self):
+        """"pT2N1M0", or "" when nothing is recorded."""
+        parts = [self.tnm_t, self.tnm_n, self.tnm_m]
+        return (self.tnm_basis + "".join(parts)) if any(parts) else ""
+
+    @property
+    def receptors(self):
+        pairs = [("ER", self.get_er_status_display()), ("PR", self.get_pr_status_display()),
+                 ("HER2", self.get_her2_status_display())]
+        text = " · ".join(f"{k} {v}" for k, v in pairs if v)
+        if self.ki67 is not None:
+            text += f"{' · ' if text else ''}Ki-67 {self.ki67}%"
+        return text
 
     @property
     def age(self):

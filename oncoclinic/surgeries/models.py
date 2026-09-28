@@ -52,6 +52,13 @@ class Surgery(models.Model):
     )
 
     pre_op_notes = models.TextField(blank=True, verbose_name="ملاحظات ما قبل العملية")
+
+    # Informed consent (printed from the surgery page, signed on paper, recorded here)
+    consent_risks = models.TextField(blank=True, verbose_name="المضاعفات المحتملة التي شُرحت للمريض")
+    consent_signed_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ توقيع الإقرار")
+    consent_witness = models.CharField(max_length=200, blank=True, verbose_name="الشاهد")
+    consent_recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
+                                            blank=True, related_name="+", verbose_name="سجّل التوقيع")
     post_op_notes = models.TextField(blank=True, verbose_name="ملاحظات ما بعد العملية")
 
     created_at = models.DateTimeField(auto_now_add=True)

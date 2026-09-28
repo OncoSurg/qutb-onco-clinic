@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from followups.views import safe_date
 from patients.models import Patient, file_number_search
-from .forms import SurgeryAttachmentForm, SurgeryForm
+from .forms import ConsentForm, SurgeryAttachmentForm, SurgeryForm
 from .models import Surgery
 
 PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "الكل")]
@@ -118,3 +118,26 @@ def attachment_upload(request, pk):
     else:
         messages.error(request, "لم يتم رفع المرفق. أدخل العنوان واختر الملف ثم حاول مرة أخرى.")
     return redirect(reverse("surgeries:detail", args=[surgery.pk]) + "#attachments")
+
+
+@role_required("surgeries.view")
+def consent(request, pk):
+    """Printable informed-consent form; the risks explained and the signature are recorded here."""
+    surgery = get_object_or_404(
+        Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon", "consent_recorded_by"), pk=pk
+    )
+    form = ConsentForm(request.POST or None, instance=surgery)
+    if request.method == "POST" and form.is_valid():
+        surgery = form.save(commit=False)
+        if form.cleaned_data["signed"] and not surgery.consent_signed_at:
+            surgery.consent_signed_at = timezone.now()
+            surgery.consent_recorded_by = request.user
+        elif not form.cleaned_data["signed"]:
+            surgery.consent_signed_at = None
+            surgery.consent_recorded_by = None
+        surgery.save(update_fields=["consent_risks", "consent_witness", "consent_signed_at", "consent_recorded_by"])
+        messages.success(request, "تم تسجيل توقيع الإقرار" if surgery.consent_signed_at else "تم حفظ نص الإقرار")
+        return redirect("surgeries:consent", pk=surgery.pk)
+    return render(request, "surgeries/consent.html", {
+        "surgery": surgery, "form": form, "assistants": surgery.assistant_surgeons.all(),
+    })

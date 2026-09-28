@@ -1,0 +1,157 @@
+from datetime import date, datetime, time
+from decimal import Decimal
+
+from django.test import TestCase
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import User
+from followups.models import FollowUp
+from patients.models import Patient
+from surgeries.models import Surgery, SurgeryType
+from .models import Drug, ExamTemplate, Prescription, TumorBoardDecision
+
+
+class ClinicalBase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR,
+                                              first_name="د. ياسر", last_name="قطب")
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        cls.patient = Patient.objects.create(
+            full_name="سامية حسن", national_id="27505051234567", birth_date=date(1975, 5, 5),
+            gender="F", phone="01011112222", tumor_type="سرطان الثدي - Breast carcinoma", allergies="بنسلين",
+        )
+
+    def login(self, user):
+        self.client.force_login(user)
+
+
+class PrescriptionTests(ClinicalBase):
+    def post_rx(self, rows, **extra):
+        data = {"items-TOTAL_FORMS": str(len(rows)), "items-INITIAL_FORMS": "0",
+                "diagnosis": "سرطان الثدي", "notes": "الغيار كل يومين", **extra}
+        for i, (name, dose) in enumerate(rows):
+            data.update({f"items-{i}-drug_name": name, f"items-{i}-dose": dose,
+                         f"items-{i}-duration": "5 أيام", f"items-{i}-instructions": ""})
+        return self.client.post(reverse("clinical:prescription-create", args=[self.patient.pk]), data)
+
+    def test_doctor_writes_and_prints(self):
+        self.login(self.doctor)
+        augmentin = Drug.objects.get(trade_name="Augmentin")
+        response = self.post_rx([(augmentin.label, "قرص كل 12 ساعة"), ("دواء غير موجود بالقائمة", "مرة يوميًا")])
+        rx = Prescription.objects.get()
+        self.assertRedirects(response, reverse("clinical:prescription-print", args=[rx.pk]))
+        items = list(rx.items.all())
+        self.assertEqual([i.drug_name for i in items], [augmentin.label, "دواء غير موجود بالقائمة"])
+        self.assertEqual(items[0].drug, augmentin)   # picked from the list -> linked
+        self.assertIsNone(items[1].drug)
+        page = self.client.get(reverse("clinical:prescription-print", args=[rx.pk])).content.decode()
+        for text in ("سامية حسن", self.patient.file_number, augmentin.label, "قرص كل 12 ساعة",
+                     "د. ياسر قطب", "حساسية: بنسلين", "01021615100"):
+            self.assertIn(text, page)
+
+    def test_repeat_prefills_previous_drugs(self):
+        self.login(self.doctor)
+        self.post_rx([("Nolvadex 20 mg أقراص", "قرص يوميًا")])
+        rx = Prescription.objects.get()
+        page = self.client.get(reverse("clinical:prescription-create", args=[self.patient.pk]),
+                               {"from": rx.pk}).content.decode()
+        self.assertIn('value="Nolvadex 20 mg أقراص"', page)
+        self.assertIn("تكرار روشتة", page)
+
+    def test_empty_prescription_rejected(self):
+        self.login(self.doctor)
+        self.post_rx([("", "")])
+        self.assertFalse(Prescription.objects.exists())
+
+    def test_reception_prints_but_cannot_write(self):
+        rx = Prescription.objects.create(patient=self.patient, doctor=self.doctor)
+        self.login(self.reception)
+        self.assertEqual(self.client.get(reverse("clinical:prescription-print", args=[rx.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("clinical:prescription-create", args=[self.patient.pk])).status_code, 403)
+        overview = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertIn("عرض وطباعة", overview)
+
+
+class ExamSheetOncologyTests(ClinicalBase):
+    def test_structured_oncology_data_and_templates(self):
+        self.login(self.doctor)
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertIn("كشف الثدي", page)            # template picker
+        self.assertIn('id="exam-templates"', page)
+        self.assertTrue(ExamTemplate.objects.filter(name="كشف الغدة الدرقية").exists())
+
+        self.client.post(reverse("patients:exam-save", args=[self.patient.pk]), {
+            "present_history": "x", "findings": "", "tumor_type": self.patient.tumor_type, "tumor_stage": "IIB",
+            "tnm_basis": "p", "tnm_t": "T2", "tnm_n": "N1", "tnm_m": "M0",
+            "histology": "Invasive ductal carcinoma (NST)", "grade": "G2",
+            "er_status": "POS", "pr_status": "POS", "her2_status": "NEG", "ki67": "20", "pathology_ref": "P-123",
+        })
+        self.patient.refresh_from_db()
+        self.assertEqual(self.patient.tnm, "pT2N1M0")
+        self.assertEqual(self.patient.receptors, "ER إيجابي · PR إيجابي · HER2 سلبي · Ki-67 20%")
+        self.assertEqual(self.patient.grade, "G2")
+
+    def test_tumor_board(self):
+        url = reverse("clinical:tumor-board-add", args=[self.patient.pk])
+        data = {"meeting_date": "2026-09-20", "plan": "NEOADJUVANT", "decision": "4 جرعات AC ثم إعادة تقييم",
+                "attendees": "جراحة، أورام، أشعة"}
+        self.login(self.reception)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.login(self.doctor)
+        self.client.post(url, data)
+        tb = TumorBoardDecision.objects.get()
+        self.assertEqual((tb.plan, tb.recorded_by), ("NEOADJUVANT", self.doctor))
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertIn("4 جرعات AC ثم إعادة تقييم", page)
+
+
+class ConsentAndPlanTests(ClinicalBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        stype = SurgeryType.objects.create(name="استئصال الثدي", default_price=Decimal("1000"))
+        # 2026-10-13 is a Tuesday: +10 days = Friday 23rd -> moved to Saturday 24th
+        cls.surgery = Surgery.objects.create(
+            patient=cls.patient, surgery_type=stype, lead_surgeon=cls.doctor,
+            date=timezone.make_aware(datetime.combine(date(2026, 10, 13), time(9, 0))),
+            anesthesia_type="GENERAL", duration_minutes=120, anesthesiologist="د. سامي",
+        )
+
+    def test_consent_print_and_signature(self):
+        self.login(self.reception)
+        detail = self.client.get(reverse("surgeries:detail", args=[self.surgery.pk])).content.decode()
+        self.assertIn("لم يُسجَّل توقيع المريض على إقرار الموافقة", detail)
+        url = reverse("surgeries:consent", args=[self.surgery.pk])
+        page = self.client.get(url).content.decode()
+        for text in ("إقرار بالموافقة على إجراء عملية جراحية", "سامية حسن", self.patient.national_id,
+                     "استئصال الثدي", "د. سامي", "النزيف"):
+            self.assertIn(text, page)
+        self.client.post(url, {"consent_risks": "النزيف والعدوى", "consent_witness": "أحمد علي", "signed": "on"})
+        self.surgery.refresh_from_db()
+        self.assertIsNotNone(self.surgery.consent_signed_at)
+        self.assertEqual((self.surgery.consent_witness, self.surgery.consent_recorded_by),
+                         ("أحمد علي", self.reception))
+
+    def test_follow_up_plan(self):
+        url = reverse("followups:plan", args=[self.surgery.pk])
+        data = {"protocol": "3m1y", "wound_check": "on", "at": "10:00", "doctor": self.doctor.pk,
+                "tests": "دلالات أورام", "action": "create"}
+        self.login(self.reception)
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+
+        self.login(self.doctor)
+        preview = self.client.get(url).content.decode()
+        self.assertIn("المواعيد المقترحة", preview)
+        self.client.post(url, data)
+        visits = list(FollowUp.objects.filter(related_surgery=self.surgery).order_by("scheduled_at"))
+        dates = [timezone.localtime(v.scheduled_at).date() for v in visits]
+        self.assertEqual(dates, [date(2026, 10, 24), date(2027, 1, 13), date(2027, 4, 13),
+                                 date(2027, 7, 13), date(2027, 10, 13)])
+        self.assertEqual(visits[0].requested_tests, "")          # wound check: no tests
+        self.assertEqual(visits[1].requested_tests, "دلالات أورام")
+        self.assertIn("متابعة بعد 3 شهور", visits[1].visit_notes)
+
+        self.client.post(url, data)  # running it again books nothing twice
+        self.assertEqual(FollowUp.objects.filter(related_surgery=self.surgery).count(), 5)

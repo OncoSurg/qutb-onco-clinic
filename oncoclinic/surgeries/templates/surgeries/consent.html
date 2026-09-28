@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load people %}
+{% block title %}إقرار موافقة · {{ surgery.patient.full_name }}{% endblock %}
+{% block content %}
+{% with s=surgery p=surgery.patient %}
+<style>
+  @page { size: A4; margin: 16mm; }
+  .consent{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:26px 30px;max-width:780px;margin:0 auto;display:flex;flex-direction:column;gap:14px;line-height:1.9}
+  .consent h2{text-align:center;font-size:20px}
+  .consent .clinic{text-align:center;color:var(--muted);font-size:13px;margin-top:-8px}
+  .consent .filled{font-weight:600;border-bottom:1px dotted var(--muted);padding:0 4px}
+  .signs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px}
+  .sign{border-top:1px solid var(--ink);padding-top:6px;font-size:13px;min-height:90px}
+  .sign span{display:block;color:var(--muted)}
+  @media print{ .consent{border:0;padding:0;max-width:none} }
+  @media (max-width:640px){ .signs{grid-template-columns:1fr} }
+</style>
+
+<div class="head no-print">
+  <div>
+    <h1>إقرار الموافقة على العملية</h1>
+    <p class="inline">{% include "_patient_ref.html" with p=p %} · {{ s.surgery_type.name }} · <span class="num">{{ s.date|date:"Y-m-d" }}</span></p>
+  </div>
+  <div class="actions">
+    {% if s.consent_signed_at %}<span class="chip ok">موقَّع {{ s.consent_signed_at|date:"Y-m-d" }}</span>{% else %}<span class="chip bad">لم يُوقَّع بعد</span>{% endif %}
+    <button class="btn primary" type="button" onclick="window.print()">طباعة الإقرار</button>
+    <a class="btn" href="{% url 'surgeries:detail' s.pk %}">رجوع للعملية</a>
+  </div>
+</div>
+
+<div class="consent">
+  <h2>إقرار بالموافقة على إجراء عملية جراحية</h2>
+  <div class="clinic">{{ clinic_name }} · بني سويف · <span class="num">{{ clinic_phone }}</span></div>
+
+  <p>
+    أقر أنا الموقع أدناه، المريض/ <span class="filled">{{ p.full_name }}</span>
+    رقم الملف <span class="filled num">{{ p.file_number }}</span>
+    الرقم القومي <span class="filled num">{{ p.national_id }}</span>
+    السن <span class="filled num">{{ p.age }}</span> سنة،
+    بأن الجرّاح/ <span class="filled">{{ s.lead_surgeon|person }}</span>
+    قد شرح لي بلغة واضحة طبيعة حالتي{% if p.tumor_type %} (التشخيص: <span class="filled">{{ p.tumor_type }}</span>){% endif %}،
+    والعملية المقترحة وهي: <span class="filled">{{ s.surgery_type.name }}</span>
+    المقرر إجراؤها بتاريخ <span class="filled num">{{ s.date|date:"Y-m-d" }}</span>
+    تحت تخدير <span class="filled">{{ s.get_anesthesia_type_display }}</span>{% if s.anesthesiologist %} بمعرفة طبيب التخدير/ <span class="filled">{{ s.anesthesiologist }}</span>{% endif %}{% if assistants %}، بمشاركة/ {% for a in assistants %}<span class="filled">{{ a|person }}</span>{% if not forloop.last %}، {% endif %}{% endfor %}{% endif %}،
+    والبدائل العلاجية المتاحة، والفوائد المتوقعة، والمضاعفات المحتملة ومنها:
+  </p>
+  <p style="white-space:pre-wrap;border-inline-start:3px solid var(--line);padding-inline-start:12px">{{ s.consent_risks|default:form.consent_risks.value }}</p>
+  <p>
+    وقد أُتيحت لي الفرصة لطرح كل أسئلتي وأُجيب عليها. وأوافق بإرادتي الحرة على إجراء العملية المذكورة،
+    وعلى التخدير اللازم لها، وعلى أي إجراء إضافي ضروري أثناء العملية يقتضيه الحفاظ على حياتي أو سلامتي،
+    وعلى إرسال الأنسجة المستأصلة للفحص الباثولوجي.
+  </p>
+
+  <div class="signs">
+    <div class="sign"><b>المريض / ولي الأمر</b><span>الاسم وصلة القرابة:</span><span>التوقيع:</span><span>التاريخ:</span></div>
+    <div class="sign"><b>الطبيب الجراح</b><span>{{ s.lead_surgeon|person }}</span><span>التوقيع:</span></div>
+    <div class="sign"><b>الشاهد</b><span>{{ s.consent_witness|default:"الاسم:" }}</span><span>التوقيع:</span></div>
+  </div>
+</div>
+
+<form method="post" class="stack no-print" style="max-width:780px;margin:0 auto;width:100%">
+  {% csrf_token %}
+  <fieldset>
+    <legend>بعد التوقيع على الورقة</legend>
+    <div class="grid">
+      {% include "_field.html" with field=form.consent_risks %}
+      {% include "_field.html" with field=form.consent_witness %}
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:12px">{{ form.signed }} {{ form.signed.label }}</label>
+    {% if s.consent_signed_at %}<p class="muted" style="margin:6px 0 0">سُجِّل التوقيع في <span class="num">{{ s.consent_signed_at|date:"Y-m-d H:i" }}</span> بواسطة {{ s.consent_recorded_by|person }}</p>{% endif %}
+    <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">حفظ</button></div>
+  </fieldset>
+</form>
+<p class="muted no-print" style="text-align:center;margin:0">نص الإقرار نموذج عام: يُفضَّل مراجعته مع المستشار القانوني للعيادة قبل الاعتماد عليه.</p>
+{% endwith %}
+{% endblock %}

@@ -9,5 +9,6 @@ urlpatterns = [
     path("<int:pk>/edit/", views.followup_update, name="update"),
     path("<int:pk>/status/", views.set_status, name="set-status"),
     path("reminders/", views.reminders, name="reminders"),
+    path("plan/<int:surgery_pk>/", views.plan, name="plan"),
     path("<int:pk>/reminder/", views.reminder_send, name="reminder-send"),
 ]

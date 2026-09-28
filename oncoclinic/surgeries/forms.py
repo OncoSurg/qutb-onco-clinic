@@ -56,3 +56,25 @@ class SurgeryAttachmentForm(forms.ModelForm):
         model = SurgeryAttachment
         fields = ["title", "file"]
         labels = {"title": "عنوان المرفق", "file": "الملف"}
+
+
+DEFAULT_RISKS = (
+    "النزيف، العدوى وتأخر التئام الجرح، تجمع سوائل تحت الجرح، الألم بعد العملية، "
+    "مضاعفات التخدير، الجلطات، والحاجة المحتملة إلى تدخل جراحي آخر أو نقل دم، "
+    "بالإضافة إلى المضاعفات الخاصة بهذه العملية التي شرحها الطبيب."
+)
+
+
+class ConsentForm(forms.ModelForm):
+    signed = forms.BooleanField(label="وقّع المريض (أو من ينوب عنه) على الإقرار الورقي", required=False)
+
+    class Meta:
+        model = Surgery
+        fields = ["consent_risks", "consent_witness"]
+        widgets = {"consent_risks": forms.Textarea(attrs={"rows": 4})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["signed"].initial = bool(self.instance.consent_signed_at)
+        if not self.instance.consent_risks:
+            self.initial["consent_risks"] = DEFAULT_RISKS

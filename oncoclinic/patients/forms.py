@@ -12,6 +12,13 @@ BENI_SUEF_AREAS = [
     "الفيوم", "المنيا", "الجيزة", "القاهرة",
 ]
 
+HISTOLOGY_SUGGESTIONS = [
+    "Invasive ductal carcinoma (NST)", "Invasive lobular carcinoma", "Ductal carcinoma in situ (DCIS)",
+    "Papillary thyroid carcinoma", "Follicular thyroid carcinoma", "Medullary thyroid carcinoma",
+    "Adenocarcinoma", "Mucinous adenocarcinoma", "Signet ring cell carcinoma", "Squamous cell carcinoma",
+    "Gastrointestinal stromal tumor (GIST)", "Liposarcoma", "Leiomyosarcoma", "Melanoma", "Lymphoma",
+]
+
 UPLOAD_EXTENSIONS = {"jpg", "jpeg", "png", "webp", "gif", "pdf", "doc", "docx"}
 UPLOAD_MAX_MB = 25
 
@@ -220,8 +227,13 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
 
 # --- doctor's exam sheet -------------------------------------------------------------------
 
+ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
+                   "er_status", "pr_status", "her2_status", "ki67", "pathology_ref"]
+
+
 class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
-    """1) history (kept on the patient) 2) today's clinical exam (a new dated entry) 3) diagnosis."""
+    """1) history (kept on the patient) 2) today's clinical exam (a new dated entry), diagnosis,
+    stage and structured oncology data (TNM, pathology, receptors)."""
     present_history = forms.CharField(
         label="التاريخ المرضي", required=False, widget=_text(6),
         help_text="الشكوى وتطور المرض · يُحفظ في ملف المريض ويمكن تعديله في كل كشف",
@@ -233,14 +245,26 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     tumor_stage = forms.CharField(label="المرحلة (Stage)", required=False, max_length=50)
 
     def __init__(self, *args, patient, **kwargs):
-        kwargs.setdefault("initial", {
+        initial = {
             "present_history": patient.present_history,
             "tumor_type": patient.tumor_type,
             "tumor_stage": patient.tumor_stage,
-        })
+        }
+        initial.update({name: getattr(patient, name) for name in ONCOLOGY_FIELDS})
+        kwargs.setdefault("initial", initial)
         super().__init__(*args, **kwargs)
         self.patient = patient
+        for name in ONCOLOGY_FIELDS:
+            self.fields[name] = Patient._meta.get_field(name).formfield(required=False)
+        self.fields["ki67"].widget.attrs.update({"min": 0, "max": 100})
+        self.fields["histology"].widget = DatalistInput(
+            options=distinct_values(Patient.objects.all(), "histology", HISTOLOGY_SUGGESTIONS))
         self.setup_diagnosis(patient.tumor_type)
+        # the mixin relabels blank choices at init; the oncology selects were added afterwards
+        for name in ONCOLOGY_FIELDS:
+            field = self.fields[name]
+            if isinstance(field, forms.ChoiceField):
+                field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
         # keep field order: history, exam, diagnosis, new diagnosis, stage
         self.order_fields(["present_history", "findings", "tumor_type", "new_diagnosis", "tumor_stage"])
 
@@ -256,7 +280,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         p.present_history = d["present_history"]
         p.tumor_type = d["tumor_type"]
         p.tumor_stage = d["tumor_stage"]
-        p.save(update_fields=["present_history", "tumor_type", "tumor_stage", "updated_at"])
+        for name in ONCOLOGY_FIELDS:
+            value = d.get(name)
+            setattr(p, name, "" if value is None and name != "ki67" else value)
+        p.save(update_fields=["present_history", "tumor_type", "tumor_stage", *ONCOLOGY_FIELDS, "updated_at"])
         self.remember_new_diagnosis()
         exam = None
         if d["findings"].strip():

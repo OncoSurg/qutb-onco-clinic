@@ -16,6 +16,8 @@ from django.views.decorators.http import require_POST
 from billing.views import with_totals
 from followups.models import FollowUp
 from followups.reminders import whatsapp_number
+from clinical.forms import TumorBoardForm
+from clinical.models import ExamTemplate
 from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
 from .models import Patient, file_number_search, next_file_number
 
@@ -139,6 +141,10 @@ def patient_detail(request, pk):
         "attachment_form": AttachmentUploadForm(),
         "exam_form": ExamSheetForm(patient=patient) if request.user.can("patients.clinical") else None,
         "exams": patient.exams.select_related("doctor")[:20],
+        "exam_templates": _exam_templates() if request.user.can("patients.clinical") else [],
+        "prescriptions": patient.prescriptions.select_related("doctor").prefetch_related("items")[:10],
+        "tumor_boards": patient.tumor_boards.select_related("recorded_by")[:10],
+        "tumor_board_form": TumorBoardForm() if request.user.can("patients.clinical") else None,
         "whatsapp_request_url": _whatsapp_request_url(patient),
         "next_visit": next_visit,
         "outstanding": (
@@ -172,6 +178,13 @@ def exam_save(request, pk):
         return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
     messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
     return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+
+
+def _exam_templates():
+    return [
+        {"id": tpl.pk, "name": tpl.name, "history": tpl.history_text, "findings": tpl.findings_text}
+        for tpl in ExamTemplate.objects.filter(is_active=True)
+    ]
 
 
 def _whatsapp_request_url(patient):

@@ -1,0 +1,21 @@
+{% load people %}
+<section class="panel">
+  <div class="panel-h">
+    <h2>الروشتات</h2>
+    {% if can.patients_clinical %}<a class="btn sm primary" href="{% url 'clinical:prescription-create' patient.pk %}">+ روشتة جديدة</a>{% endif %}
+  </div>
+  <div class="rx-list">
+    {% for rx in prescriptions %}
+      <div class="rx-row">
+        <div>
+          <b class="num">{{ rx.created_at|date:"Y-m-d" }}</b> <span class="muted">· {{ rx.doctor|person }}{% if rx.diagnosis %} · {{ rx.diagnosis }}{% endif %}</span>
+          <div class="drugs">{% for i in rx.items.all %}{{ i.drug_name }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+        </div>
+        <div class="actions">
+          <a class="btn sm" href="{% url 'clinical:prescription-print' rx.pk %}">عرض وطباعة</a>
+          {% if can.patients_clinical %}<a class="btn sm" href="{% url 'clinical:prescription-create' patient.pk %}?from={{ rx.pk }}">تكرار</a>{% endif %}
+        </div>
+      </div>
+    {% empty %}<div class="empty">لا توجد روشتات بعد.</div>{% endfor %}
+  </div>
+</section>

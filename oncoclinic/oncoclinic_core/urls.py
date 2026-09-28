@@ -28,6 +28,7 @@ urlpatterns = [
     path('followups/', include('followups.urls')),
     path('surgeries/', include('surgeries.urls')),
     path('billing/', include('billing.urls')),
+    path('clinical/', include('clinical.urls')),
     path('media/<path:path>', protected_media, name='media'),
     path('', include('dashboard.urls')),
 ]
