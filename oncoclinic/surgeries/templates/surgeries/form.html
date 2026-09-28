@@ -19,6 +19,8 @@
       {% include "_field.html" with field=form.date %}
       {% include "_field.html" with field=form.duration_minutes %}
       {% include "_field.html" with field=form.anesthesia_type %}
+      {% include "_field.html" with field=form.hospital %}
+      {% include "_field.html" with field=form.service_type %}
     </div>
   </fieldset>
   <fieldset>
@@ -36,6 +38,11 @@
       {% include "_field.html" with field=form.post_op_notes %}
       {% include "_field.html" with field=form.complications %}
       {% include "_field.html" with field=form.outcome %}
+      <div class="field">
+        <label for="{{ form.pathology_sent.id_for_label }}">عينة الباثولوجي</label>
+        <div style="display:flex;gap:8px;align-items:center;padding:8px 0">{{ form.pathology_sent }} <span>{{ form.pathology_sent.label }}</span></div>
+        <span class="help">{{ form.pathology_sent.help_text }}</span>
+      </div>
     </div>
   </fieldset>
   <div class="actions">

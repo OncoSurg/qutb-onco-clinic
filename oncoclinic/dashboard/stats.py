@@ -105,6 +105,7 @@ def build_stats(period):
 
     # --- surgeries ------------------------------------------------------------------------
     outcome_labels = dict(Surgery.Outcome.choices)
+    service_labels = dict(Surgery.ServiceType.choices)
     outcome_pairs = [
         (outcome_labels.get(row["outcome"]) or "مجدولة / لم تُسجَّل النتيجة", row["n"])
         for row in surgeries.order_by().values("outcome").annotate(n=Count("pk"))
@@ -186,6 +187,9 @@ def build_stats(period):
             "by_type": grouped(surgeries, "surgery_type__name"),
             "by_surgeon": bars(surgeon_pairs),
             "by_outcome": bars(outcome_pairs, top=None),
+            "by_hospital": grouped(surgeries, "hospital"),
+            "by_service": bars(((service_labels.get(r["service_type"], r["service_type"]), r["n"])
+                                for r in surgeries.order_by().values("service_type").annotate(n=Count("pk"))), top=None),
             "trend_monthly": surgeries_monthly,
             "trend": surgeries_trend,
         },

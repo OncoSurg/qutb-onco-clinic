@@ -98,6 +98,17 @@
 
 <div class="cols">
   <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب المستشفى</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_hospital title="العمليات حسب المستشفى" empty="لا توجد عمليات في هذه الفترة." %}
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب نوع الخدمة</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_service title="العمليات حسب نوع الخدمة" empty="لا توجد عمليات في هذه الفترة." %}
+  </section>
+</div>
+
+<div class="cols">
+  <section class="panel">
     <div class="panel-h"><h2>المرضى الجدد حسب {% if patients.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
     {% include "dashboard/_bars.html" with rows=patients.trend title="المرضى الجدد عبر الزمن" hide_pct=True %}
   </section>

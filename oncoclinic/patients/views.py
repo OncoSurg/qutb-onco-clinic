@@ -19,7 +19,8 @@ from followups.reminders import whatsapp_number
 from clinical.forms import TumorBoardForm
 from clinical.models import ExamTemplate
 from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
-from .models import Patient, file_number_search, next_file_number
+from surgeries.models import link_pathology_result
+from .models import Patient, PatientAttachment, file_number_search, next_file_number
 
 UPCOMING_STATUSES = [
     FollowUp.VisitStatus.SCHEDULED,
@@ -113,7 +114,7 @@ def patient_detail(request, pk):
         tab = default
 
     followups = patient.followups.select_related("doctor", "related_surgery__surgery_type")
-    surgeries = patient.surgeries.select_related("surgery_type", "lead_surgeon")
+    surgeries = patient.surgeries.select_related("surgery_type", "lead_surgeon").prefetch_related("pathology_files")
     invoices = with_totals(patient.invoices.select_related("related_surgery__surgery_type")).order_by("-created_at")
     attachments = patient.attachments.select_related("uploaded_by").order_by("-uploaded_at")
     next_visit = (
@@ -136,6 +137,9 @@ def patient_detail(request, pk):
         ],
         "followups": followups,
         "surgeries": surgeries,
+        # header badges: active specimens and ready results (medical data: not for the accountant)
+        "pathology_surgeries": [s for s in surgeries if s.pathology_sent or s.pathology_files.all()][:3]
+        if request.user.can("patients.medical") else [],
         "invoices": invoices,
         "attachments": attachments,
         "attachment_form": AttachmentUploadForm(),
@@ -161,6 +165,10 @@ def attachment_upload(request, pk):
     if form.is_valid():
         created = form.save(patient, request.user)
         messages.success(request, f"تم رفع {len(created)} ملف: " + "، ".join(a.title for a in created))
+        if form.cleaned_data["attachment_type"] == PatientAttachment.AttachmentType.PATHOLOGY:
+            surgery = link_pathology_result(patient, created)
+            if surgery:
+                messages.success(request, f"واتربطت كنتيجة لعينة الباثولوجي بتاعة عملية {surgery.surgery_type.name}")
     else:
         messages.error(request, "لم يتم رفع الملفات. " + " ".join(e for errs in form.errors.values() for e in errs))
     back = request.POST.get("back_tab") if request.POST.get("back_tab") in ("exam", "attachments") else "attachments"

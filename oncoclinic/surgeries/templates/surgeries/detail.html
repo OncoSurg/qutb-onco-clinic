@@ -11,6 +11,7 @@
       {% include "_patient_ref.html" with p=s.patient %} ·
       <span class="num">{{ s.date|date:"Y-m-d H:i" }}</span> ({{ s.date|date:"l" }}) ·
       {% include "surgeries/_outcome.html" %}
+      {% include "surgeries/_pathology_chip.html" with files=pathology_files %}
     </p>
   </div>
   <div class="actions">
@@ -29,6 +30,8 @@
 {% endif %}
 
 <div class="facts">
+  <div class="fact"><span class="k">المستشفى</span><span class="v">{{ s.hospital|default:"—" }}</span></div>
+  <div class="fact"><span class="k">نوع الخدمة</span><span class="v"><span class="chip svc-{{ s.service_type }}">{{ s.get_service_type_display }}</span></span></div>
   <div class="fact"><span class="k">الجراح الرئيسي</span><span class="v">{{ s.lead_surgeon|person }}</span></div>
   <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a|person }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
   <div class="fact"><span class="k">طبيب التخدير</span><span class="v">{{ s.anesthesiologist|default:"—" }}</span></div>
@@ -44,6 +47,39 @@
   <div class="block"><div class="k">المضاعفات</div><p>{{ s.complications|default:"لا يوجد" }}</p></div>
   <div class="block"><div class="k">حساسية المريض</div><p>{{ s.patient.allergies|default:"لا يوجد" }}</p></div>
 </div>
+
+{% if s.pathology_sent or pathology_files or pathology_form %}
+<section class="panel" id="pathology">
+  <div class="panel-h"><h2>عينة الباثولوجي</h2>{% include "surgeries/_pathology_chip.html" with files=pathology_files %}</div>
+  {% if pathology_files %}
+  <div class="path-files">
+    {% for a in pathology_files %}
+      <a class="btn" href="{{ a.file.url }}" target="_blank" rel="noopener">📄 فتح {{ a.title }}</a>
+      <span class="muted">رُفع <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }} · {{ a.get_source_display }}</span>
+    {% endfor %}
+  </div>
+  {% elif s.pathology_sent %}
+  <p class="empty">العينة اتبعتت للمعمل ولسه النتيجة ما اترفعتش.</p>
+  {% else %}
+  <p class="empty">مفيش عينة باثولوجي مسجّلة للعملية دي. لو اتاخدت عينة، ارفع نتيجتها هنا لما توصل، أو علّم «أُرسلت عينة باثولوجي» من تعديل العملية.</p>
+  {% endif %}
+  {% if pathology_form %}
+  <form method="post" action="{% url 'surgeries:pathology-upload' s.pk %}" enctype="multipart/form-data" class="path-form">
+    {% csrf_token %}
+    <details {% if s.pathology_pending %}open{% endif %}>
+      <summary>{% if pathology_files %}إضافة صفحة أو تقرير تاني{% else %}رفع نتيجة العينة{% endif %}</summary>
+      <div class="grid">
+        {% include "_field.html" with field=pathology_form.files %}
+        {% include "_field.html" with field=pathology_form.source %}
+        {% include "_field.html" with field=pathology_form.test_date %}
+        {% if pathology_form.existing.field.queryset.exists %}{% include "_field.html" with field=pathology_form.existing %}{% endif %}
+      </div>
+      <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">حفظ النتيجة</button></div>
+    </details>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
 
 <div class="cols">
   <section class="panel">

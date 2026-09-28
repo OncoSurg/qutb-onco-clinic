@@ -5,19 +5,21 @@
 <div class="head">
   <div>
     <h1>العمليات الجراحية</h1>
-    <p>{{ page.paginator.count }} عملية{% if pending_outcome %} · <a href="?period=past">{{ pending_outcome }} عملية سابقة لم تُسجَّل نتيجتها</a>{% endif %}</p>
+    <p>{{ page.paginator.count }} عملية{% if pending_outcome %} · <a href="?period=past">{{ pending_outcome }} عملية سابقة لم تُسجَّل نتيجتها</a>{% endif %}{% if pending_pathology %} · <a href="?pathology=pending">🧪 {{ pending_pathology }} عينة باثولوجي بانتظار النتيجة</a>{% endif %}</p>
   </div>
   {% if can.surgeries_edit %}<div class="actions"><a class="btn primary" href="{% url 'surgeries:create' %}">تسجيل عملية</a></div>{% endif %}
 </div>
 
 <nav class="tabs" aria-label="الفترة">
   {% for key, label in periods %}
-    <a href="?period={{ key }}" {% if key == period %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="?period={{ key }}" {% if key == period and not pathology %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
+  <a href="?pathology=pending" {% if pathology %}class="on" aria-current="page"{% endif %}>عينات بانتظار النتيجة{% if pending_pathology %} ({{ pending_pathology }}){% endif %}</a>
 </nav>
 
 <form method="get" class="toolbar">
   <input type="hidden" name="period" value="{{ period }}">
+  {% if pathology %}<input type="hidden" name="pathology" value="pending">{% endif %}
   <input type="search" name="q" value="{{ q }}" placeholder="بحث باسم المريض، رقم الملف، التليفون، نوع العملية" aria-label="بحث">
   <select name="surgeon" aria-label="الجراح" onchange="this.form.submit()">
     <option value="">كل الجراحين</option>
@@ -36,14 +38,14 @@
         <tr>
           <td class="num"><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.date|date:"Y-m-d H:i" }}</a><div class="muted">{{ s.date|date:"l" }}</div></td>
           {% include "_patient_cells.html" with p=s.patient %}
-          <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a></td>
+          <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
           <td>{{ s.lead_surgeon|person }}</td>
           <td>{{ s.get_anesthesia_type_display }}</td>
           <td><span class="num">{{ s.duration_minutes }}</span> د</td>
           <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="empty">{% if q or surgeon %}لا توجد عملية مطابقة للبحث.{% elif period == "upcoming" %}لا توجد عمليات قادمة.{% else %}لا توجد عمليات مسجلة.{% endif %}</td></tr>
+        <tr><td colspan="9" class="empty">{% if pathology %}مفيش عينات باثولوجي بانتظار النتيجة.{% elif q or surgeon %}لا توجد عملية مطابقة للبحث.{% elif period == "upcoming" %}لا توجد عمليات قادمة.{% else %}لا توجد عمليات مسجلة.{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -49,7 +49,8 @@ def stats_workbook(stats):
     sg = stats["surgeries"]
     add_sheet(wb, "العمليات", ctx, "العمليات حسب النوع والجراح والنتيجة", columns,
               [["— نوع العملية —", "", ""], *_rows(sg["by_type"]), ["— الجراح الرئيسي —", "", ""],
-               *_rows(sg["by_surgeon"]), ["— النتيجة —", "", ""], *_rows(sg["by_outcome"])])
+               *_rows(sg["by_surgeon"]), ["— النتيجة —", "", ""], *_rows(sg["by_outcome"]),
+               ["— المستشفى —", "", ""], *_rows(sg["by_hospital"]), ["— نوع الخدمة —", "", ""], *_rows(sg["by_service"])])
     add_sheet(wb, "الحركة", ctx, "المرضى الجدد والعمليات عبر الزمن", ["الفترة", "مرضى جدد", "عمليات"],
               [[a["label"], a["count"], b["count"]] for a, b in zip(p["trend"], sg["trend"])])
 

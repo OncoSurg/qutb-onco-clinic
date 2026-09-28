@@ -1,3 +1,134 @@
-from django.test import TestCase
+import tempfile
+from datetime import date, timedelta
+from decimal import Decimal
 
-# Create your tests here.
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from accounts.models import User
+from dashboard.stats import build_stats
+from billing.reports import parse_period
+from patients.models import Patient, PatientAttachment
+from .models import Surgery, SurgeryType
+
+R = User.Role
+
+
+def scan(name="path.jpg"):
+    return SimpleUploadedFile(name, b"\xff\xd8\xff fake jpeg", content_type="image/jpeg")
+
+
+class HospitalServicePathologyTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.media = tempfile.TemporaryDirectory()
+        cls.media_override = override_settings(MEDIA_ROOT=cls.media.name)
+        cls.media_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.media_override.disable()
+        cls.media.cleanup()
+        super().tearDownClass()
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=R.DOCTOR, first_name="د. أحمد")
+        cls.reception = User.objects.create_user("rec", password="x", role=R.RECEPTION)
+        cls.accountant = User.objects.create_user("acc", password="x", role=R.ACCOUNTANT)
+        cls.patient = Patient.objects.create(
+            full_name="مريضة العينة", national_id="29001011234567", birth_date=date(1990, 1, 1),
+            gender="F", phone="01011112222", tumor_type="سرطان الثدي - Breast carcinoma",
+        )
+        cls.stype = SurgeryType.objects.create(name="استئصال ورم بالثدي", default_price=Decimal("20000"))
+
+    def make_surgery(self, **extra):
+        return Surgery.objects.create(
+            patient=self.patient, surgery_type=self.stype, date=timezone.now() - timedelta(days=3),
+            lead_surgeon=self.doctor, anesthesia_type="GENERAL", duration_minutes=90, **extra,
+        )
+
+    def test_doctor_records_hospital_service_type_and_specimen(self):
+        self.client.force_login(self.doctor)
+        when = timezone.localtime(timezone.now() - timedelta(days=1))
+        response = self.client.post(reverse("surgeries:create"), {
+            "patient": self.patient.pk, "surgery_type": self.stype.pk, "date": when.strftime("%Y-%m-%dT%H:%M"),
+            "duration_minutes": 90, "anesthesia_type": "GENERAL", "lead_surgeon": self.doctor.pk,
+            "hospital": "مستشفى بني سويف التخصصي", "service_type": "GOV_INSURANCE", "pathology_sent": "on",
+        })
+        self.assertEqual(response.status_code, 302)
+        s = Surgery.objects.get()
+        self.assertEqual((s.hospital, s.service_type, s.pathology_sent), ("مستشفى بني سويف التخصصي", "GOV_INSURANCE", True))
+        self.assertTrue(s.pathology_pending)
+        page = self.client.get(reverse("surgeries:detail", args=[s.pk])).content.decode()
+        for text in ("مستشفى بني سويف التخصصي", "تأمين حكومي", "عينة باثولوجي نشطة"):
+            self.assertIn(text, page)
+        listing = self.client.get(reverse("surgeries:list"), {"pathology": "pending"}).content.decode()
+        self.assertIn("مريضة العينة", listing)
+
+    def test_reception_uploads_result_and_it_opens_from_the_chip(self):
+        s = self.make_surgery(pathology_sent=True)
+        self.client.force_login(self.reception)
+        response = self.client.post(reverse("surgeries:pathology-upload", args=[s.pk]), {
+            "files": [scan("p1.jpg"), scan("p2.jpg")], "source": "WHATSAPP", "test_date": "2026-09-20",
+        })
+        self.assertEqual(response.status_code, 302)
+        files = list(s.pathology_files.order_by("pk"))
+        self.assertEqual(len(files), 2)
+        self.assertTrue(all(a.attachment_type == "PATHOLOGY" and a.source == "WHATSAPP" for a in files))
+        s.refresh_from_db()
+        self.assertFalse(s.pathology_pending)
+        # the patient file shows "result ready" linking to the report, which reception may open
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertIn("نتيجة الباثولوجي (2)", page)
+        self.assertIn(files[0].file.url, page)
+        response = self.client.get(files[0].file.url)
+        self.assertEqual(response.status_code, 200)
+        response.close()  # release the file (Windows keeps it locked otherwise)
+
+    def test_pathology_report_uploaded_on_patient_file_links_to_active_specimen(self):
+        old = self.make_surgery(pathology_sent=True)
+        old.date = timezone.now() - timedelta(days=60)
+        old.save()
+        recent = self.make_surgery(pathology_sent=True)
+        self.client.force_login(self.reception)
+        self.client.post(reverse("patients:attachment-upload", args=[self.patient.pk]), {
+            "files": [scan()], "attachment_type": "PATHOLOGY", "source": "WHATSAPP", "back_tab": "attachments",
+        })
+        self.assertEqual(recent.pathology_files.count(), 1)   # the latest one still waiting
+        self.assertEqual(old.pathology_files.count(), 0)
+        # a lab result is never taken for a pathology result
+        self.client.post(reverse("patients:attachment-upload", args=[self.patient.pk]), {
+            "files": [scan("cbc.jpg")], "attachment_type": "LAB", "source": "CLINIC", "back_tab": "attachments",
+        })
+        self.assertEqual(old.pathology_files.count(), 0)
+
+    def test_link_existing_report_and_validation(self):
+        s = self.make_surgery(pathology_sent=True)
+        report = PatientAttachment.objects.create(patient=self.patient, attachment_type="PATHOLOGY",
+                                                  title="تقرير قديم", file=scan())
+        self.client.force_login(self.doctor)
+        url = reverse("surgeries:pathology-upload", args=[s.pk])
+        self.client.post(url, {"source": "CLINIC"})  # nothing chosen
+        self.assertEqual(s.pathology_files.count(), 0)
+        self.client.post(url, {"source": "CLINIC", "existing": [report.pk]})
+        self.assertEqual(list(s.pathology_files.all()), [report])
+
+    def test_accountant_cannot_upload_or_see_pathology(self):
+        s = self.make_surgery(pathology_sent=True)
+        self.client.force_login(self.accountant)
+        self.assertEqual(self.client.post(reverse("surgeries:pathology-upload", args=[s.pk]),
+                                          {"files": [scan()], "source": "CLINIC"}).status_code, 403)
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertNotIn("باثولوجي", page)
+
+    def test_statistics_by_hospital_and_service_type(self):
+        self.make_surgery(hospital="مستشفى الواسطى المركزي", service_type="PRIVATE")
+        self.make_surgery(hospital="مستشفى الواسطى المركزي", service_type="PRIVATE_INSURANCE")
+        stats = build_stats(parse_period({"period": "all"}))["surgeries"]
+        self.assertEqual(stats["by_hospital"][0]["label"], "مستشفى الواسطى المركزي")
+        self.assertEqual(stats["by_hospital"][0]["count"], 2)
+        self.assertEqual({r["label"] for r in stats["by_service"]}, {"خاص", "تأمين خاص"})

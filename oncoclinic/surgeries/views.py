@@ -13,7 +13,7 @@ from django.views.decorators.http import require_POST
 
 from followups.views import safe_date
 from patients.models import Patient, file_number_search
-from .forms import ConsentForm, SurgeryAttachmentForm, SurgeryForm
+from .forms import ConsentForm, PathologyResultForm, SurgeryAttachmentForm, SurgeryForm
 from .models import Surgery
 
 PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "الكل")]
@@ -27,10 +27,14 @@ def surgery_list(request):
         period = "upcoming"
     q = request.GET.get("q", "").strip()
     surgeon = request.GET.get("surgeon", "")
+    pathology = request.GET.get("pathology", "") == "pending"
 
     now = timezone.now()
-    surgeries = Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon")
-    if period == "upcoming":
+    surgeries = (Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon")
+                 .prefetch_related("pathology_files"))
+    if pathology:  # active specimens, whatever the date
+        surgeries = surgeries.filter(pathology_sent=True, pathology_files=None).order_by("date")
+    elif period == "upcoming":
         surgeries = surgeries.filter(date__gte=now).order_by("date")
     elif period == "past":
         surgeries = surgeries.filter(date__lt=now).order_by("-date")
@@ -46,7 +50,8 @@ def surgery_list(request):
 
     User = get_user_model()
     page = Paginator(surgeries, 25).get_page(request.GET.get("page"))
-    filters = urlencode({k: v for k, v in {"period": period, "q": q, "surgeon": surgeon}.items() if v})
+    filters = urlencode({k: v for k, v in {"period": period, "q": q, "surgeon": surgeon,
+                                           "pathology": "pending" if pathology else ""}.items() if v})
     return render(request, "surgeries/list.html", {
         "page": page,
         "period": period,
@@ -56,6 +61,8 @@ def surgery_list(request):
         "surgeons": User.objects.filter(role=User.Role.DOCTOR, is_active=True).order_by("first_name"),
         "filters": filters,
         "pending_outcome": Surgery.objects.filter(date__lt=now, outcome="").count(),
+        "pathology": pathology,
+        "pending_pathology": Surgery.objects.filter(pathology_sent=True, pathology_files=None).count(),
     })
 
 
@@ -102,6 +109,8 @@ def surgery_detail(request, pk):
         "followups": surgery.followups.select_related("doctor").order_by("scheduled_at"),
         "invoices": surgery.invoice_set.prefetch_related("items"),
         "attachment_form": SurgeryAttachmentForm(),
+        "pathology_files": surgery.pathology_files.order_by("uploaded_at"),
+        "pathology_form": PathologyResultForm(surgery=surgery) if request.user.can("patients.edit") else None,
     })
 
 
@@ -118,6 +127,19 @@ def attachment_upload(request, pk):
     else:
         messages.error(request, "لم يتم رفع المرفق. أدخل العنوان واختر الملف ثم حاول مرة أخرى.")
     return redirect(reverse("surgeries:detail", args=[surgery.pk]) + "#attachments")
+
+
+@role_required("patients.edit")  # reception uploads the report too, not only the surgeon
+@require_POST
+def pathology_upload(request, pk):
+    surgery = get_object_or_404(Surgery.objects.select_related("patient", "surgery_type"), pk=pk)
+    form = PathologyResultForm(request.POST, request.FILES, surgery=surgery)
+    if form.is_valid():
+        files = form.save(request.user)
+        messages.success(request, f"تم حفظ نتيجة الباثولوجي ({len(files)} ملف) للمريض {surgery.patient.full_name}")
+    else:
+        messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
+    return redirect(reverse("surgeries:detail", args=[surgery.pk]) + "#pathology")
 
 
 @role_required("surgeries.view")

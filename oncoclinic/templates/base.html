@@ -259,6 +259,17 @@ details.onco[open]{display:flex;flex-direction:column;gap:12px}
   .panel,.facts,.fact,.block{border-color:#bbb!important;box-shadow:none}
   a{color:#000;text-decoration:none}
 }
+/* pathology specimen (surgeries/_pathology_chip.html) and service type */
+a.chip{text-decoration:none}
+.chip.path-pending{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.chip.path-ready{background:var(--ok-soft);color:var(--ok);font-weight:600}
+.chip.path-ready:hover,.chip.path-pending:hover{text-decoration:underline}
+.chip.svc-GOV_INSURANCE{background:var(--info-soft);color:var(--info)}
+.chip.svc-PRIVATE_INSURANCE{background:var(--accent-soft);color:var(--accent)}
+.path-files{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;padding:12px 16px}
+.path-form{padding:0 16px 14px}
+.path-form summary{cursor:pointer;font-weight:600;color:var(--accent);padding:6px 0}
+@media (max-width:600px){.path-files{grid-template-columns:1fr}}
 /* searchable diagnosis list (patients/static/patients/diagnosis_picker.js) */
 .dx-picker{position:relative}
 .dx-list{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:40;max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px 0}
