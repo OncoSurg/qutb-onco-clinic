@@ -17,6 +17,12 @@ class User(AbstractUser):
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.RECEPTION)
     phone = models.CharField(max_length=20, blank=True)
     specialty = models.CharField(max_length=120, blank=True, verbose_name="التخصص")
+    # Set when someone else chose this user's password (new account, reset by the admin):
+    # the user must pick their own before using the system (see accounts.middleware)
+    must_change_password = models.BooleanField(
+        default=False, verbose_name="يجب تغيير كلمة المرور عند الدخول",
+        help_text="علّمها عند إعطاء المستخدم كلمة مرور مؤقتة",
+    )
 
     def is_admin(self):
         return self.role == self.Role.ADMIN

@@ -113,3 +113,43 @@ class RoleAccessTests(TestCase):
                 page = self.client.get(url).content.decode()
                 for value in ("مريض اختبار", self.patient.file_number, "01011112222"):
                     self.assertIn(value, page)
+
+
+class PasswordChangeTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("rec2", password="Temp-pass-111", role=R.RECEPTION,
+                                            must_change_password=True)
+        cls.admin = User.objects.create_superuser("boss", password="Boss-pass-2026", role=R.ADMIN)
+
+    def test_temporary_password_blocks_everything_until_changed(self):
+        self.client.login(username="rec2", password="Temp-pass-111")
+        for url in (reverse("dashboard-home"), reverse("patients:list"), "/admin/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertRedirects(response, reverse("password_change"), fetch_redirect_response=False)
+        page = self.client.get(reverse("password_change")).content.decode()
+        self.assertIn("هذه كلمة مرور مؤقتة", page)
+
+        # a weak password is refused (Django's validators)
+        self.client.post(reverse("password_change"), {
+            "old_password": "Temp-pass-111", "new_password1": "12345678", "new_password2": "12345678"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.must_change_password)
+
+        response = self.client.post(reverse("password_change"), {
+            "old_password": "Temp-pass-111", "new_password1": "Clinic-Beni-Suef-77", "new_password2": "Clinic-Beni-Suef-77"})
+        self.assertRedirects(response, reverse("dashboard-home"), fetch_redirect_response=False)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.must_change_password)
+        self.assertTrue(self.user.check_password("Clinic-Beni-Suef-77"))
+        self.assertEqual(self.client.get(reverse("patients:list")).status_code, 200)  # still signed in
+
+    def test_admin_reset_makes_password_temporary(self):
+        self.client.force_login(self.admin)
+        url = reverse("admin:auth_user_password_change", args=[self.user.pk])
+        User.objects.filter(pk=self.user.pk).update(must_change_password=False)
+        self.client.post(url, {"password1": "Reset-pass-555", "password2": "Reset-pass-555", "usable_password": "true"})
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Reset-pass-555"))
+        self.assertTrue(self.user.must_change_password)

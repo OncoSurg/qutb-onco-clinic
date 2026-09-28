@@ -282,6 +282,7 @@ details.onco[open]{display:flex;flex-direction:column;gap:12px}
   {% endwith %}
   <div class="who">
     <span>{{ user|person }} · {{ user.get_role_display }}</span>
+    <a href="{% url 'password_change' %}">تغيير كلمة المرور</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">تسجيل الخروج</button></form>
   </div>
   {% endif %}
