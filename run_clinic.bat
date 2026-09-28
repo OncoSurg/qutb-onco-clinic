@@ -5,6 +5,15 @@ chcp 65001 >nul
 cd /d "%~dp0oncoclinic"
 set PY="%~dp0venv\Scripts\python.exe"
 
+rem Already running (e.g. the file was double-clicked twice): just open the browser, never start a second copy
+netstat -ano | findstr /r /c:":8000 .*LISTENING" >nul
+if not errorlevel 1 (
+    echo Qutb Onco Clinic is already running. Opening the browser...
+    start http://127.0.0.1:8000
+    timeout /t 4 >nul
+    goto :eof
+)
+
 %PY% manage.py prepare_server || goto :error
 %PY% manage.py backup_clinic --daily
 %PY% manage.py migrate --noinput -v 0 || goto :error
