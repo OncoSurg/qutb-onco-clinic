@@ -80,7 +80,8 @@ Last updated 2026-09-26.
   - Dues to others: `billing.Payout` (payee, item_type from `InvoiceItem.PASS_THROUGH_TYPES`, amount). `billing/ledger.py` `payee_balances()` = dues from pass-through invoice items grouped by payee name minus payouts (matched by the stripped name; payout form suggests `known_payees()`). "دفع" prefills payee, remaining amount and type.
   - Financial report now shows net profit (cash basis) = collected − payouts − expenses in the period, expenses by category, payouts by payee; Excel adds sheets "المصروفات" and "المدفوع للغير".
 - Tests: `python manage.py test` (accounts, followups, billing, dashboard, patients, clinical: 63 tests). `BackupTests` must stay a `TransactionTestCase` (SQLite backup waits forever on TestCase's open transaction).
-- **Next step:** candidates: payouts ledger (record what was actually paid to anesthesiologist/assistants/suppliers vs dues), automatic reminder sending via a provider, deployment (PostgreSQL, HTTPS, backups).
+- **Next step:** open items from the software comparison (2026-09-28): 11 waiting-room queue screen, 13 insurance companies/contracts, 14 online booking link, 15 automatic WhatsApp (paid API), 16 internet server (host in Egypt), 17 tax e-receipt (only if the accountant confirms it applies).
+- **Deferred by the user until go-live (do them before real patients are entered):** data-protection items 1–5 — patient consent + Arabic privacy notice, audit log (who viewed/edited/downloaded a patient file), off-laptop backup + BitLocker (user does BitLocker), remove demo accounts/data + strong passwords, patient data export/deletion and retention settings. Law 151/2020 compliance deadline reported as 1 Nov 2026 (verify with a lawyer). Remind the user of these when go-live is discussed.
 
 ## Roadmap
 1. ~~Patient registration, list and detail templates.~~ Done.
