@@ -200,3 +200,12 @@ class StatisticsTests(TestCase):
         everything = self.stats(period="all")
         self.assertEqual(everything["summary"]["surgeries"], 2)  # done + scheduled
         self.assertEqual(everything["period"].end, timezone.localtime(future).date())
+
+    def test_surgery_without_lead_surgeon_does_not_break_statistics(self):
+        # lead_surgeon is SET_NULL: a deleted account (or none chosen) used to crash the page (500)
+        from surgeries.models import Surgery
+        Surgery.objects.update(lead_surgeon=None)
+        s = self.stats(period="all")
+        self.assertEqual([r["label"] for r in s["surgeries"]["by_surgeon"]], ["غير محدد"])
+        self.client.force_login(self.doctor)
+        self.assertEqual(self.client.get("/statistics/", {"period": "all"}).status_code, 200)

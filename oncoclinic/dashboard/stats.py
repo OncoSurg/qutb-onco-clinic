@@ -110,8 +110,9 @@ def build_stats(period):
         (outcome_labels.get(row["outcome"]) or "مجدولة / لم تُسجَّل النتيجة", row["n"])
         for row in surgeries.order_by().values("outcome").annotate(n=Count("pk"))
     ]
+    # lead_surgeon may be empty (not chosen, or the account was deleted): all three come back None
     surgeon_pairs = [
-        ((r["lead_surgeon__first_name"] + " " + r["lead_surgeon__last_name"]).strip()
+        (f'{r["lead_surgeon__first_name"] or ""} {r["lead_surgeon__last_name"] or ""}'.strip()
          or r["lead_surgeon__username"] or EMPTY, r["n"])
         for r in surgeries.order_by().values(
             "lead_surgeon__first_name", "lead_surgeon__last_name", "lead_surgeon__username").annotate(n=Count("pk"))
