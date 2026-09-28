@@ -1,0 +1,141 @@
+/* Searchable diagnosis list for oncoclinic_core.forms.DiagnosisInput.
+   - Focus an empty box: the whole list, grouped by organ.
+   - Type two letters or more (Arabic or English, any word, any order): matching diagnoses.
+   - Arrow keys + Enter, or click, to pick. Free text stays allowed (a new diagnosis). */
+(function () {
+  "use strict";
+  var MIN_CHARS = 2, MAX_RESULTS = 40;
+
+  // Arabic spelling variants and diacritics should not stop a match
+  function norm(s) {
+    return (s || "").toLowerCase()
+      .replace(/[ً-ْٰـ]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+      .replace(/\s+/g, " ").trim();
+  }
+
+  function setup(box) {
+    var input = box.querySelector("input");
+    var groups = JSON.parse(box.querySelector("script[type='application/json']").textContent);
+    var all = [];
+    groups.forEach(function (g) {
+      g.items.forEach(function (name) { all.push({ name: name, group: g.group, key: " " + norm(name) }); });
+    });
+
+    var list = document.createElement("div");
+    list.className = "dx-list";
+    list.id = input.id + "-list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    box.appendChild(list);
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-controls", list.id);
+    input.setAttribute("aria-expanded", "false");
+
+    var options = [], active = -1;
+
+    function note(text) {
+      var div = document.createElement("div");
+      div.className = "dx-note";
+      div.textContent = text;
+      list.appendChild(div);
+    }
+
+    function addOption(item, showGroup) {
+      var div = document.createElement("div");
+      div.className = "dx-opt";
+      div.id = list.id + "-" + options.length;
+      div.setAttribute("role", "option");
+      div.textContent = item.name;
+      if (showGroup) {
+        var tag = document.createElement("small");
+        tag.textContent = item.group;
+        div.appendChild(tag);
+      }
+      div.addEventListener("mousedown", function (e) { e.preventDefault(); pick(item.name); });
+      list.appendChild(div);
+      options.push({ el: div, item: item });
+    }
+
+    function render() {
+      list.textContent = "";
+      options = []; active = -1;
+      var q = norm(input.value);
+      if (q.length < MIN_CHARS) {
+        note("اكتب أول حرفين أو ثلاثة للبحث (عربي أو English) · أو اختر من القائمة");
+        var last = null;
+        all.forEach(function (item) {
+          if (item.group !== last) {
+            var head = document.createElement("div");
+            head.className = "dx-group";
+            head.textContent = item.group;
+            list.appendChild(head);
+            last = item.group;
+          }
+          addOption(item, false);
+        });
+      } else {
+        var words = q.split(" ");
+        var found = all.filter(function (o) {
+          return words.every(function (w) { return o.key.indexOf(w) !== -1; });
+        }).map(function (o, i) {
+          // whole-name start first, then a word start, then anywhere; list order breaks ties
+          var score = o.key.indexOf(" " + words[0]) === 0 ? 0 : (o.key.indexOf(" " + words[0]) !== -1 ? 1 : 2);
+          return { o: o, score: score, i: i };
+        }).sort(function (a, b) { return a.score - b.score || a.i - b.i; });
+        found.slice(0, MAX_RESULTS).forEach(function (f) { addOption(f.o, true); });
+        if (!found.length) note("مش موجود في القائمة · هيتحفظ زي ما كتبته ويتضاف للقائمة");
+        else if (found.length > MAX_RESULTS) note("اكتب حروف أكتر لتضييق النتائج (" + found.length + ")");
+        // nothing pre-selected: Enter must not replace a new diagnosis the user is typing
+      }
+      open();
+    }
+
+    function setActive(i) {
+      if (active >= 0 && options[active]) options[active].el.classList.remove("on");
+      active = i;
+      if (active >= 0 && options[active]) {
+        options[active].el.classList.add("on");
+        options[active].el.scrollIntoView({ block: "nearest" });
+        input.setAttribute("aria-activedescendant", options[active].el.id);
+      } else {
+        input.removeAttribute("aria-activedescendant");
+      }
+    }
+
+    function open() { list.hidden = false; input.setAttribute("aria-expanded", "true"); }
+    function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); setActive(-1); }
+
+    function pick(name) {
+      input.value = name;
+      close();
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    input.addEventListener("focus", render);
+    input.addEventListener("click", function () { if (list.hidden) render(); });
+    input.addEventListener("input", render);
+    input.addEventListener("blur", function () { setTimeout(close, 120); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (list.hidden) { render(); return; }
+        if (!options.length) return;
+        var step = e.key === "ArrowDown" ? 1 : -1;
+        setActive((active + step + options.length) % options.length);
+      } else if (e.key === "Enter" && !list.hidden && active >= 0) {
+        e.preventDefault();  // pick, don't submit the form
+        pick(options[active].item.name);
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault();
+        close();
+      }
+    });
+  }
+
+  function init() { document.querySelectorAll(".dx-picker").forEach(setup); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

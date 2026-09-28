@@ -124,8 +124,10 @@ class ExamSheetAndLabsTests(TestCase):
         page = self.detail()
         for text in ("ورقة الكشف", "التاريخ المرضي", "الفحص السريري", "التحاليل والأشعات", "حساسية: بنسلين"):
             self.assertIn(text, page)
-        self.assertIn('<optgroup label="الثدي">', page)          # diagnosis dropdown grouped by organ
-        self.assertIn("سرطان الثدي - Breast carcinoma", page)
+        self.assertIn('class="dx-picker"', page)                 # searchable diagnosis list, grouped
+        for text in ('"group": "الثدي"', "سرطان الثدي - Breast carcinoma",
+                     '"group": "الفتق وجدار البطن والصفن"', "فتق إربي - Inguinal hernia"):
+            self.assertIn(text, page)
 
     def test_reception_has_no_exam_sheet(self):
         self.client.force_login(self.reception)
@@ -148,7 +150,7 @@ class ExamSheetAndLabsTests(TestCase):
 
         # second visit: history edited, a new exam entry, a diagnosis missing from the list
         self.client.post(url, {"present_history": "بعد العملية", "findings": "الجرح ملتئم",
-                               "new_diagnosis": "ورم حميد نادر - Rare benign tumor"})
+                               "tumor_type": "ورم حميد نادر - Rare benign tumor"})
         self.patient.refresh_from_db()
         self.assertEqual(ClinicalExam.objects.count(), 2)
         self.assertEqual(self.patient.tumor_type, "ورم حميد نادر - Rare benign tumor")

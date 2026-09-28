@@ -235,10 +235,16 @@ class Diagnosis(models.Model):
     """The diagnosis dropdown list (managed from the admin; doctors can add a missing one)."""
 
     class Category(models.TextChoices):
+        # declaration order = order of the groups in the list (see forms.diagnosis_groups)
         BREAST = "BREAST", "الثدي"
-        ENDOCRINE = "ENDOCRINE", "الغدد والرقبة"
-        GI = "GI", "الجهاز الهضمي والكبد والبنكرياس"
+        ENDOCRINE = "ENDOCRINE", "الرأس والرقبة والغدد الصماء"
+        GI = "GI", "أورام الجهاز الهضمي والكبد والبنكرياس"
         SKIN_SOFT = "SKIN_SOFT", "الجلد والأنسجة الرخوة"
+        ABDOMEN = "ABDOMEN", "جراحة عامة: المرارة والزائدة والبطن"
+        HERNIA = "HERNIA", "الفتق وجدار البطن والصفن"
+        ANORECTAL = "ANORECTAL", "الشرج والمستقيم"
+        VASCULAR = "VASCULAR", "الأوعية الدموية والقدم السكري"
+        EMERGENCY = "EMERGENCY", "الطوارئ والإصابات"
         OTHER = "OTHER", "أخرى"
 
     name = models.CharField(max_length=200, unique=True, verbose_name="التشخيص")

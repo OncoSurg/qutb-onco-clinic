@@ -1,6 +1,9 @@
+import json
+
 from django import forms
 from django.db.models import Count
 from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 
 EMPTY_LABEL = "— اختر —"
 
@@ -44,6 +47,27 @@ class DatalistInput(forms.TextInput):
         html = super().render(name, value, attrs, renderer)
         options = format_html_join("", '<option value="{}">', ((o,) for o in self.options))
         return html + format_html('<datalist id="{}">{}</datalist>', list_id, options)
+
+
+class DiagnosisInput(forms.TextInput):
+    """Searchable diagnosis list (patients/static/patients/diagnosis_picker.js): typing two letters (Arabic or
+    English) filters the list; focusing an empty box shows it all, grouped. Free typing stays
+    allowed for a diagnosis that is not in the list yet."""
+
+    def __init__(self, groups=(), attrs=None):
+        super().__init__({"autocomplete": "off", "placeholder": "اكتب أول حرفين من التشخيص (عربي أو English)",
+                          **(attrs or {})})
+        self.groups = list(groups)  # [(group label, [names...]), ...]
+
+    def render(self, name, value, attrs=None, renderer=None):
+        html = super().render(name, value, attrs, renderer)
+        data = [{"group": label, "items": names} for label, names in self.groups]
+        # like json_script, but Arabic stays readable (and smaller) instead of \uXXXX escapes
+        payload = json.dumps(data, ensure_ascii=False)
+        for char, escaped in (("&", "\\u0026"), ("<", "\\u003C"), (">", "\\u003E")):
+            payload = payload.replace(char, escaped)
+        return format_html('<div class="dx-picker">{}<script type="application/json">{}</script></div>',
+                           html, mark_safe(payload))
 
 
 def distinct_values(queryset, field, extra=()):

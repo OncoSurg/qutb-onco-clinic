@@ -76,7 +76,6 @@
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
         {% include "_field.html" with field=exam_form.tumor_stage %}
-        {% include "_field.html" with field=exam_form.new_diagnosis %}
       </div>
       <details class="onco" {% if patient.tnm or patient.histology or patient.receptors %}open{% endif %}>
         <summary>بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>

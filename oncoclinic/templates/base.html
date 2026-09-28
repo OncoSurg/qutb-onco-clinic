@@ -1,4 +1,4 @@
-{% load people %}<!DOCTYPE html>
+{% load people static %}<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
@@ -259,6 +259,15 @@ details.onco[open]{display:flex;flex-direction:column;gap:12px}
   .panel,.facts,.fact,.block{border-color:#bbb!important;box-shadow:none}
   a{color:#000;text-decoration:none}
 }
+/* searchable diagnosis list (patients/static/patients/diagnosis_picker.js) */
+.dx-picker{position:relative}
+.dx-list{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:40;max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:4px 0}
+.dx-group{position:sticky;top:-4px;background:var(--surface-2);color:var(--muted);font-size:12.5px;font-weight:700;padding:5px 12px}
+.dx-opt{padding:7px 12px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.dx-opt small{color:var(--muted);font-size:12px;white-space:nowrap}
+.dx-opt:hover,.dx-opt.on{background:var(--accent-soft)}
+.dx-note{padding:6px 12px;color:var(--muted);font-size:12.5px}
+@media (max-width:600px){.dx-opt{flex-direction:column;gap:0}.dx-opt small{white-space:normal}}
 </style>
 </head>
 <body>
@@ -295,5 +304,6 @@ details.onco[open]{display:flex;flex-direction:column;gap:12px}
   {% endif %}
   {% block content %}{% endblock %}
 </main>
+<script src="{% static 'patients/diagnosis_picker.js' %}" defer></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ from pathlib import Path
 from django import forms
 from django.utils import timezone
 
-from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, distinct_values
+from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
 from .models import Diagnosis, Patient, PatientAttachment
 
 # Beni Suef districts first (the clinic's area), then the nearby governorates
@@ -29,46 +29,29 @@ def _text(rows=3):
 
 # --- diagnosis dropdown -------------------------------------------------------------------
 
-def diagnosis_choices(current=""):
-    """Grouped choices (<optgroup> per organ) from the active diagnosis list; keeps a current
-    value that is not in the list so editing an old record never loses it."""
-    groups = {}
-    names = set()
-    for d in Diagnosis.objects.filter(is_active=True):
-        groups.setdefault(d.get_category_display(), []).append((d.name, d.name))
-        names.add(d.name)
-    choices = [("", EMPTY_LABEL)]
-    if current and current not in names:
-        choices.append((current, current))
-    return choices + list(groups.items())
+def diagnosis_groups():
+    """The active diagnosis list as [(group label, [names...])], groups in Category order."""
+    groups = {label: [] for label in Diagnosis.Category.labels}
+    for d in Diagnosis.objects.filter(is_active=True):  # ordered by category, sort_order, name
+        groups[d.get_category_display()].append(d.name)
+    return [(label, names) for label, names in groups.items() if names]
 
 
 class DiagnosisChoiceMixin:
-    """Turns `tumor_type` into a dropdown, with a text box for a diagnosis missing from the list
-    (that one is added to the list on save)."""
+    """`tumor_type` becomes a searchable diagnosis list (DiagnosisInput); a diagnosis typed that
+    is not in the list is kept as written and added to the list (group "أخرى") on save."""
 
-    def setup_diagnosis(self, current=""):
-        self.fields["tumor_type"] = forms.ChoiceField(
-            label="التشخيص", required=False, choices=diagnosis_choices(current),
+    def setup_diagnosis(self):
+        self.fields["tumor_type"] = forms.CharField(
+            label="التشخيص", required=False, max_length=200,
+            widget=DiagnosisInput(groups=diagnosis_groups()),
+            help_text="اكتب أول حرفين أو ثلاثة واختر من القائمة · لو التشخيص مش موجود اكتبه كامل وهيتضاف للقائمة",
         )
-        self.fields["new_diagnosis"] = forms.CharField(
-            label="أو اكتب تشخيصًا غير موجود في القائمة", required=False, max_length=200,
-            help_text="يُحفظ للمريض ويُضاف إلى القائمة لاستخدامه بعد ذلك",
-        )
-
-    def resolve_diagnosis(self, cleaned):
-        new = (cleaned.get("new_diagnosis") or "").strip()
-        if new:
-            cleaned["tumor_type"] = new
-        return cleaned
 
     def remember_new_diagnosis(self):
-        new = (self.cleaned_data.get("new_diagnosis") or "").strip()
-        if new:
-            Diagnosis.objects.get_or_create(
-                name=new[:200], defaults={"category": Diagnosis.Category.OTHER, "sort_order": 500}
-            )
-
+        name = (self.cleaned_data.get("tumor_type") or "").strip()[:200]
+        if name and not Diagnosis.objects.filter(name=name).exists():
+            Diagnosis.objects.create(name=name, category=Diagnosis.Category.OTHER, sort_order=500)
 
 # --- uploads (labs / radiology) ---------------------------------------------------------------
 
@@ -142,7 +125,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         ("البيانات الأساسية", ["full_name", "national_id", "birth_date", "gender", "phone", "email",
                                "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
-        ("بيانات الورم", ["tumor_type", "new_diagnosis", "tumor_stage", "tumor_location", "current_status"]),
+        ("بيانات الورم", ["tumor_type", "tumor_stage", "tumor_location", "current_status"]),
         ("العلاج الأورامي", ["treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given"]),
         ("التحاليل والأشعات", ["upload_files", "upload_type", "upload_source"]),  # registration only
     ]
@@ -183,7 +166,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
                 attrs=field.widget.attrs,
             )
             field.widget.is_required = field.required
-        self.setup_diagnosis(self.instance.tumor_type)
+        self.setup_diagnosis()
 
         if with_uploads:
             self.fields["upload_files"] = MultipleFileField(
@@ -207,9 +190,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
                 f"الرقم القومي مسجل بالفعل للمريض {duplicate.full_name} (رقم الملف {duplicate.file_number})."
             )
         return national_id
-
-    def clean(self):
-        return self.resolve_diagnosis(super().clean())
 
     def save(self, commit=True):
         patient = super().save(commit=commit)
@@ -259,18 +239,14 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.fields["ki67"].widget.attrs.update({"min": 0, "max": 100})
         self.fields["histology"].widget = DatalistInput(
             options=distinct_values(Patient.objects.all(), "histology", HISTOLOGY_SUGGESTIONS))
-        self.setup_diagnosis(patient.tumor_type)
+        self.setup_diagnosis()
         # the mixin relabels blank choices at init; the oncology selects were added afterwards
         for name in ONCOLOGY_FIELDS:
             field = self.fields[name]
             if isinstance(field, forms.ChoiceField):
                 field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
-        # keep field order: history, exam, diagnosis, new diagnosis, stage
-        self.order_fields(["present_history", "findings", "tumor_type", "new_diagnosis", "tumor_stage"])
-
-    def clean(self):
-        cleaned = self.resolve_diagnosis(super().clean())
-        return cleaned
+        # keep field order: history, exam, diagnosis, stage
+        self.order_fields(["present_history", "findings", "tumor_type", "tumor_stage"])
 
     def save(self, doctor):
         from .models import ClinicalExam
