@@ -23,3 +23,7 @@ Thumbs.db
 # Generated / local data
 staticfiles/
 backups/
+
+# Tutorial video work files (demo database) and rendered videos
+tools/tutorial_work/
+docs/video/

@@ -115,7 +115,8 @@ WSGI_APPLICATION = 'oncoclinic_core.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # DJANGO_DB_PATH: run on a separate database (e.g. the tutorial video's demo copy)
+        'NAME': os.environ.get('DJANGO_DB_PATH') or BASE_DIR / 'db.sqlite3',
     }
 }
 
@@ -190,4 +191,4 @@ if DEBUG:
 # إعدادات ملفات الوسائط (المرفقات المرفوعة: تقارير أشعة، تحاليل، صور عمليات...)
 # Served only through oncoclinic_core.media.protected_media (login + permission), never publicly.
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(os.environ.get('DJANGO_MEDIA_ROOT') or BASE_DIR / 'media')
