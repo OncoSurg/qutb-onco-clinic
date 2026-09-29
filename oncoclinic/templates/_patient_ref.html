@@ -1,1 +1,1 @@
-<a class="name" href="{% url 'patients:detail' p.pk %}">{{ p.full_name }}</a><span class="pref"><span class="pf">رقم الملف: <b class="num">{{ p.file_number }}</b></span><span class="pf">التليفون: <b class="num">{{ p.phone }}</b></span></span>
+<a class="name" href="{% url 'patients:detail' p.pk %}">{{ p.full_name }}</a><span class="pref"><span class="pf">رقم الملف: <b class="num">{{ p.file_number }}</b></span><span class="pf">التليفون: <b class="num">{{ p.phone|default:"—" }}</b></span></span>

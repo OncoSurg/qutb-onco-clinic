@@ -18,6 +18,7 @@
       {% include "_field.html" with field=form.patient %}
       {% include "_field.html" with field=form.doctor %}
       {% include "_field.html" with field=form.scheduled_at %}
+      {% include "_field.html" with field=form.visit_type %}
       {% include "_field.html" with field=form.status %}
       {% include "_field.html" with field=form.related_surgery %}
       {% if not can.followups_clinical %}{% include "_field.html" with field=form.next_followup_date %}{% endif %}

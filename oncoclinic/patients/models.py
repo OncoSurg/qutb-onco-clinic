@@ -42,6 +42,12 @@ def next_file_number(on=None):
     return file_number_for(day.year, day.month, serial)
 
 
+class VisitType(models.TextChoices):
+    """First examination or a return visit, recorded by reception (appointments) and the doctor (exam sheet)."""
+    EXAM = "EXAM", "كشف"
+    REVISIT = "REVISIT", "إعادة"
+
+
 class Patient(models.Model):
     """ملف المريض الأساسي + التاريخ المرضي + بيانات الورم الأولية"""
 
@@ -53,10 +59,16 @@ class Patient(models.Model):
     file_number = models.CharField(max_length=20, unique=True, editable=False, verbose_name="رقم الملف الطبي")
 
     full_name = models.CharField(max_length=200, verbose_name="الاسم الكامل")
-    national_id = models.CharField(max_length=30, unique=True, verbose_name="الرقم القومي / الهوية")
-    birth_date = models.DateField(verbose_name="تاريخ الميلاد")
-    gender = models.CharField(max_length=1, choices=Gender.choices, verbose_name="الجنس")
-    phone = models.CharField(max_length=20, verbose_name="رقم الهاتف")
+    # Only the name is required: a file can be opened with missing data and completed later.
+    # national_id is NULL when unknown (unique among the ones entered).
+    national_id = models.CharField(max_length=30, unique=True, null=True, blank=True, verbose_name="الرقم القومي / الهوية")
+    # Usually derived from the age entered at registration: 1 January of (file year - age)
+    birth_date = models.DateField(null=True, blank=True, verbose_name="تاريخ الميلاد")
+    gender = models.CharField(max_length=1, choices=Gender.choices, blank=True, verbose_name="الجنس")
+    phone = models.CharField(max_length=20, blank=True, verbose_name="رقم الهاتف")
+    # Date the file was opened (first visit); may be in the past when entering old paper files.
+    # Drives the file number (year-month) and the statistics.
+    registered_on = models.DateField(default=timezone.localdate, verbose_name="تاريخ فتح الملف / أول كشف")
     address = models.TextField(blank=True, verbose_name="العنوان")
     # Structured place for statistics (the free-text address can't be grouped)
     area = models.CharField(
@@ -154,7 +166,7 @@ class Patient(models.Model):
         # Two receptionists registering at the same moment could pick the same number:
         # the unique constraint rejects the second one, which then takes the next number.
         for attempt in range(5):
-            self.file_number = next_file_number()
+            self.file_number = next_file_number(self.registered_on)
             try:
                 with transaction.atomic():
                     return super().save(*args, **kwargs)
@@ -178,6 +190,17 @@ class Patient(models.Model):
         if self.ki67 is not None:
             text += f"{' · ' if text else ''}Ki-67 {self.ki67}%"
         return text
+
+    @property
+    def entered_later(self):
+        """An old file typed in after the fact (opened on paper before being entered here)."""
+        return bool(self.created_at) and timezone.localtime(self.created_at).date() != self.registered_on
+
+    def age_at(self, day):
+        if not self.birth_date:
+            return None
+        b = self.birth_date
+        return day.year - b.year - ((day.month, day.day) < (b.month, b.day))
 
     @property
     def age(self):
@@ -267,6 +290,8 @@ class ClinicalExam(models.Model):
     doctor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                                related_name="+", verbose_name="الطبيب")
     examined_at = models.DateTimeField(default=timezone.now, verbose_name="تاريخ الكشف")
+    visit_type = models.CharField(max_length=10, choices=VisitType.choices, default=VisitType.EXAM,
+                                  verbose_name="كشف / إعادة")
     findings = models.TextField(verbose_name="الفحص السريري")
     diagnosis = models.CharField(max_length=200, blank=True, verbose_name="التشخيص وقت الكشف")
 

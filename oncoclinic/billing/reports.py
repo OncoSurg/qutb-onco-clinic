@@ -6,7 +6,7 @@ Two bases, labelled everywhere so they are never mixed up:
 """
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from django.db.models import Count, DecimalField, F, Max, Min, Sum
@@ -75,12 +75,13 @@ def parse_period(params):
     if kind == "all":
         # Everything on record: from the oldest to the latest date of any kind (incl. scheduled ones)
         bounds = [
-            Patient.objects.aggregate(a=Min("created_at"), b=Max("created_at")),
+            Patient.objects.aggregate(a=Min("registered_on"), b=Max("registered_on")),
             Surgery.objects.aggregate(a=Min("date"), b=Max("date")),
             FollowUp.objects.aggregate(a=Min("scheduled_at"), b=Max("scheduled_at")),
             Invoice.objects.aggregate(a=Min("created_at"), b=Max("created_at")),
         ]
-        dates = [timezone.localtime(v).date() for row in bounds for v in row.values() if v]
+        dates = [timezone.localtime(v).date() if isinstance(v, datetime) else v
+                 for row in bounds for v in row.values() if v]
         return Period("all", min(dates + [today]), max(dates + [today]))
     if kind == "range":
         start, end = safe_date(params.get("from")), safe_date(params.get("to"))
@@ -194,7 +195,7 @@ def build_report(period):
             "owed_to_others": owed_total,
             "clinic_net_invoiced": invoiced - owed_total,
             "outstanding_all": sum((i.remaining for i in open_invoices), ZERO),
-            "new_patients": Patient.objects.filter(created_at__date__range=rng).count(),
+            "new_patients": Patient.objects.filter(registered_on__range=rng).count(),
             "completed_visits": FollowUp.objects.filter(
                 scheduled_at__date__range=rng, status=FollowUp.VisitStatus.COMPLETED).count(),
             "surgeries": sum(s["n"] for s in surgeries),

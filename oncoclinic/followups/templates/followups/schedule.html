@@ -41,7 +41,7 @@
           <b>{{ f.patient.full_name }}</b>
           <span class="muted">رقم الملف: <span class="num">{{ f.patient.file_number }}</span></span>
           <span class="muted">التليفون: <span class="num">{{ f.patient.phone }}</span></span>
-          <span class="muted">{{ f.get_status_display }}{% if f.doctor %} · {{ f.doctor|person }}{% endif %}</span>
+          <span class="muted">{{ f.get_visit_type_display }} · {{ f.get_status_display }}{% if f.doctor %} · {{ f.doctor|person }}{% endif %}</span>
         </a>
       {% empty %}
         <div class="empty" style="padding:14px 8px">لا مواعيد</div>

@@ -1,10 +1,11 @@
+from datetime import date, datetime, time
 from pathlib import Path
 
 from django import forms
 from django.utils import timezone
 
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
-from .models import Diagnosis, Patient, PatientAttachment
+from .models import Diagnosis, Patient, PatientAttachment, VisitType
 
 # Beni Suef districts first (the clinic's area), then the nearby governorates
 BENI_SUEF_AREAS = [
@@ -122,7 +123,8 @@ class AttachmentUploadForm(ArabicEmptyLabelMixin, forms.Form):
 class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     # Form sections, in the order they appear on the register/edit screen
     SECTIONS = [
-        ("البيانات الأساسية", ["full_name", "national_id", "birth_date", "gender", "phone", "email",
+        ("الكشف", ["registered_on", "first_visit"]),  # first_visit: registration only
+        ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
         ("بيانات الورم", ["tumor_type", "tumor_stage", "tumor_location", "current_status"]),
@@ -133,14 +135,14 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     class Meta:
         model = Patient
         fields = [
-            "full_name", "national_id", "birth_date", "gender", "phone", "email",
+            "registered_on", "full_name", "national_id", "gender", "phone", "email",
             "area", "referring_doctor", "address",
             "chronic_diseases", "allergies", "current_medications", "family_cancer_history",
             "tumor_type", "tumor_stage", "tumor_location", "current_status",
             "treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given",
         ]
         widgets = {
-            "birth_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "registered_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "address": _text(2),
             "chronic_diseases": _text(),
             "allergies": _text(2),
@@ -150,8 +152,21 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             "radiotherapy_given": _text(4),
         }
 
+    # Age instead of a birth date: stored as 1 January of (file year - age), see save()
+    age = forms.IntegerField(label="السن", required=False, min_value=0, max_value=120,
+                             help_text="بالسنين وقت فتح الملف")
+
     def __init__(self, *args, with_uploads=False, **kwargs):
         super().__init__(*args, **kwargs)
+        p = self.instance
+        if p.pk and p.birth_date:
+            self.initial["age"] = p.age_at(p.registered_on)
+        self.fields["registered_on"].required = False  # empty = today (clean_registered_on)
+        self.fields["registered_on"].label = "تاريخ الكشف / فتح الملف"
+        self.fields["registered_on"].help_text = (
+            "النهارده افتراضيًا · لملف قديم اكتب تاريخه الحقيقي" if not p.pk
+            else "رقم الملف مش بيتغيّر لو عدّلت التاريخ")
+        self.fields["phone"].help_text = "لتذكير المريض بالمواعيد على واتساب"
         # Suggestions keep spellings consistent so statistics can group them
         suggest = {
             "area": BENI_SUEF_AREAS,
@@ -169,21 +184,34 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         self.setup_diagnosis()
 
         if with_uploads:
+            self.fields["first_visit"] = forms.ChoiceField(
+                label="نوع الزيارة", required=False, initial=VisitType.EXAM,
+                choices=[*VisitType.choices, ("", "بدون زيارة (فتح ملف فقط)")],
+                help_text="بيتسجّل كموعد بتاريخ الكشف: النهارده «حضر»، وتاريخ قديم «تمّت الزيارة»",
+            )
             self.fields["upload_files"] = MultipleFileField(
                 label="ملفات التحاليل والأشعات", required=False,
                 help_text="اختياري · صور أو PDF · يمكن اختيار أكثر من ملف",
             )
             self.fields["upload_type"] = forms.ChoiceField(
-                label="النوع", choices=PatientAttachment.AttachmentType.choices,
+                label="النوع", choices=PatientAttachment.AttachmentType.choices, required=False,
                 initial=PatientAttachment.AttachmentType.LAB,
             )
             self.fields["upload_source"] = forms.ChoiceField(
-                label="المصدر", choices=PatientAttachment.Source.choices,
+                label="المصدر", choices=PatientAttachment.Source.choices, required=False,
                 initial=PatientAttachment.Source.CLINIC,
             )
 
+    def clean_upload_type(self):
+        return self.cleaned_data["upload_type"] or PatientAttachment.AttachmentType.LAB
+
+    def clean_upload_source(self):
+        return self.cleaned_data["upload_source"] or PatientAttachment.Source.CLINIC
+
     def clean_national_id(self):
-        national_id = self.cleaned_data["national_id"].strip()
+        national_id = (self.cleaned_data["national_id"] or "").strip()
+        if not national_id:
+            return None  # unknown: NULL, so many patients can have none
         duplicate = Patient.objects.filter(national_id=national_id).exclude(pk=self.instance.pk).first()
         if duplicate:
             raise forms.ValidationError(
@@ -191,7 +219,20 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             )
         return national_id
 
+    def clean_registered_on(self):
+        day = self.cleaned_data["registered_on"] or timezone.localdate()
+        if day > timezone.localdate():
+            raise forms.ValidationError("تاريخ الكشف ماينفعش يكون بعد النهارده.")
+        return day
+
     def save(self, commit=True):
+        p = self.instance
+        age = self.cleaned_data.get("age")
+        if age is None:
+            p.birth_date = None
+        elif not p.birth_date or p.age_at(p.registered_on) != age:
+            # only when the age was changed: an exact birth date already on file is kept
+            p.birth_date = date(p.registered_on.year - age, 1, 1)
         patient = super().save(commit=commit)
         if commit:
             self.remember_new_diagnosis()
@@ -219,16 +260,23 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         help_text="الشكوى وتطور المرض · يُحفظ في ملف المريض ويمكن تعديله في كل كشف",
     )
     findings = forms.CharField(
-        label="الفحص السريري (كشف اليوم)", required=False, widget=_text(6),
-        help_text="يُحفظ ككشف جديد بتاريخ اليوم واسمك · الكشوفات السابقة تظهر أسفل الصفحة",
+        label="الفحص السريري", required=False, widget=_text(6),
+        help_text="يُحفظ ككشف جديد بتاريخ الكشف اللي فوق واسمك · الكشوفات السابقة تظهر تحت",
     )
     tumor_stage = forms.CharField(label="المرحلة (Stage)", required=False, max_length=50)
+    examined_on = forms.DateField(label="تاريخ الكشف", required=False,
+                                  widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+                                  help_text="النهارده افتراضيًا · لكشف قديم اكتب تاريخه")
+    visit_type = forms.ChoiceField(label="كشف / إعادة", choices=VisitType.choices, required=False)
 
     def __init__(self, *args, patient, **kwargs):
         initial = {
             "present_history": patient.present_history,
             "tumor_type": patient.tumor_type,
             "tumor_stage": patient.tumor_stage,
+            "examined_on": timezone.localdate(),
+            # the first exam on file is a كشف, later ones إعادة
+            "visit_type": VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM,
         }
         initial.update({name: getattr(patient, name) for name in ONCOLOGY_FIELDS})
         kwargs.setdefault("initial", initial)
@@ -246,7 +294,16 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             if isinstance(field, forms.ChoiceField):
                 field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
         # keep field order: history, exam, diagnosis, stage
-        self.order_fields(["present_history", "findings", "tumor_type", "tumor_stage"])
+        self.order_fields(["present_history", "examined_on", "visit_type", "findings", "tumor_type", "tumor_stage"])
+
+    def clean_visit_type(self):
+        return self.cleaned_data["visit_type"] or self.initial["visit_type"]
+
+    def clean_examined_on(self):
+        day = self.cleaned_data["examined_on"] or timezone.localdate()
+        if day > timezone.localdate():
+            raise forms.ValidationError("تاريخ الكشف ماينفعش يكون بعد النهارده.")
+        return day
 
     def save(self, doctor):
         from .models import ClinicalExam
@@ -263,8 +320,11 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.remember_new_diagnosis()
         exam = None
         if d["findings"].strip():
+            day = d["examined_on"]
+            when = timezone.now() if day == timezone.localdate() else timezone.make_aware(
+                datetime.combine(day, time(12, 0)))
             exam = ClinicalExam.objects.create(
-                patient=p, doctor=doctor, examined_at=timezone.now(),
+                patient=p, doctor=doctor, examined_at=when, visit_type=d["visit_type"],
                 findings=d["findings"].strip(), diagnosis=d["tumor_type"],
             )
         return exam

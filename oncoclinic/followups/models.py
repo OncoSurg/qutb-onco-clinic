@@ -1,7 +1,15 @@
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
-from patients.models import Patient
+from patients.models import Patient, VisitType
+
+
+def default_doctor(user=None):
+    """The doctor for a visit nobody chose one for: the user if a doctor, else the clinic's first active doctor."""
+    from accounts.models import User
+    if user is not None and getattr(user, "role", None) == User.Role.DOCTOR and user.is_active:
+        return user
+    return User.objects.filter(role=User.Role.DOCTOR, is_active=True).order_by("date_joined").first()
 from surgeries.models import Surgery
 
 
@@ -32,6 +40,8 @@ class FollowUp(models.Model):
     )
 
     scheduled_at = models.DateTimeField(verbose_name="تاريخ ووقت الموعد")
+    visit_type = models.CharField(max_length=10, choices=VisitType.choices, default=VisitType.EXAM,
+                                  verbose_name="كشف / إعادة")
     status = models.CharField(max_length=20, choices=VisitStatus.choices, default=VisitStatus.SCHEDULED)
     checked_in_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت الحضور")
 

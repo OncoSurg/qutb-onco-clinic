@@ -1,13 +1,13 @@
 """Clinic statistics for a period: patients, surgeries, diagnosis, area, referring doctors, rates.
 
 Aggregates only (no patient names), so doctors can see them without opening patient files.
-Patients are counted by registration date, surgeries by surgery date, visits by appointment date.
+Patients are counted by the date their file was opened (registered_on, may be backdated), surgeries by surgery date, visits by appointment date.
 """
 from collections import Counter
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.db.models import Count, Min
-from django.db.models.functions import TruncDate, TruncMonth
+from django.db.models.functions import TruncDate, TruncDay, TruncMonth
 from django.utils import timezone
 
 from billing.reports import ARABIC_MONTHS, DAILY_LIMIT_DAYS
@@ -47,10 +47,12 @@ def grouped(queryset, field, top=TOP):
 def timeline(queryset, date_field, period):
     """Counts per day (short periods) or per month, including empty slots, in date order."""
     monthly = (period.end - period.start).days + 1 > DAILY_LIMIT_DAYS
-    trunc = TruncMonth if monthly else TruncDate
+    trunc = TruncMonth if monthly else TruncDay  # both work on DateField and DateTimeField
     counts = {}
     for row in queryset.order_by().annotate(slot=trunc(date_field)).values("slot").annotate(n=Count("pk")):
         slot = row["slot"]
+        if isinstance(slot, datetime):  # DateTimeField: local midnight
+            slot = slot.date()
         key = (slot.year, slot.month) if monthly else slot
         counts[key] = counts.get(key, 0) + row["n"]
 
@@ -84,7 +86,7 @@ def pct(part, whole):
 def build_stats(period):
     rng = (period.start, period.end)
     today = timezone.localdate()
-    patients = Patient.objects.filter(created_at__date__range=rng)
+    patients = Patient.objects.filter(registered_on__range=rng)
     surgeries = Surgery.objects.filter(date__date__range=rng)
     visits = FollowUp.objects.filter(scheduled_at__date__range=rng)
     new_count = patients.count()
@@ -94,14 +96,18 @@ def build_stats(period):
     # --- patients -------------------------------------------------------------------------
     ages = Counter()
     for born in patients.values_list("birth_date", flat=True):
+        if born is None:  # age not entered
+            ages[EMPTY] += 1
+            continue
         age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
         ages[next(label for lo, hi, label in AGE_GROUPS if lo <= age <= hi)] += 1
-    age_rows = bars(((label, ages.get(label, 0)) for _, _, label in AGE_GROUPS), top=None)
-    age_rows.sort(key=lambda r: [g[2] for g in AGE_GROUPS].index(r["label"]))  # keep age order
+    order = [g[2] for g in AGE_GROUPS] + [EMPTY]
+    age_rows = bars(((label, ages.get(label, 0)) for label in order if label != EMPTY or ages.get(EMPTY)), top=None)
+    age_rows.sort(key=lambda r: order.index(r["label"]))  # keep age order
 
     gender_labels = dict(Patient.Gender.choices)
     status_labels = dict(Patient.Status.choices)
-    patients_monthly, patients_trend = timeline(patients, "created_at", period)
+    patients_monthly, patients_trend = timeline(patients, "registered_on", period)
 
     # --- surgeries ------------------------------------------------------------------------
     outcome_labels = dict(Surgery.Outcome.choices)
@@ -147,9 +153,9 @@ def build_stats(period):
 
     first_surgery = dict(done_surgeries.order_by().values_list("patient_id").annotate(first=Min("date")))
     waits = [
-        (timezone.localtime(first_surgery[pid]).date() - timezone.localtime(created).date()).days
-        for pid, created in patients.values_list("id", "created_at")
-        if pid in first_surgery and first_surgery[pid] >= created
+        (timezone.localtime(first_surgery[pid]).date() - opened).days
+        for pid, opened in patients.values_list("id", "registered_on")
+        if pid in first_surgery and timezone.localtime(first_surgery[pid]).date() >= opened
     ]
 
     rates = {

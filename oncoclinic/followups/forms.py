@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin
 from .plans import DEFAULT_TESTS, PROTOCOLS, WOUND_CHECK_DAYS
 from surgeries.models import Surgery
+from patients.models import ClinicalExam, VisitType
 from .models import FollowUp
 
 DATETIME_WIDGET = dict(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
@@ -13,7 +14,7 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
     class Meta:
         model = FollowUp
         fields = [
-            "patient", "doctor", "scheduled_at", "status", "related_surgery",
+            "patient", "doctor", "scheduled_at", "visit_type", "status", "related_surgery",
             "visit_notes", "requested_tests", "results", "recommendations",
             "patient_trend", "next_followup_date",
         ]
@@ -46,6 +47,15 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         self.fields["related_surgery"].queryset = (
             surgeries.filter(patient_id=patient_id) if patient_id else surgeries.none()
         )
+        self.fields["visit_type"].required = False  # quick edits that don't send it keep the current value
+        if not self.instance.pk and "visit_type" not in self.initial and patient_id:
+            seen = (FollowUp.objects.filter(patient_id=patient_id).exists()
+                    or ClinicalExam.objects.filter(patient_id=patient_id).exists())
+            self.initial["visit_type"] = VisitType.REVISIT if seen else VisitType.EXAM
+
+
+    def clean_visit_type(self):
+        return self.cleaned_data["visit_type"] or self.instance.visit_type or VisitType.EXAM
 
 
 class FollowUpPlanForm(ArabicEmptyLabelMixin, forms.Form):

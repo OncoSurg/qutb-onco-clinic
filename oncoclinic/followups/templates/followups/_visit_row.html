@@ -3,6 +3,7 @@
   <div>
     {% include "_patient_ref.html" with p=f.patient %}
     <div class="meta">
+      <span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display }}</span>
       {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
       {% if f.waited_minutes == 0 %}<span class="chip info">وصل الآن</span>{% elif f.waited_minutes is not None %}<span class="chip info">ينتظر <span class="num">{{ f.waited_minutes }}</span> د</span>{% endif %}
       {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}

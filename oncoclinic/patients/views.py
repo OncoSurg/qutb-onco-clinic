@@ -1,3 +1,4 @@
+from datetime import datetime, time
 from decimal import Decimal
 from urllib.parse import quote
 from urllib.parse import urlencode
@@ -14,7 +15,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from billing.views import with_totals
-from followups.models import FollowUp
+from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
 from clinical.forms import TumorBoardForm
 from clinical.models import ExamTemplate
@@ -76,7 +77,10 @@ def patient_create(request):
             form.remember_new_diagnosis()
             files = save_uploads(patient, form.cleaned_data["upload_files"], request.user,
                                  form.cleaned_data["upload_type"], form.cleaned_data["upload_source"])
+            visit = record_first_visit(patient, form.cleaned_data.get("first_visit"), request.user)
         extra = f" · رُفع {len(files)} ملف" if files else ""
+        if visit:
+            extra += f" · {visit.get_visit_type_display()} بتاريخ {patient.registered_on:%Y-%m-%d}"
         messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}{extra}")
         return redirect("patients:detail", pk=patient.pk)
     return render(request, "patients/form.html", {"form": form, "next_file_number": next_file_number()})
@@ -91,6 +95,22 @@ def patient_update(request, pk):
         messages.success(request, "تم حفظ بيانات المريض")
         return redirect("patients:detail", pk=patient.pk)
     return render(request, "patients/form.html", {"form": form, "patient": patient})
+
+
+def record_first_visit(patient, visit_type, user):
+    """The visit on the day the file is opened, as an appointment: today = checked in (the doctor
+    sees the patient waiting), an old date = a completed visit (counts in the statistics)."""
+    if not visit_type:
+        return None
+    today = timezone.localdate()
+    now = timezone.localtime()
+    when = now if patient.registered_on == today else timezone.make_aware(
+        datetime.combine(patient.registered_on, time(10, 0)))
+    status = FollowUp.VisitStatus.CHECKED_IN if patient.registered_on == today else FollowUp.VisitStatus.COMPLETED
+    return FollowUp.objects.create(
+        patient=patient, doctor=default_doctor(user), scheduled_at=when, visit_type=visit_type, status=status,
+        checked_in_at=now if status == FollowUp.VisitStatus.CHECKED_IN else None,
+    )
 
 
 # (key, label, capability needed to see the tab)

@@ -115,7 +115,7 @@ class StatisticsTests(TestCase):
         def patient(n, created, **extra):
             p = Patient.objects.create(full_name=f"مريض {n}", national_id=f"2800101{n:07d}",
                                        birth_date=date(1960, 1, 1), gender="F", phone=f"0100000{n:04d}", **extra)
-            Patient.objects.filter(pk=p.pk).update(created_at=at(created))
+            Patient.objects.filter(pk=p.pk).update(created_at=at(created), registered_on=created)
             return p
 
         a = patient(1, date(2026, 9, 2), tumor_type="سرطان الثدي", area="الواسطى", referring_doctor="د. كمال")

@@ -36,7 +36,7 @@
     أقر أنا الموقع أدناه، المريض/ <span class="filled">{{ p.full_name }}</span>
     رقم الملف <span class="filled num">{{ p.file_number }}</span>
     الرقم القومي <span class="filled num">{{ p.national_id }}</span>
-    السن <span class="filled num">{{ p.age }}</span> سنة،
+    السن <span class="filled num">{{ p.age|default_if_none:"" }}</span> سنة،
     بأن الجرّاح/ <span class="filled">{{ s.lead_surgeon|person }}</span>
     قد شرح لي بلغة واضحة طبيعة حالتي{% if p.tumor_type %} (التشخيص: <span class="filled">{{ p.tumor_type }}</span>){% endif %}،
     والعملية المقترحة وهي: <span class="filled">{{ s.surgery_type.name }}</span>

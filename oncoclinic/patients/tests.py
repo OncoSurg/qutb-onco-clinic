@@ -12,8 +12,9 @@ from .models import Patient, next_file_number
 
 
 def make_patient(n, **extra):
-    return Patient.objects.create(full_name=f"مريض {n}", national_id=f"2900101{n:07d}",
-                                  birth_date=date(1990, 1, 1), gender="M", phone=f"0100000{n:04d}", **extra)
+    data = dict(full_name=f"مريض {n}", national_id=f"2900101{n:07d}",
+                birth_date=date(1990, 1, 1), gender="M", phone=f"0100000{n:04d}")
+    return Patient.objects.create(**{**data, **extra})
 
 
 class FileNumberTests(TestCase):
@@ -189,3 +190,93 @@ class ExamSheetAndLabsTests(TestCase):
     def test_whatsapp_request_link(self):
         self.client.force_login(self.doctor)
         self.assertIn("https://wa.me/201000000001?text=", self.detail())
+
+
+class QuickRegistrationTests(TestCase):
+    """Name only is enough; age instead of birth date; visit date (possibly an old paper file) and type."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR, first_name="د. ياسر")
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def register(self, **data):
+        self.client.force_login(self.reception)
+        data.setdefault("current_status", "UNDER_EVALUATION")
+        return self.client.post(reverse("patients:create"), data)
+
+    def test_name_only_is_enough_and_many_patients_without_national_id(self):
+        for name in ("مريض بدون بيانات", "مريض تاني بدون بيانات"):
+            response = self.register(full_name=name, first_visit="")
+            self.assertEqual(response.status_code, 302, response.content.decode()[:300])
+        p = Patient.objects.get(full_name="مريض بدون بيانات")
+        self.assertEqual((p.national_id, p.birth_date, p.phone, p.gender), (None, None, "", ""))
+        self.assertEqual(p.registered_on, timezone.localdate())
+        self.assertFalse(p.followups.exists())  # "بدون زيارة"
+        page = self.client.get(reverse("patients:detail", args=[p.pk])).content.decode()
+        self.assertNotIn("None", page)
+        self.assertEqual(self.client.get(reverse("patients:list")).status_code, 200)
+
+    def test_age_becomes_first_of_january(self):
+        self.register(full_name="مريضة بالسن", age="45", gender="F")
+        p = Patient.objects.get(full_name="مريضة بالسن")
+        self.assertEqual(p.birth_date, date(timezone.localdate().year - 45, 1, 1))
+        self.assertEqual(p.age, 45)
+
+    def test_editing_keeps_exact_birth_date_unless_age_changes(self):
+        p = make_patient(1, birth_date=date(1985, 3, 15), registered_on=date(2026, 9, 1))
+        self.client.force_login(self.reception)
+        url = reverse("patients:update", args=[p.pk])
+        base = {"full_name": p.full_name, "phone": p.phone, "current_status": p.current_status,
+                "registered_on": "2026-09-01"}
+        self.client.post(url, {**base, "age": "41"})           # unchanged age (41 on 2026-09-01)
+        p.refresh_from_db()
+        self.assertEqual(p.birth_date, date(1985, 3, 15))
+        self.client.post(url, {**base, "age": "50"})
+        p.refresh_from_db()
+        self.assertEqual(p.birth_date, date(1976, 1, 1))
+
+    def test_old_paper_file_gets_its_own_date_file_number_and_completed_visit(self):
+        response = self.register(full_name="مريض ملف قديم", age="60", registered_on="2024-03-10", first_visit="REVISIT")
+        self.assertEqual(response.status_code, 302)
+        p = Patient.objects.get(full_name="مريض ملف قديم")
+        self.assertEqual(p.file_number, "24-3-0001")
+        self.assertEqual(p.birth_date, date(1964, 1, 1))       # age at the visit, not today
+        visit = p.followups.get()
+        self.assertEqual((visit.visit_type, visit.status), ("REVISIT", "COMPLETED"))
+        self.assertEqual(timezone.localtime(visit.scheduled_at).date(), date(2024, 3, 10))
+        self.assertEqual(visit.doctor, self.doctor)
+        page = self.client.get(reverse("patients:detail", args=[p.pk])).content.decode()
+        self.assertIn("أُدخل على البرنامج", page)
+
+    def test_today_visit_waits_for_the_doctor_and_future_date_refused(self):
+        self.register(full_name="مريض النهارده", first_visit="EXAM")
+        visit = Patient.objects.get(full_name="مريض النهارده").followups.get()
+        self.assertEqual((visit.visit_type, visit.status), ("EXAM", "CHECKED_IN"))
+        tomorrow = timezone.localdate() + timezone.timedelta(days=1)
+        response = self.register(full_name="مريض بكرة", registered_on=tomorrow.isoformat())
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Patient.objects.filter(full_name="مريض بكرة").exists())
+
+    def test_doctor_records_an_old_exam_with_its_date_and_type(self):
+        from .models import ClinicalExam
+        p = make_patient(2)
+        self.client.force_login(self.doctor)
+        form_page = self.client.get(reverse("patients:detail", args=[p.pk])).content.decode()
+        self.assertIn("كشف / إعادة", form_page)
+        self.client.post(reverse("patients:exam-save", args=[p.pk]), {
+            "findings": "كتلة بالثدي", "examined_on": "2025-11-02", "visit_type": "EXAM"})
+        self.client.post(reverse("patients:exam-save", args=[p.pk]), {"findings": "متابعة"})  # defaults
+        old, new = ClinicalExam.objects.order_by("examined_at")
+        self.assertEqual((timezone.localtime(old.examined_at).date(), old.visit_type), (date(2025, 11, 2), "EXAM"))
+        self.assertEqual((timezone.localtime(new.examined_at).date(), new.visit_type), (timezone.localdate(), "REVISIT"))
+
+    def test_statistics_count_the_file_date(self):
+        from billing.reports import parse_period
+        from dashboard.stats import build_stats
+        self.register(full_name="مريض قديم للإحصاء", registered_on="2025-05-20", first_visit="")
+        self.register(full_name="مريض بلا سن", first_visit="")
+        old = build_stats(parse_period({"period": "month", "month": "2025-05"}))
+        self.assertEqual(old["summary"]["patients_new"], 1)
+        now = build_stats(parse_period({"period": "all"}))
+        self.assertIn("غير محدد", [r["label"] for r in now["patients"]["by_age"]])

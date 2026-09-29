@@ -8,8 +8,8 @@
     <h1>{{ patient.full_name }}</h1>
     <div class="idline">
       <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ patient.file_number }}</b></span>
-      <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone }}</b></span>
-      <span class="muted">{{ patient.get_gender_display }} · <span class="num">{{ patient.age }}</span> سنة</span>
+      <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
+      {% if patient.gender or patient.age is not None %}<span class="muted">{{ patient.get_gender_display }}{% if patient.gender and patient.age is not None %} · {% endif %}{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% endif %}</span>{% endif %}
       {% if can.patients_medical %}<span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display }}</span>{% endif %}
       {% for s in pathology_surgeries %}{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}{% endfor %}
     </div>
@@ -62,13 +62,17 @@
 
     <fieldset>
       <legend><span class="step">2</span> الفحص السريري والتشخيص</legend>
+      <div class="grid" style="margin-bottom:12px">
+        {% include "_field.html" with field=exam_form.examined_on %}
+        {% include "_field.html" with field=exam_form.visit_type %}
+      </div>
       {% include "_field.html" with field=exam_form.findings %}
       {% if exams %}
       <details class="history" {% if not patient.present_history %}open{% endif %}>
         <summary>الكشوفات السابقة ({{ exams|length }})</summary>
         {% for e in exams %}
           <div class="exam">
-            <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
+            <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
             <p>{{ e.findings }}</p>
           </div>
         {% endfor %}
@@ -164,8 +168,8 @@
     <div class="fact"><span class="k">طبيب الأورام المعالج</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
     <div class="fact"><span class="k">المستشفى / المركز المعالج</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>
     {% endif %}
-    <div class="fact"><span class="k">تاريخ الميلاد</span><span class="v num">{{ patient.birth_date|date:"Y-m-d" }}</span></div>
-    <div class="fact"><span class="k">الرقم القومي</span><span class="v num">{{ patient.national_id }}</span></div>
+    <div class="fact"><span class="k">السن</span><span class="v">{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% else %}—{% endif %}</span></div>
+    <div class="fact"><span class="k">الرقم القومي</span><span class="v num">{{ patient.national_id|default:"—" }}</span></div>
     <div class="fact"><span class="k">المركز / المدينة</span><span class="v">{{ patient.area|default:"—" }}</span></div>
     <div class="fact"><span class="k">الطبيب المحوِّل</span><span class="v">{{ patient.referring_doctor|default:"—" }}</span></div>
     <div class="fact"><span class="k">العنوان</span><span class="v">{{ patient.address|default:"—" }}</span></div>
@@ -187,17 +191,18 @@
   </div>
   {% endif %}
   {% if can.patients_medical %}{% include "patients/_prescriptions.html" %}{% endif %}
-  <p class="muted" style="margin:0">سُجِّل في {{ patient.created_at|date:"Y-m-d" }}{% if patient.registered_by %} بواسطة {{ patient.registered_by|person }}{% endif %} · آخر تعديل {{ patient.updated_at|date:"Y-m-d H:i" }}</p>
+  <p class="muted" style="margin:0">فتح الملف <span class="num">{{ patient.registered_on|date:"Y-m-d" }}</span>{% if patient.entered_later %} · أُدخل على البرنامج <span class="num">{{ patient.created_at|date:"Y-m-d" }}</span>{% endif %}{% if patient.registered_by %} بواسطة {{ patient.registered_by|person }}{% endif %} · آخر تعديل {{ patient.updated_at|date:"Y-m-d H:i" }}</p>
 
 {% elif tab == "followups" %}
   <section class="panel">
     <div class="panel-h"><h2>المتابعات</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ patient.pk }}">+ حجز موعد</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>الموعد</th><th>الطبيب</th><th>الحالة</th>{% if can.followups_clinical %}<th>اتجاه الحالة</th><th>التوصيات</th>{% endif %}<th></th></tr></thead>
+      <thead><tr><th>الموعد</th><th>النوع</th><th>الطبيب</th><th>الحالة</th>{% if can.followups_clinical %}<th>اتجاه الحالة</th><th>التوصيات</th>{% endif %}<th></th></tr></thead>
       <tbody>
       {% for f in followups %}
         <tr>
           <td class="num">{{ f.scheduled_at|date:"Y-m-d H:i" }}</td>
+          <td><span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display }}</span></td>
           <td>{{ f.doctor|person }}</td>
           <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
           {% if can.followups_clinical %}

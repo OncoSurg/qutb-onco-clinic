@@ -45,7 +45,7 @@ def home(request):
         "status_choices": Status.choices,
         "booked_count": sum(1 for f in followups if f.status not in (Status.CANCELLED, Status.NO_SHOW)),
         "completed_count": sum(1 for f in followups if f.status == Status.COMPLETED),
-        "new_patients_count": Patient.objects.filter(created_at__date=today).count(),
+        "new_patients_count": Patient.objects.filter(registered_on=today).count(),
         "upcoming_surgeries": Surgery.objects.filter(date__gte=now)
             .select_related("patient", "surgery_type", "lead_surgeon").order_by("date")[:10],
         "total_patients": Patient.objects.count(),

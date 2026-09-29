@@ -10,7 +10,7 @@ EMPTY_LABEL = "— اختر —"
 
 def patient_label(patient):
     """Patient as shown in every dropdown: name, file number and phone."""
-    return f"{patient.full_name} · {patient.file_number} · {patient.phone}"
+    return " · ".join(v for v in (patient.full_name, patient.file_number, patient.phone) if v)
 
 
 class ArabicEmptyLabelMixin:

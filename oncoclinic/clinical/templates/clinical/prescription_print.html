@@ -42,7 +42,7 @@
     <div>الاسم: <b>{{ p.patient.full_name }}</b></div>
     <div>التاريخ: <b class="num">{{ p.created_at|date:"Y-m-d" }}</b></div>
     <div>رقم الملف: <b class="num">{{ p.patient.file_number }}</b></div>
-    <div>السن: <b class="num">{{ p.patient.age }}</b> سنة</div>
+    <div>السن: <b class="num">{{ p.patient.age|default_if_none:"—" }}</b>{% if p.patient.age is not None %} سنة{% endif %}</div>
     {% if p.diagnosis %}<div style="grid-column:1/-1">التشخيص: {{ p.diagnosis }}</div>{% endif %}
   </div>
 
