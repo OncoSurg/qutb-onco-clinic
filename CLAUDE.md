@@ -24,7 +24,7 @@ Six apps:
 
 ## Current state (verify against the code before relying on it)
 Last updated 2026-09-26.
-- **Dev environment:** Python 3.13 (Microsoft Store) with venv at `F:\oncoclinic_project\venv` (`venv\Scripts\python.exe`). Git at `C:\Program Files\Git\cmd\git.exe`, repo root `F:\oncoclinic_project`, branch `main`.
+- **Dev environment:** Python 3.13 (Microsoft Store) with venv at `F:\oncoclinic_project\venv` (`venv\Scripts\python.exe`). Git at `C:\Program Files\Git\cmd\git.exe`, repo root `F:\oncoclinic_project`, branch `main`. Remote `origin` = private GitHub repo https://github.com/OncoSurg/qutb-onco-clinic (pushed 2026-09-29; auth via Git Credential Manager, the user signs in). Push after each commit. Keep it private (code documents the security setup and seed_demo's demo password).
 - **Verified 2026-09-26:** `check` and `makemigrations --check` clean, all migrations applied, `runserver` tested in the browser: login/logout, dashboard + quick status change, patient list/search, register (incl. duplicate national ID error), detail tabs, booking, week schedule, receptionist view (no revenue, no admin link). No server errors.
 - **Demo data:** `python manage.py seed_demo` (DEBUG only) creates test users `admin`, `dr_demo`, `reception`, `accountant` (password in `dashboard/management/commands/seed_demo.py`) and 5 fictional patients with visits and surgeries.
 - Settings: `SECRET_KEY`, `DEBUG`, `ALLOWED_HOSTS` read from env vars `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` (default `1`), `DJANGO_ALLOWED_HOSTS`.
