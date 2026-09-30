@@ -33,6 +33,16 @@
     <a class="btn" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">إلغاء</a>
   </div>
 </form>
+<script>
+/* Oncology-only parts, hidden for a general-surgery case (see diagnosis_picker.js caseType) */
+(function () {
+  var stage = document.getElementById("id_tumor_stage"), onco = document.getElementById("id_treating_oncologist"),
+      family = document.getElementById("id_family_cancer_history");
+  if (stage) stage.closest(".field").setAttribute("data-onco", "");
+  if (family) family.closest(".field").setAttribute("data-onco", "");
+  if (onco) onco.closest("fieldset").setAttribute("data-onco", "");
+})();
+</script>
 {% if form.visit_fee %}
 <script>
 /* Visit fee: follows the visit type's price until edited by hand; shown only for a visit today */

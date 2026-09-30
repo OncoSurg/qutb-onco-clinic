@@ -23,7 +23,7 @@ from clinical.forms import TumorBoardForm
 from clinical.models import ExamTemplate
 from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
-from .models import ClinicalExam, Patient, PatientAttachment, file_number_search, next_file_number
+from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search, next_file_number
 
 UPCOMING_STATUSES = [
     FollowUp.VisitStatus.SCHEDULED,
@@ -235,8 +235,13 @@ def _decision_surgery_url(patient, decision):
 
 
 def _exam_templates():
+    """Active templates, flagged general surgery (gs) by group; the sheet shows them in two groups.
+    The skin group is mixed: its general-surgery templates are the ones ordered from 100 on
+    (clinical migration 0004), the oncology ones come first."""
     return [
-        {"id": tpl.pk, "name": tpl.name, "history": tpl.history_text, "findings": tpl.findings_text}
+        {"id": tpl.pk, "name": tpl.name, "history": tpl.history_text, "findings": tpl.findings_text,
+         "gs": tpl.category in Diagnosis.GENERAL_SURGERY_CATEGORIES
+         or (tpl.category == Diagnosis.Category.SKIN_SOFT and tpl.sort_order >= 100)}
         for tpl in ExamTemplate.objects.filter(is_active=True)
     ]
 

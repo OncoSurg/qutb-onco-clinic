@@ -91,6 +91,9 @@ class Patient(models.Model):
 
     # بيانات الورم الأولية
     tumor_type = models.CharField(max_length=200, blank=True, verbose_name="نوع الورم / التشخيص الأولي")
+    # A general-surgery case: the oncology parts (TNM, receptors, chemo/radiotherapy, oncologist,
+    # tumor board / MDT) are hidden from its registration form, exam sheet and medical file.
+    is_general_surgery = models.BooleanField(default=False, verbose_name="حالة جراحة عامة")
     tumor_stage = models.CharField(max_length=50, blank=True, verbose_name="المرحلة (Stage)")
     tumor_location = models.CharField(max_length=200, blank=True, verbose_name="موقع الورم")
 
@@ -274,6 +277,11 @@ class Diagnosis(models.Model):
         VASCULAR = "VASCULAR", "الأوعية الدموية والقدم السكري"
         EMERGENCY = "EMERGENCY", "الطوارئ والإصابات"
         OTHER = "OTHER", "أخرى"
+
+    # Picking a diagnosis from these groups marks the patient as a general-surgery case (and from
+    # the oncology-only group as an oncology case); other groups leave the choice to the doctor.
+    GENERAL_SURGERY_CATEGORIES = {"ABDOMEN", "HERNIA", "ANORECTAL", "VASCULAR", "EMERGENCY"}
+    ONCOLOGY_CATEGORIES = {"GI"}
 
     name = models.CharField(max_length=200, unique=True, verbose_name="التشخيص")
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER, verbose_name="المجموعة")

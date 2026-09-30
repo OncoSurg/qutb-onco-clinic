@@ -12,10 +12,20 @@
 <form method="post" class="stack" novalidate>
   {% csrf_token %}
   {% if form.non_field_errors %}<div class="msg error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  {% if form.new_patient_name %}
+  <fieldset>
+    <legend>المريض</legend>
+    <div class="grid">
+      <div class="field wide">{% include "_field.html" with field=form.patient %}</div>
+      {% include "_field.html" with field=form.new_patient_name %}
+      {% include "_field.html" with field=form.new_patient_phone %}
+    </div>
+  </fieldset>
+  {% endif %}
   <fieldset>
     <legend>الموعد</legend>
     <div class="grid">
-      {% include "_field.html" with field=form.patient %}
+      {% if not form.new_patient_name %}{% include "_field.html" with field=form.patient %}{% endif %}
       {% include "_field.html" with field=form.doctor %}
       {% include "_field.html" with field=form.scheduled_at %}
       {% include "_field.html" with field=form.visit_type %}

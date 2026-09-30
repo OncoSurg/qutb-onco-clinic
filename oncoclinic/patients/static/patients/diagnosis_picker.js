@@ -20,7 +20,7 @@
     var groups = JSON.parse(box.querySelector("script[type='application/json']").textContent);
     var all = [];
     groups.forEach(function (g) {
-      g.items.forEach(function (name) { all.push({ name: name, group: g.group, key: " " + norm(name) }); });
+      g.items.forEach(function (name) { all.push({ name: name, group: g.group, gs: g.gs, key: " " + norm(name) }); });
     });
 
     var list = document.createElement("div");
@@ -54,7 +54,7 @@
         tag.textContent = item.group;
         div.appendChild(tag);
       }
-      div.addEventListener("mousedown", function (e) { e.preventDefault(); pick(item.name); });
+      div.addEventListener("mousedown", function (e) { e.preventDefault(); pick(item); });
       list.appendChild(div);
       options.push({ el: div, item: item });
     }
@@ -81,8 +81,10 @@
         var found = all.filter(function (o) {
           return words.every(function (w) { return o.key.indexOf(w) !== -1; });
         }).map(function (o, i) {
-          // whole-name start first, then a word start, then anywhere; list order breaks ties
-          var score = o.key.indexOf(" " + words[0]) === 0 ? 0 : (o.key.indexOf(" " + words[0]) !== -1 ? 1 : 2);
+          // fewest typed words found only inside a word, then the name starting with the first word;
+          // list order breaks ties
+          var inside = words.filter(function (w) { return o.key.indexOf(" " + w) === -1; }).length;
+          var score = inside * 2 + (o.key.indexOf(" " + words[0]) === 0 ? 0 : 1);
           return { o: o, score: score, i: i };
         }).sort(function (a, b) { return a.score - b.score || a.i - b.i; });
         found.slice(0, MAX_RESULTS).forEach(function (f) { addOption(f.o, true); });
@@ -108,10 +110,16 @@
     function open() { list.hidden = false; input.setAttribute("aria-expanded", "true"); }
     function close() { list.hidden = true; input.setAttribute("aria-expanded", "false"); setActive(-1); }
 
-    function pick(name) {
-      input.value = name;
+    function pick(item) {
+      input.value = item.name;
       close();
       input.dispatchEvent(new Event("change", { bubbles: true }));
+      // a general-surgery group ticks «حالة جراحة عامة», an oncology group unticks it
+      var gs = input.form && input.form.querySelector("input[name=is_general_surgery]");
+      if (gs && item.gs !== null && item.gs !== undefined && gs.checked !== item.gs) {
+        gs.checked = item.gs;
+        gs.dispatchEvent(new Event("change", { bubbles: true }));
+      }
     }
 
     input.addEventListener("focus", render);
@@ -127,7 +135,7 @@
         setActive((active + step + options.length) % options.length);
       } else if (e.key === "Enter" && !list.hidden && active >= 0) {
         e.preventDefault();  // pick, don't submit the form
-        pick(options[active].item.name);
+        pick(options[active].item);
       } else if (e.key === "Escape" && !list.hidden) {
         e.preventDefault();
         close();
@@ -135,7 +143,18 @@
     });
   }
 
-  function init() { document.querySelectorAll(".dx-picker").forEach(setup); }
+  // «حالة جراحة عامة»: hide everything marked data-onco (TNM, chemo/radiotherapy, MDT...)
+  function caseType() {
+    var gs = document.querySelector("input[name=is_general_surgery]");
+    if (!gs) return;
+    function sync() {
+      document.querySelectorAll("[data-onco]").forEach(function (el) { el.hidden = gs.checked; });
+    }
+    gs.addEventListener("change", sync);
+    sync();
+  }
+
+  function init() { document.querySelectorAll(".dx-picker").forEach(setup); caseType(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

@@ -31,11 +31,17 @@ def _text(rows=3):
 # --- diagnosis dropdown -------------------------------------------------------------------
 
 def diagnosis_groups():
-    """The active diagnosis list as [(group label, [names...])], groups in Category order."""
-    groups = {label: [] for label in Diagnosis.Category.labels}
+    """The active diagnosis list as [(group label, [names...], general surgery?)], groups in Category
+    order; the flag is True / False for groups that decide the case type, None for mixed groups."""
+    def case_flag(code):
+        if code in Diagnosis.GENERAL_SURGERY_CATEGORIES:
+            return True
+        return False if code in Diagnosis.ONCOLOGY_CATEGORIES else None
+
+    groups = {c.label: ([], case_flag(c.value)) for c in Diagnosis.Category}
     for d in Diagnosis.objects.filter(is_active=True):  # ordered by category, sort_order, name
-        groups[d.get_category_display()].append(d.name)
-    return [(label, names) for label, names in groups.items() if names]
+        groups[d.get_category_display()][0].append(d.name)
+    return [(label, names, gs) for label, (names, gs) in groups.items() if names]
 
 
 class DiagnosisChoiceMixin:
@@ -127,7 +133,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
-        ("بيانات الورم", ["tumor_type", "tumor_stage", "tumor_location", "current_status"]),
+        ("التشخيص", ["tumor_type", "is_general_surgery", "tumor_stage", "tumor_location", "current_status"]),
         ("العلاج الأورامي", ["treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given"]),
         ("التحاليل والأشعات", ["upload_files", "upload_type", "upload_source"]),  # registration only
     ]
@@ -138,7 +144,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             "registered_on", "full_name", "national_id", "gender", "phone", "email",
             "area", "referring_doctor", "address",
             "chronic_diseases", "allergies", "current_medications", "family_cancer_history",
-            "tumor_type", "tumor_stage", "tumor_location", "current_status",
+            "tumor_type", "is_general_surgery", "tumor_stage", "tumor_location", "current_status",
             "treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given",
         ]
         widgets = {
@@ -167,6 +173,8 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             "النهارده افتراضيًا · لملف قديم اكتب تاريخه الحقيقي" if not p.pk
             else "رقم الملف مش بيتغيّر لو عدّلت التاريخ")
         self.fields["phone"].help_text = "لتذكير المريض بالمواعيد على واتساب"
+        self.fields["is_general_surgery"].help_text = "علّمها لحالات الجراحة العامة: بيتشال TNM والكيماوي والإشعاعي والـ MDT · بتتعلّم لوحدها لما تختار تشخيص جراحة عامة"
+        self.fields["tumor_location"].label = "الموقع"
         # Suggestions keep spellings consistent so statistics can group them
         suggest = {
             "area": BENI_SUEF_AREAS,
@@ -282,6 +290,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         help_text="يُحفظ ككشف جديد بتاريخ الكشف اللي فوق واسمك · الكشوفات السابقة تظهر تحت",
     )
     tumor_stage = forms.CharField(label="المرحلة (Stage)", required=False, max_length=50)
+    is_general_surgery = forms.BooleanField(label="حالة جراحة عامة", required=False, help_text="علّمها لحالات الجراحة العامة: بيتشال TNM والكيماوي والإشعاعي والـ MDT · بتتعلّم لوحدها لما تختار تشخيص جراحة عامة")
     examined_on = forms.DateField(label="تاريخ الكشف", required=False,
                                   widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
                                   help_text="النهارده افتراضيًا · لكشف قديم اكتب تاريخه")
@@ -301,6 +310,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             "present_history": patient.present_history,
             "tumor_type": patient.tumor_type,
             "tumor_stage": patient.tumor_stage,
+            "is_general_surgery": patient.is_general_surgery,
             "examined_on": timezone.localdate(),
             # the first exam on file is a كشف, later ones إعادة
             "visit_type": VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM,
@@ -346,10 +356,12 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         p.present_history = d["present_history"]
         p.tumor_type = d["tumor_type"]
         p.tumor_stage = d["tumor_stage"]
+        p.is_general_surgery = d["is_general_surgery"]
         for name in ONCOLOGY_FIELDS:
             value = d.get(name)
             setattr(p, name, "" if value is None and name != "ki67" else value)
-        p.save(update_fields=["present_history", "tumor_type", "tumor_stage", *ONCOLOGY_FIELDS, "updated_at"])
+        p.save(update_fields=["present_history", "tumor_type", "tumor_stage", "is_general_surgery",
+                              *ONCOLOGY_FIELDS, "updated_at"])
         self.remember_new_diagnosis()
         exam = None
         decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]

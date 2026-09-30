@@ -390,3 +390,64 @@ class VisitFeeTests(TestCase):
         self.assertIn("الكشف اتحصّل", self.client.get(reverse("dashboard-home")).content.decode())
         self.client.force_login(self.doctor)   # the doctor role doesn't take payments
         self.assertEqual(self.client.post(url).status_code, 403)
+
+
+class GeneralSurgeryCaseTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.patient = make_patient(1, tumor_type="فتق إربي - Inguinal hernia", is_general_surgery=True)
+
+    def test_oncology_parts_hidden_for_a_general_surgery_case(self):
+        self.client.force_login(self.doctor)
+        url = reverse("patients:detail", args=[self.patient.pk])
+        overview = self.client.get(url, {"tab": "overview"}).content.decode()
+        self.assertIn("جراحة عامة", overview)
+        for onco in ("TNM", "العلاج الأورامي المُعطى", "طبيب الأورام المعالج"):
+            self.assertNotIn(onco, overview)
+        sheet = self.client.get(url, {"tab": "exam"}).content.decode()
+        self.assertIn('class="onco" data-onco hidden', sheet)          # TNM / receptors block
+        self.assertIn('"gs": true', sheet)                             # diagnosis groups tell the page
+        self.assertIn('<optgroup label="جراحة عامة">', sheet)
+        self.assertIn("كشف فتق إربي / فخذي", sheet)                    # general-surgery exam templates
+
+    def test_exam_sheet_switches_the_case_type(self):
+        self.client.force_login(self.doctor)
+        self.client.post(reverse("patients:exam-save", args=[self.patient.pk]),
+                         {"tumor_type": "سرطان الثدي - Breast carcinoma"})   # box left unticked
+        self.patient.refresh_from_db()
+        self.assertFalse(self.patient.is_general_surgery)
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk]), {"tab": "overview"}).content.decode()
+        self.assertIn("TNM", page)
+
+
+class BookNewPatientTests(TestCase):
+    """A first-time caller is booked from the appointment page (name + phone), no separate registration."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def book(self, **data):
+        self.client.force_login(self.reception)
+        when = timezone.localtime() + timezone.timedelta(days=2)
+        data = {"doctor": self.doctor.pk, "scheduled_at": when.strftime("%Y-%m-%dT%H:%M"),
+                "status": "SCHEDULED", **data}
+        return self.client.post(reverse("followups:create"), data)
+
+    def test_new_patient_is_opened_with_the_booking(self):
+        response = self.book(new_patient_name="متصل جديد", new_patient_phone="01122223333")
+        self.assertEqual(response.status_code, 302)
+        p = Patient.objects.get(full_name="متصل جديد")
+        self.assertEqual((p.phone, p.registered_by), ("01122223333", self.reception))
+        visit = p.followups.get()
+        self.assertEqual((visit.visit_type, visit.status), ("EXAM", "SCHEDULED"))
+
+    def test_existing_phone_or_nothing_chosen_is_refused(self):
+        make_patient(7, phone="01099998888")
+        response = self.book(new_patient_name="نفس المريض", new_patient_phone="01099998888")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("متسجّل للمريض مريض 7", response.content.decode())
+        self.assertFalse(Patient.objects.filter(full_name="نفس المريض").exists())
+        self.assertEqual(self.book().status_code, 200)   # no patient and no new name

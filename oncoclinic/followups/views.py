@@ -1,6 +1,7 @@
 from datetime import datetime, time, timedelta
 
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -13,7 +14,7 @@ from patients.models import Patient, VisitType
 from surgeries.models import Surgery
 from .forms import FollowUpForm, FollowUpPlanForm
 from .plans import aware, plan_dates
-from .models import FollowUp
+from .models import FollowUp, default_doctor
 from billing.visits import annotate_fees
 from .reminders import reminder_message, whatsapp_url
 
@@ -87,17 +88,25 @@ def followup_create(request):
     day = safe_date(request.GET.get("date"))
     if day:
         initial["scheduled_at"] = timezone.make_aware(datetime.combine(day, time(9, 0)))
-    if request.user.is_doctor():
-        initial["doctor"] = request.user.pk
+    doctor = default_doctor(request.user)  # the user if a doctor, else the clinic's doctor
+    if doctor:
+        initial["doctor"] = doctor.pk
 
     form = FollowUpForm(request.POST or None, initial=initial, clinical=request.user.can("followups.clinical"))
     if request.method == "POST" and form.is_valid():
-        followup = form.save(commit=False)
-        if followup.status == Status.CHECKED_IN:
-            followup.checked_in_at = timezone.now()
-        followup.save()
+        with transaction.atomic():
+            followup = form.save(commit=False)
+            opened = ""
+            if form.new_patient:
+                followup.patient = Patient.objects.create(**form.new_patient, registered_by=request.user)
+                followup.visit_type = VisitType.EXAM
+                opened = f" · اتفتح ملف جديد رقم {followup.patient.file_number}"
+            if followup.status == Status.CHECKED_IN:
+                followup.checked_in_at = timezone.now()
+            followup.save()
         local = timezone.localtime(followup.scheduled_at)
-        messages.success(request, f"تم حجز موعد {followup.patient.full_name} يوم {local:%Y-%m-%d} الساعة {local:%H:%M}")
+        messages.success(request, f"تم حجز موعد {followup.patient.full_name} يوم {local:%Y-%m-%d} "
+                                  f"الساعة {local:%H:%M}{opened}")
         return redirect(reverse("followups:schedule") + f"?date={local:%Y-%m-%d}")
     return render(request, "followups/form.html", {"form": form})
 

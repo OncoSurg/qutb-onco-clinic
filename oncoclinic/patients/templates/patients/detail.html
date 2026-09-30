@@ -10,7 +10,7 @@
       <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ patient.file_number }}</b></span>
       <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
       {% if patient.gender or patient.age is not None %}<span class="muted">{{ patient.get_gender_display }}{% if patient.gender and patient.age is not None %} · {% endif %}{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% endif %}</span>{% endif %}
-      {% if can.patients_medical %}<span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display }}</span>{% endif %}
+      {% if can.patients_medical %}<span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display }}</span>{% if patient.is_general_surgery %} <span class="chip info">جراحة عامة</span>{% endif %}{% endif %}
       {% for s in pathology_surgeries %}{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}{% endfor %}
     </div>
   </div>
@@ -42,7 +42,13 @@
       <label for="tpl-pick" class="muted">قالب الكشف</label>
       <select id="tpl-pick" style="width:auto">
         <option value="">— اختر قالبًا —</option>
-        {% for tpl in exam_templates %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endfor %}
+        {% if patient.is_general_surgery %}
+        <optgroup label="جراحة عامة">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup label="أورام ومتابعة">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        {% else %}
+        <optgroup label="أورام ومتابعة">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup label="جراحة عامة">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        {% endif %}
       </select>
       <button class="btn sm" type="button" id="tpl-apply">اكتب القالب</button>
       <span class="muted" style="font-size:12.5px">يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)</span>
@@ -81,9 +87,10 @@
       {% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
-        {% include "_field.html" with field=exam_form.tumor_stage %}
+        {% include "_field.html" with field=exam_form.is_general_surgery %}
+        <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.tumor_stage %}</div>
       </div>
-      <details class="onco" {% if patient.tnm or patient.histology or patient.receptors %}open{% endif %}>
+      <details class="onco" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.tnm or patient.histology or patient.receptors %}open{% endif %}>
         <summary>بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>
         <div class="tnm-grid">
           {% include "_field.html" with field=exam_form.tnm_basis %}
@@ -126,6 +133,7 @@
   <h2 class="step-title" id="rx"><span class="step">5</span> الروشتة</h2>
   {% include "patients/_prescriptions.html" %}
 
+  <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>
   <h2 class="step-title" id="tumor-board"><span class="step">6</span> قرارات Tumor Board</h2>
   <section class="panel">
     {% for tb in tumor_boards %}
@@ -146,6 +154,7 @@
       <div class="actions"><button class="btn primary" type="submit">تسجيل القرار</button></div>
     </form>
   </section>
+  </div>
 
   {{ exam_templates|json_script:"exam-templates" }}
   <script>
@@ -173,15 +182,17 @@
 {% elif tab == "overview" %}
   <div class="facts">
     {% if can.patients_medical %}
-    <div class="fact"><span class="k">التشخيص / نوع الورم</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
-    <div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>
+    <div class="fact"><span class="k">التشخيص</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
+    {% if not patient.is_general_surgery %}<div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>{% endif %}
     <div class="fact"><span class="k">القرار الجراحي</span><span class="v">{% if decision %}{% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %}<div>{{ decision.planned_procedure }}</div>{% endif %}<div class="muted" style="font-size:12px">كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span></div>{% else %}—{% endif %}</span></div>
-    <div class="fact"><span class="k">موقع الورم</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
+    <div class="fact"><span class="k">الموقع</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
+    {% if not patient.is_general_surgery %}
     <div class="fact"><span class="k">TNM</span><span class="v num">{{ patient.tnm|default:"—" }}</span></div>
     <div class="fact"><span class="k">الباثولوجي</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}</span></div>
     <div class="fact"><span class="k">المستقبلات</span><span class="v num">{{ patient.receptors|default:"—" }}</span></div>
     <div class="fact"><span class="k">طبيب الأورام المعالج</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
     <div class="fact"><span class="k">المستشفى / المركز المعالج</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>
+    {% endif %}
     {% endif %}
     <div class="fact"><span class="k">السن</span><span class="v">{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% else %}—{% endif %}</span></div>
     <div class="fact"><span class="k">الرقم القومي</span><span class="v num">{{ patient.national_id|default:"—" }}</span></div>
@@ -191,18 +202,20 @@
   </div>
 
   {% if can.patients_medical %}
+  {% if not patient.is_general_surgery %}
   <h2>العلاج الأورامي المُعطى</h2>
   <div class="blocks">
     <div class="block"><div class="k">العلاج الكيماوي</div><p>{{ patient.chemotherapy_given|default:"لم يُسجَّل" }}</p></div>
     <div class="block"><div class="k">العلاج الإشعاعي</div><p>{{ patient.radiotherapy_given|default:"لم يُسجَّل" }}</p></div>
   </div>
+  {% endif %}
 
   <h2>التاريخ المرضي</h2>
   <div class="blocks">
     <div class="block"><div class="k">الأمراض المزمنة</div><p>{{ patient.chronic_diseases|default:"لا يوجد" }}</p></div>
     <div class="block"><div class="k">الحساسية</div><p>{{ patient.allergies|default:"لا يوجد" }}</p></div>
     <div class="block"><div class="k">الأدوية الحالية</div><p>{{ patient.current_medications|default:"لا يوجد" }}</p></div>
-    <div class="block"><div class="k">التاريخ العائلي للسرطان</div><p>{{ patient.family_cancer_history|default:"لا يوجد" }}</p></div>
+    {% if not patient.is_general_surgery %}<div class="block"><div class="k">التاريخ العائلي للسرطان</div><p>{{ patient.family_cancer_history|default:"لا يوجد" }}</p></div>{% endif %}
   </div>
   {% endif %}
   {% if can.patients_medical %}{% include "patients/_prescriptions.html" %}{% endif %}

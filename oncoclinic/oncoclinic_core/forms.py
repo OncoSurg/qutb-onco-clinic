@@ -57,11 +57,11 @@ class DiagnosisInput(forms.TextInput):
     def __init__(self, groups=(), attrs=None):
         super().__init__({"autocomplete": "off", "placeholder": "اكتب أول حرفين من التشخيص (عربي أو English)",
                           **(attrs or {})})
-        self.groups = list(groups)  # [(group label, [names...]), ...]
+        self.groups = list(groups)  # [(group label, [names...], general-surgery flag or None), ...]
 
     def render(self, name, value, attrs=None, renderer=None):
         html = super().render(name, value, attrs, renderer)
-        data = [{"group": label, "items": names} for label, names in self.groups]
+        data = [{"group": g[0], "items": g[1], "gs": g[2] if len(g) > 2 else None} for g in self.groups]
         # like json_script, but Arabic stays readable (and smaller) instead of \uXXXX escapes
         payload = json.dumps(data, ensure_ascii=False)
         for char, escaped in (("&", "\\u0026"), ("<", "\\u003C"), (">", "\\u003E")):
