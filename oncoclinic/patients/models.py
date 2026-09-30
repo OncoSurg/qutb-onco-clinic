@@ -192,6 +192,11 @@ class Patient(models.Model):
         return text
 
     @property
+    def current_decision(self):
+        """The latest exam that recorded a surgical decision, or None."""
+        return self.exams.exclude(surgical_decision="").order_by("-examined_at").first()
+
+    @property
     def entered_later(self):
         """An old file typed in after the fact (opened on paper before being entered here)."""
         return bool(self.created_at) and timezone.localtime(self.created_at).date() != self.registered_on
@@ -285,15 +290,29 @@ class Diagnosis(models.Model):
 
 
 class ClinicalExam(models.Model):
-    """One clinical examination (الفحص السريري), dated and signed by the doctor."""
+    """One clinical examination (الفحص السريري), dated and signed by the doctor, with the surgical
+    decision taken at that visit (the latest one is the patient's current decision)."""
+
+    class SurgicalDecision(models.TextChoices):
+        OPERATE = "OPERATE", "مرشّح للجراحة"
+        AFTER_WORKUP = "AFTER_WORKUP", "القرار بعد استكمال الفحوصات"
+        NEOADJUVANT = "NEOADJUVANT", "علاج قبل الجراحة (كيماوي / إشعاعي) ثم إعادة تقييم"
+        TUMOR_BOARD = "TUMOR_BOARD", "العرض على Tumor Board"
+        NO_SURGERY = "NO_SURGERY", "لا يحتاج جراحة · متابعة"
+        NOT_OPERABLE = "NOT_OPERABLE", "غير قابل للجراحة · علاج تلطيفي / تحويل"
+
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="exams")
     doctor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                                related_name="+", verbose_name="الطبيب")
     examined_at = models.DateTimeField(default=timezone.now, verbose_name="تاريخ الكشف")
     visit_type = models.CharField(max_length=10, choices=VisitType.choices, default=VisitType.EXAM,
                                   verbose_name="كشف / إعادة")
-    findings = models.TextField(verbose_name="الفحص السريري")
+    findings = models.TextField(blank=True, verbose_name="الفحص السريري")
     diagnosis = models.CharField(max_length=200, blank=True, verbose_name="التشخيص وقت الكشف")
+    surgical_decision = models.CharField(max_length=20, choices=SurgicalDecision.choices, blank=True,
+                                         verbose_name="القرار الجراحي")
+    planned_procedure = models.CharField(max_length=200, blank=True, verbose_name="العملية المقترحة")
+    decision_notes = models.TextField(blank=True, verbose_name="تفاصيل القرار")
 
     class Meta:
         verbose_name = "فحص سريري"

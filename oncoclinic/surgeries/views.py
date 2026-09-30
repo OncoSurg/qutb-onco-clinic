@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from followups.views import safe_date
 from patients.models import Patient, file_number_search
 from .forms import ConsentForm, PathologyResultForm, SurgeryAttachmentForm, SurgeryForm
-from .models import Surgery
+from .models import Surgery, SurgeryType
 
 PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "الكل")]
 
@@ -72,6 +72,9 @@ def surgery_create(request):
     patient_id = request.GET.get("patient", "")
     if patient_id.isdigit() and Patient.objects.filter(pk=patient_id).exists():
         initial["patient"] = patient_id
+    type_id = request.GET.get("type", "")  # from the exam sheet's surgical decision
+    if type_id.isdigit() and SurgeryType.objects.filter(pk=type_id, is_active=True).exists():
+        initial["surgery_type"] = type_id
     day = safe_date(request.GET.get("date"))
     if day:
         initial["date"] = timezone.make_aware(datetime.combine(day, time(9, 0)))

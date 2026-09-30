@@ -73,7 +73,8 @@
         {% for e in exams %}
           <div class="exam">
             <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
-            <p>{{ e.findings }}</p>
+            {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
+            {% if e.surgical_decision or e.planned_procedure %}<p class="decision">القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
           </div>
         {% endfor %}
       </details>
@@ -103,16 +104,29 @@
         <div class="grid">{% include "_field.html" with field=exam_form.pathology_ref %}</div>
       </details>
     </fieldset>
+
+    <fieldset id="decision">
+      <legend><span class="step">3</span> القرار الجراحي</legend>
+      {% if decision %}
+      <p class="muted" style="margin:0 0 10px">القرار الحالي {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %} · من كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span>
+        {% if decision_surgery_url and can.surgeries_edit %} · <a href="{{ decision_surgery_url }}">تسجيل العملية ←</a>{% endif %}</p>
+      {% endif %}
+      <div class="grid">
+        {% include "_field.html" with field=exam_form.surgical_decision %}
+        {% include "_field.html" with field=exam_form.planned_procedure %}
+        {% include "_field.html" with field=exam_form.decision_notes %}
+      </div>
+    </fieldset>
     <div class="actions"><button class="btn primary" type="submit">حفظ ورقة الكشف</button></div>
   </form>
 
-  <h2 class="step-title"><span class="step">3</span> التحاليل والأشعات</h2>
+  <h2 class="step-title"><span class="step">4</span> التحاليل والأشعات</h2>
   {% include "patients/_labs.html" with back_tab="exam" %}
 
-  <h2 class="step-title" id="rx"><span class="step">4</span> الروشتة</h2>
+  <h2 class="step-title" id="rx"><span class="step">5</span> الروشتة</h2>
   {% include "patients/_prescriptions.html" %}
 
-  <h2 class="step-title" id="tumor-board"><span class="step">5</span> قرارات Tumor Board</h2>
+  <h2 class="step-title" id="tumor-board"><span class="step">6</span> قرارات Tumor Board</h2>
   <section class="panel">
     {% for tb in tumor_boards %}
       <div class="exam" style="padding:10px 16px">
@@ -161,6 +175,7 @@
     {% if can.patients_medical %}
     <div class="fact"><span class="k">التشخيص / نوع الورم</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
     <div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>
+    <div class="fact"><span class="k">القرار الجراحي</span><span class="v">{% if decision %}{% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %}<div>{{ decision.planned_procedure }}</div>{% endif %}<div class="muted" style="font-size:12px">كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span></div>{% else %}—{% endif %}</span></div>
     <div class="fact"><span class="k">موقع الورم</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
     <div class="fact"><span class="k">TNM</span><span class="v num">{{ patient.tnm|default:"—" }}</span></div>
     <div class="fact"><span class="k">الباثولوجي</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}</span></div>

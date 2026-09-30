@@ -280,3 +280,45 @@ class QuickRegistrationTests(TestCase):
         self.assertEqual(old["summary"]["patients_new"], 1)
         now = build_stats(parse_period({"period": "all"}))
         self.assertIn("غير محدد", [r["label"] for r in now["patients"]["by_age"]])
+
+
+class SurgicalDecisionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        from decimal import Decimal
+        from surgeries.models import SurgeryType
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR, first_name="د. ياسر")
+        cls.accountant = User.objects.create_user("acc", password="x", role=User.Role.ACCOUNTANT)
+        cls.stype = SurgeryType.objects.create(name="استئصال ورم بالثدي", default_price=Decimal("20000"))
+        cls.patient = make_patient(1)
+
+    def save_exam(self, **data):
+        self.client.force_login(self.doctor)
+        return self.client.post(reverse("patients:exam-save", args=[self.patient.pk]), data)
+
+    def test_decision_saved_shown_and_links_to_surgery_registration(self):
+        self.save_exam(findings="كتلة 3 سم", surgical_decision="OPERATE",
+                       planned_procedure="استئصال ورم بالثدي", decision_notes="بعد أشعة مقطعية")
+        decision = self.patient.current_decision
+        self.assertEqual((decision.surgical_decision, decision.planned_procedure), ("OPERATE", "استئصال ورم بالثدي"))
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertIn("مرشّح للجراحة", page)
+        link = reverse("surgeries:create") + f"?patient={self.patient.pk}&amp;type={self.stype.pk}"
+        self.assertIn(link, page)
+        form = self.client.get(reverse("surgeries:create"), {"patient": self.patient.pk, "type": self.stype.pk})
+        self.assertEqual(form.context["form"].initial["surgery_type"], str(self.stype.pk))
+        # carried forward on the next exam until changed
+        self.assertEqual(self.client.get(reverse("patients:detail", args=[self.patient.pk])).context["exam_form"]
+                         .initial["surgical_decision"], "OPERATE")
+
+    def test_decision_alone_is_recorded_and_latest_wins(self):
+        self.save_exam(surgical_decision="AFTER_WORKUP")         # no clinical findings written
+        self.save_exam(findings="الأشعة وصلت", surgical_decision="NEOADJUVANT")
+        self.assertEqual(self.patient.exams.count(), 2)
+        self.assertEqual(self.patient.current_decision.surgical_decision, "NEOADJUVANT")
+
+    def test_accountant_does_not_see_the_decision(self):
+        self.save_exam(surgical_decision="OPERATE")
+        self.client.force_login(self.accountant)
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
+        self.assertNotIn("القرار الجراحي", page)

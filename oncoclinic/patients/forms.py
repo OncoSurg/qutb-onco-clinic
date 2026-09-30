@@ -5,7 +5,7 @@ from django import forms
 from django.utils import timezone
 
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
-from .models import Diagnosis, Patient, PatientAttachment, VisitType
+from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, VisitType
 
 # Beni Suef districts first (the clinic's area), then the nearby governorates
 BENI_SUEF_AREAS = [
@@ -268,6 +268,15 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                                   widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
                                   help_text="النهارده افتراضيًا · لكشف قديم اكتب تاريخه")
     visit_type = forms.ChoiceField(label="كشف / إعادة", choices=VisitType.choices, required=False)
+    # Surgical decision: saved with this exam; the latest one is the patient's current decision
+    surgical_decision = forms.ChoiceField(
+        label="القرار الجراحي", required=False,
+        choices=[("", "— لم يُحدَّد —"), *ClinicalExam.SurgicalDecision.choices],
+    )
+    planned_procedure = forms.CharField(label="العملية المقترحة", required=False, max_length=200,
+                                        help_text="اختر من قائمة العمليات أو اكتبها")
+    decision_notes = forms.CharField(label="تفاصيل القرار", required=False, widget=_text(2),
+                                     help_text="مثال: بعد أشعة مقطعية على الصدر · ميعاد العملية المبدئي")
 
     def __init__(self, *args, patient, **kwargs):
         initial = {
@@ -279,6 +288,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             "visit_type": VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM,
         }
         initial.update({name: getattr(patient, name) for name in ONCOLOGY_FIELDS})
+        current = patient.current_decision  # carried forward until the doctor changes it
+        if current:
+            initial.update(surgical_decision=current.surgical_decision,
+                           planned_procedure=current.planned_procedure, decision_notes=current.decision_notes)
         kwargs.setdefault("initial", initial)
         super().__init__(*args, **kwargs)
         self.patient = patient
@@ -288,6 +301,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.fields["histology"].widget = DatalistInput(
             options=distinct_values(Patient.objects.all(), "histology", HISTOLOGY_SUGGESTIONS))
         self.setup_diagnosis()
+        from surgeries.models import SurgeryType  # (surgeries imports patients: import here)
+        self.fields["planned_procedure"].widget = DatalistInput(options=distinct_values(
+            ClinicalExam.objects.all(), "planned_procedure",
+            SurgeryType.objects.filter(is_active=True).order_by("name").values_list("name", flat=True)))
         # the mixin relabels blank choices at init; the oncology selects were added afterwards
         for name in ONCOLOGY_FIELDS:
             field = self.fields[name]
@@ -306,8 +323,6 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         return day
 
     def save(self, doctor):
-        from .models import ClinicalExam
-
         d = self.cleaned_data
         p = self.patient
         p.present_history = d["present_history"]
@@ -319,13 +334,15 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         p.save(update_fields=["present_history", "tumor_type", "tumor_stage", *ONCOLOGY_FIELDS, "updated_at"])
         self.remember_new_diagnosis()
         exam = None
-        if d["findings"].strip():
+        decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]
+                    for k in ("surgical_decision", "planned_procedure", "decision_notes")}
+        if d["findings"].strip() or any(decision.values()):
             day = d["examined_on"]
             when = timezone.now() if day == timezone.localdate() else timezone.make_aware(
                 datetime.combine(day, time(12, 0)))
             exam = ClinicalExam.objects.create(
                 patient=p, doctor=doctor, examined_at=when, visit_type=d["visit_type"],
-                findings=d["findings"].strip(), diagnosis=d["tumor_type"],
+                findings=d["findings"].strip(), diagnosis=d["tumor_type"], **decision,
             )
         return exam
 

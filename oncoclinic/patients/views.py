@@ -20,8 +20,8 @@ from followups.reminders import whatsapp_number
 from clinical.forms import TumorBoardForm
 from clinical.models import ExamTemplate
 from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
-from surgeries.models import link_pathology_result
-from .models import Patient, PatientAttachment, file_number_search, next_file_number
+from surgeries.models import SurgeryType, link_pathology_result
+from .models import ClinicalExam, Patient, PatientAttachment, file_number_search, next_file_number
 
 UPCOMING_STATUSES = [
     FollowUp.VisitStatus.SCHEDULED,
@@ -135,6 +135,7 @@ def patient_detail(request, pk):
 
     followups = patient.followups.select_related("doctor", "related_surgery__surgery_type")
     surgeries = patient.surgeries.select_related("surgery_type", "lead_surgeon").prefetch_related("pathology_files")
+    decision = patient.current_decision
     invoices = with_totals(patient.invoices.select_related("related_surgery__surgery_type")).order_by("-created_at")
     attachments = patient.attachments.select_related("uploaded_by").order_by("-uploaded_at")
     next_visit = (
@@ -165,6 +166,8 @@ def patient_detail(request, pk):
         "attachment_form": AttachmentUploadForm(),
         "exam_form": ExamSheetForm(patient=patient) if request.user.can("patients.clinical") else None,
         "exams": patient.exams.select_related("doctor")[:20],
+        "decision": decision if request.user.can("patients.medical") else None,
+        "decision_surgery_url": _decision_surgery_url(patient, decision),
         "exam_templates": _exam_templates() if request.user.can("patients.clinical") else [],
         "prescriptions": patient.prescriptions.select_related("doctor").prefetch_related("items")[:10],
         "tumor_boards": patient.tumor_boards.select_related("recorded_by")[:10],
@@ -206,6 +209,18 @@ def exam_save(request, pk):
         return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
     messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
     return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+
+
+def _decision_surgery_url(patient, decision):
+    """'Register the surgery' link when the current decision is to operate (surgery type pre-selected
+    when the proposed procedure matches one in the price list)."""
+    if not decision or decision.surgical_decision != ClinicalExam.SurgicalDecision.OPERATE:
+        return None
+    params = {"patient": patient.pk}
+    stype = SurgeryType.objects.filter(name=decision.planned_procedure, is_active=True).first()
+    if stype:
+        params["type"] = stype.pk
+    return reverse("surgeries:create") + "?" + urlencode(params)
 
 
 def _exam_templates():
