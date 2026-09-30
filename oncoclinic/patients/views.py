@@ -14,7 +14,9 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from billing.models import Invoice
 from billing.views import with_totals
+from billing.visits import charge_visit
 from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
 from clinical.forms import TumorBoardForm
@@ -68,7 +70,8 @@ def patient_list(request):
 
 @role_required("patients.edit")
 def patient_create(request):
-    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True)
+    with_fee = request.user.can("billing.create")
+    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True, with_fee=with_fee)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             patient = form.save(commit=False)
@@ -78,9 +81,17 @@ def patient_create(request):
             files = save_uploads(patient, form.cleaned_data["upload_files"], request.user,
                                  form.cleaned_data["upload_type"], form.cleaned_data["upload_source"])
             visit = record_first_visit(patient, form.cleaned_data.get("first_visit"), request.user)
+            invoice = None
+            if visit and with_fee and patient.registered_on == timezone.localdate():
+                d = form.cleaned_data
+                invoice = charge_visit(visit, d.get("visit_fee"), request.user, collected=d.get("fee_collected"),
+                                       method=d.get("fee_method") or Invoice.PaymentMethod.CASH)
         extra = f" · رُفع {len(files)} ملف" if files else ""
         if visit:
             extra += f" · {visit.get_visit_type_display()} بتاريخ {patient.registered_on:%Y-%m-%d}"
+        if invoice:
+            extra += (f" · {'اتحصّل' if invoice.amount_paid else 'فاتورة مستحقة'} {invoice.total_amount:,.0f} ج.م"
+                      f" ({invoice.invoice_number})")
         messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}{extra}")
         return redirect("patients:detail", pk=patient.pk)
     return render(request, "patients/form.html", {"form": form, "next_file_number": next_file_number()})

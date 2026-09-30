@@ -14,6 +14,7 @@ from surgeries.models import Surgery
 from .forms import FollowUpForm, FollowUpPlanForm
 from .plans import aware, plan_dates
 from .models import FollowUp
+from billing.visits import annotate_fees
 from .reminders import reminder_message, whatsapp_url
 
 Status = FollowUp.VisitStatus
@@ -58,7 +59,7 @@ def schedule(request):
             prev=start - timedelta(days=7), next=start + timedelta(days=7),
         )
     else:
-        items = annotate_waiting(list(base.filter(scheduled_at__date=day)))
+        items = annotate_fees(annotate_waiting(list(base.filter(scheduled_at__date=day))))
         ctx.update(
             items=items,
             prev=day - timedelta(days=1), next=day + timedelta(days=1),

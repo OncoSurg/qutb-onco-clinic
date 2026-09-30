@@ -158,6 +158,22 @@ def invoice_detail(request, pk):
 
 @role_required("billing.create")
 @require_POST
+def visit_charge(request, pk):
+    """«تحصيل الكشف» on a visit row: invoice the visit at the price-list fee and record it as paid in cash."""
+    from .visits import charge_visit, visit_prices
+    visit = get_object_or_404(FollowUp.objects.select_related("patient"), pk=pk)
+    invoice = charge_visit(visit, visit_prices()[visit.visit_type], request.user)
+    if invoice:
+        messages.success(request, f"تم تحصيل {visit.get_visit_type_display()} {invoice.total_amount:,.0f} ج.م "
+                                  f"من {visit.patient.full_name} · فاتورة {invoice.invoice_number}")
+    else:
+        messages.error(request, "الزيارة دي اتحصّلت قبل كده، أو سعر الكشف مش متسجّل (الإدارة ← أسعار الكشوفات).")
+    back = request.POST.get("next", "")
+    return redirect(back if back.startswith("/") and not back.startswith("//") else reverse("dashboard-home"))
+
+
+@role_required("billing.create")
+@require_POST
 def payment_add(request, pk):
     invoice = get_object_or_404(Invoice, pk=pk)
     form = PaymentForm(request.POST, remaining=invoice.remaining_amount)

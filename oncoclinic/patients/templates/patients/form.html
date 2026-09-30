@@ -33,4 +33,28 @@
     <a class="btn" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">إلغاء</a>
   </div>
 </form>
+{% if form.visit_fee %}
+<script>
+/* Visit fee: follows the visit type's price until edited by hand; shown only for a visit today */
+(function () {
+  var fee = document.getElementById("id_visit_fee"), type = document.getElementById("id_first_visit"),
+      day = document.getElementById("id_registered_on");
+  if (!fee || !type || !day) return;
+  var prices = JSON.parse(fee.dataset.prices), touched = false, today = "{% now 'Y-m-d' %}";
+  var boxes = ["id_visit_fee", "id_fee_method", "id_fee_collected"].map(function (id) {
+    return document.getElementById(id).closest(".field");
+  });
+  fee.addEventListener("input", function () { touched = true; });
+  function sync() {
+    if (!touched && prices[type.value] !== undefined) fee.value = Math.round(prices[type.value]);
+    var show = type.value !== "" && (day.value === "" || day.value === today);
+    boxes.forEach(function (b) { b.hidden = !show; });
+  }
+  type.addEventListener("change", sync);
+  day.addEventListener("change", sync);
+  day.addEventListener("input", sync);
+  sync();
+})();
+</script>
+{% endif %}
 {% endblock %}

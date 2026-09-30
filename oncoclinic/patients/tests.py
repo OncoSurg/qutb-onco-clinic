@@ -322,3 +322,71 @@ class SurgicalDecisionTests(TestCase):
         self.client.force_login(self.accountant)
         page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
         self.assertNotIn("القرار الجراحي", page)
+
+
+class VisitFeeTests(TestCase):
+    """The consultation fee entered at registration (or «تحصيل الكشف» on a visit) is today's revenue."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from decimal import Decimal
+        from billing.models import ConsultationPrice
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        cls.admin = User.objects.create_user("boss", password="x", role=User.Role.ADMIN)
+        ConsultationPrice.objects.create(consultation_type="INITIAL", price=Decimal("400"))
+        ConsultationPrice.objects.create(consultation_type="FOLLOWUP", price=Decimal("200"))
+
+    def register(self, user=None, **data):
+        self.client.force_login(user or self.reception)
+        data.setdefault("current_status", "UNDER_EVALUATION")
+        data.setdefault("fee_method", "CASH")
+        self.client.post(reverse("patients:create"), data)
+        return Patient.objects.get(full_name=data["full_name"])
+
+    def collected_today(self):
+        from billing.reports import build_report, parse_period
+        return build_report(parse_period({"period": "day"}))["summary"]["collected"]
+
+    def test_fee_collected_at_registration_is_todays_revenue(self):
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:create"))
+        self.assertIn('data-prices', page.content.decode())
+        p = self.register(full_name="مريض بكشف", first_visit="EXAM", visit_fee="400", fee_collected="on")
+        invoice = p.invoices.get()
+        self.assertEqual((invoice.total_amount, invoice.payment_status), (400, "PAID"))
+        self.assertEqual(invoice.related_followup, p.followups.get())
+        self.assertEqual(invoice.items.get().item_type, "CONSULTATION")
+        self.assertEqual(self.collected_today(), 400)
+
+    def test_unpaid_fee_is_an_open_invoice_and_old_files_are_not_charged(self):
+        p = self.register(full_name="مريض لسه مادفعش", first_visit="REVISIT", visit_fee="200")
+        self.assertEqual(p.invoices.get().payment_status, "UNPAID")
+        self.assertEqual(self.collected_today(), 0)
+        old = self.register(full_name="ملف قديم", first_visit="EXAM", visit_fee="400", fee_collected="on",
+                            registered_on="2024-01-15")
+        self.assertFalse(old.invoices.exists())
+        free = self.register(full_name="كشف مجاني", first_visit="EXAM", visit_fee="0", fee_collected="on")
+        self.assertFalse(free.invoices.exists())
+
+    def test_doctor_registering_has_no_fee_fields(self):
+        p = self.register(self.doctor, full_name="مريض الدكتور", first_visit="EXAM", visit_fee="400", fee_collected="on")
+        self.assertFalse(p.invoices.exists())
+
+    def test_charge_button_on_a_returning_visit(self):
+        from followups.models import FollowUp
+        p = make_patient(5)
+        visit = FollowUp.objects.create(patient=p, doctor=self.doctor, scheduled_at=timezone.now(),
+                                        status="CHECKED_IN", visit_type="REVISIT")
+        self.client.force_login(self.reception)
+        home = self.client.get(reverse("dashboard-home")).content.decode()
+        self.assertIn(reverse("billing:visit-charge", args=[visit.pk]), home)
+        self.assertIn("تحصيل إعادة", home)
+        url = reverse("billing:visit-charge", args=[visit.pk])
+        self.client.post(url, {"next": "/"})
+        self.client.post(url, {"next": "/"})   # a second click never charges twice
+        invoice = p.invoices.get()
+        self.assertEqual((invoice.total_amount, invoice.payment_status), (200, "PAID"))
+        self.assertIn("الكشف اتحصّل", self.client.get(reverse("dashboard-home")).content.decode())
+        self.client.force_login(self.doctor)   # the doctor role doesn't take payments
+        self.assertEqual(self.client.post(url).status_code, 403)

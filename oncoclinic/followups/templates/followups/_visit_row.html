@@ -7,6 +7,15 @@
       {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
       {% if f.waited_minutes == 0 %}<span class="chip info">وصل الآن</span>{% elif f.waited_minutes is not None %}<span class="chip info">ينتظر <span class="num">{{ f.waited_minutes }}</span> د</span>{% endif %}
       {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}
+      {% if can.billing_create %}
+        {% if f.fee_charged %}<span class="chip ok">الكشف اتحصّل</span>
+        {% elif f.fee_price and f.status != 'SCHEDULED' and f.status != 'CANCELLED' and f.status != 'NO_SHOW' %}
+        <form method="post" action="{% url 'billing:visit-charge' f.pk %}" class="inline-form">
+          {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button class="btn sm primary" type="submit">تحصيل {{ f.get_visit_type_display }} <span class="num">{{ f.fee_price|floatformat:"0" }}</span> ج.م</button>
+        </form>
+        {% endif %}
+      {% endif %}
     </div>
   </div>
   {% if can.followups_book %}{% include "_status_form.html" %}{% else %}<span class="chip {{ f.status }}">{{ f.get_status_display }}</span>{% endif %}

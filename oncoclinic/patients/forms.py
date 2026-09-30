@@ -123,7 +123,7 @@ class AttachmentUploadForm(ArabicEmptyLabelMixin, forms.Form):
 class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     # Form sections, in the order they appear on the register/edit screen
     SECTIONS = [
-        ("الكشف", ["registered_on", "first_visit"]),  # first_visit: registration only
+        ("الكشف", ["registered_on", "first_visit", "visit_fee", "fee_method", "fee_collected"]),  # registration only
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
@@ -156,7 +156,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     age = forms.IntegerField(label="السن", required=False, min_value=0, max_value=120,
                              help_text="بالسنين وقت فتح الملف")
 
-    def __init__(self, *args, with_uploads=False, **kwargs):
+    def __init__(self, *args, with_uploads=False, with_fee=False, **kwargs):
         super().__init__(*args, **kwargs)
         p = self.instance
         if p.pk and p.birth_date:
@@ -189,6 +189,24 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
                 choices=[*VisitType.choices, ("", "بدون زيارة (فتح ملف فقط)")],
                 help_text="بيتسجّل كموعد بتاريخ الكشف: النهارده «حضر»، وتاريخ قديم «تمّت الزيارة»",
             )
+            if with_fee:  # reception / admin: the fee goes to today's revenue (billing.visits)
+                import json
+                from billing.models import Invoice
+                from billing.visits import visit_prices
+                prices = visit_prices()
+                self.fields["visit_fee"] = forms.DecimalField(
+                    label="قيمة الكشف (ج.م)", required=False, min_value=0, max_digits=10, decimal_places=2,
+                    initial=prices[VisitType.EXAM],
+                    help_text="من أسعار العيادة · اكتب 0 لو مجاني · بيتحصّل للكشف النهارده بس",
+                    widget=forms.NumberInput(attrs={"step": "1", "data-prices": json.dumps(
+                        {k: f"{v:.2f}" for k, v in prices.items()})}),
+                )
+                self.fields["fee_method"] = forms.ChoiceField(
+                    label="طريقة الدفع", choices=Invoice.PaymentMethod.choices, required=False,
+                    initial=Invoice.PaymentMethod.CASH)
+                self.fields["fee_collected"] = forms.BooleanField(
+                    label="اتدفع دلوقتي", required=False, initial=True,
+                    help_text="لو مش متعلّمة: بتتسجّل فاتورة بمبلغ مستحق على المريض")
             self.fields["upload_files"] = MultipleFileField(
                 label="ملفات التحاليل والأشعات", required=False,
                 help_text="اختياري · صور أو PDF · يمكن اختيار أكثر من ملف",

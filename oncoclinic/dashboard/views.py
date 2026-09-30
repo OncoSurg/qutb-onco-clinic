@@ -10,6 +10,7 @@ from followups.models import FollowUp
 from followups.views import annotate_waiting
 from surgeries.models import Surgery
 from billing.models import Invoice, Payment
+from billing.visits import annotate_fees
 from billing.views import with_totals
 from billing.reports import parse_period
 from accounts.permissions import role_required
@@ -25,10 +26,10 @@ def home(request):
     today = timezone.localdate()
     now = timezone.now()
 
-    followups = annotate_waiting(list(
+    followups = annotate_fees(annotate_waiting(list(
         FollowUp.objects.filter(scheduled_at__date=today)
         .select_related("patient", "doctor").order_by("scheduled_at")
-    ), now)
+    ), now))
     waiting = sorted(
         (f for f in followups if f.status == Status.CHECKED_IN),
         key=lambda f: f.checked_in_at or f.scheduled_at,
