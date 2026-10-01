@@ -24,7 +24,8 @@ from .ledger import payee_balances
 from .models import Expense, Invoice, Payment, Payout
 from .reports import build_report, parse_period
 
-STATUS_FILTERS = [("open", "عليها مستحقات"), ("PAID", "مدفوعة بالكامل"), ("all", "الكل")]
+# "all" first and by default: paid visit fees must show when the page opens
+STATUS_FILTERS = [("all", "الكل"), ("open", "عليها مستحقات"), ("PAID", "مدفوعة بالكامل")]
 MONEY = DecimalField(max_digits=14, decimal_places=2)
 
 
@@ -41,12 +42,13 @@ def can_see_finance(user):
 
 @role_required("billing.view")
 def invoice_list(request):
-    status = request.GET.get("status", "open")
+    status = request.GET.get("status", "all")
     if status not in dict(STATUS_FILTERS):
-        status = "open"
+        status = "all"
     q = request.GET.get("q", "").strip()
 
-    invoices = with_totals(Invoice.objects.select_related("patient", "related_surgery__surgery_type"))
+    invoices = with_totals(Invoice.objects.select_related("patient", "related_surgery__surgery_type",
+                                                          "related_followup"))
     if status == "open":
         invoices = invoices.exclude(payment_status=Invoice.PaymentStatus.PAID)
     elif status == "PAID":

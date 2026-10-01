@@ -358,6 +358,11 @@ class VisitFeeTests(TestCase):
         self.assertEqual(invoice.related_followup, p.followups.get())
         self.assertEqual(invoice.items.get().item_type, "CONSULTATION")
         self.assertEqual(self.collected_today(), 400)
+        # the paid fee shows when the invoices page opens (default tab: all), with the day's total
+        self.client.force_login(self.admin)
+        listing = self.client.get(reverse("billing:list")).content.decode()
+        self.assertIn(invoice.invoice_number, listing)
+        self.assertIn("مريض بكشف", listing)
 
     def test_unpaid_fee_is_an_open_invoice_and_old_files_are_not_charged(self):
         p = self.register(full_name="مريض لسه مادفعش", first_visit="REVISIT", visit_fee="200")

@@ -44,7 +44,7 @@
           <td><a class="name num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
           <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
           {% include "_patient_cells.html" with p=inv.patient %}
-          <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}متابعة{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}{{ inv.related_followup.get_visit_type_display }}{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="money">{{ inv.total|money }}</td>
           <td class="money">{{ inv.amount_paid|money }}</td>
           <td class="money">{{ inv.remaining|money }}</td>

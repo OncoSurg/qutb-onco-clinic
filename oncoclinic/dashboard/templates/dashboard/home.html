@@ -26,7 +26,7 @@
   <div class="stat"><b>{{ total_patients }}</b><span>إجمالي المرضى</span></div>
   {% if can.billing_finance %}
   <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>
-  <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات لم تُحصَّل</span></a>
+  <a class="stat" href="{% url 'billing:list' %}?status=open" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات لم تُحصَّل</span></a>
   {% endif %}
 </div>
 
