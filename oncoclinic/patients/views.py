@@ -54,7 +54,7 @@ def patient_list(request):
             "followups__scheduled_at",
             filter=Q(followups__scheduled_at__gte=timezone.now(), followups__status__in=UPCOMING_STATUSES),
         )
-    )
+    ).order_by("-created_at", "-pk")  # the aggregate drops Meta.ordering: pages need a stable order
 
     page = Paginator(patients, 25).get_page(request.GET.get("page"))
     filters = urlencode({k: v for k, v in {"q": q, "status": status}.items() if v})
