@@ -3,8 +3,10 @@ from pathlib import Path
 
 from django import forms
 from django.utils import timezone
+from django.utils.html import format_html, format_html_join
 
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
+from .phrases import learn
 from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, VisitType
 
 # Beni Suef districts first (the clinic's area), then the nearby governorates
@@ -26,6 +28,28 @@ UPLOAD_MAX_MB = 25
 
 def _text(rows=3):
     return forms.Textarea(attrs={"rows": rows})
+
+
+HISTORY_FIELDS = ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]
+
+
+class PhraseTextarea(forms.Textarea):
+    """Free-text box with a dropdown of common phrases above it (patients.phrases): picking one
+    writes it into the text where the cursor is (static patients/phrase_picker.js)."""
+
+    def __init__(self, field_key, rows=3, attrs=None):
+        super().__init__({"rows": rows, **(attrs or {})})
+        self.field_key = field_key
+
+    def render(self, name, value, attrs=None, renderer=None):
+        from .phrases import suggestions
+        box = super().render(name, value, attrs, renderer)
+        box_id = (attrs or {}).get("id") or f"id_{name}"
+        options = format_html_join("", '<option value="{}">{}</option>', ((s, s) for s in suggestions(self.field_key)))
+        pick = format_html(
+            '<select class="phrase-pick" data-for="{}" aria-label="اختيار من القائمة">'
+            '<option value="">＋ اختر من القائمة لإضافته…</option>{}</select>', box_id, options)
+        return format_html('<div class="phrase-box">{}{}</div>', pick, box)
 
 
 # --- diagnosis dropdown -------------------------------------------------------------------
@@ -150,10 +174,10 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         widgets = {
             "registered_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "address": _text(2),
-            "chronic_diseases": _text(),
-            "allergies": _text(2),
-            "current_medications": _text(),
-            "family_cancer_history": _text(2),
+            "chronic_diseases": PhraseTextarea("chronic_diseases"),
+            "allergies": PhraseTextarea("allergies", rows=2),
+            "current_medications": PhraseTextarea("current_medications"),
+            "family_cancer_history": PhraseTextarea("family_cancer_history", rows=2),
             "chemotherapy_given": _text(4),
             "radiotherapy_given": _text(4),
         }
@@ -165,6 +189,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     def __init__(self, *args, with_uploads=False, with_fee=False, **kwargs):
         super().__init__(*args, **kwargs)
         p = self.instance
+        self._history_before = {name: getattr(p, name) for name in HISTORY_FIELDS}  # for phrase learning
         if p.pk and p.birth_date:
             self.initial["age"] = p.age_at(p.registered_on)
         self.fields["registered_on"].required = False  # empty = today (clean_registered_on)
@@ -253,6 +278,8 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
 
     def save(self, commit=True):
         p = self.instance
+        for name in HISTORY_FIELDS:
+            learn(name, self._history_before.get(name, ""), self.cleaned_data.get(name, ""))
         age = self.cleaned_data.get("age")
         if age is None:
             p.birth_date = None
@@ -282,7 +309,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     """1) history (kept on the patient) 2) today's clinical exam (a new dated entry), diagnosis,
     stage and structured oncology data (TNM, pathology, receptors)."""
     present_history = forms.CharField(
-        label="التاريخ المرضي", required=False, widget=_text(6),
+        label="التاريخ المرضي", required=False, widget=PhraseTextarea("present_history", rows=6),
         help_text="الشكوى وتطور المرض · يُحفظ في ملف المريض ويمكن تعديله في كل كشف",
     )
     findings = forms.CharField(
@@ -353,6 +380,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     def save(self, doctor):
         d = self.cleaned_data
         p = self.patient
+        learn("present_history", p.present_history, d["present_history"])
         p.present_history = d["present_history"]
         p.tumor_type = d["tumor_type"]
         p.tumor_stage = d["tumor_stage"]

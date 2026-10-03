@@ -329,3 +329,31 @@ class ClinicalExam(models.Model):
 
     def __str__(self):
         return f"{self.patient.file_number} - {timezone.localtime(self.examined_at):%Y-%m-%d}"
+
+
+class HistoryPhrase(models.Model):
+    """Suggestions for the free-text history boxes (complaint, chronic diseases, allergies, drugs,
+    family history). Seeded with common entries; phrases the doctors type themselves join the list
+    once used for two patients, and the most used come first (patients.phrases)."""
+
+    class Field(models.TextChoices):
+        PRESENT_HISTORY = "present_history", "الشكوى والتاريخ المرضي"
+        CHRONIC_DISEASES = "chronic_diseases", "الأمراض المزمنة"
+        ALLERGIES = "allergies", "الحساسية"
+        CURRENT_MEDICATIONS = "current_medications", "الأدوية الحالية"
+        FAMILY_CANCER_HISTORY = "family_cancer_history", "التاريخ العائلي"
+
+    field = models.CharField(max_length=30, choices=Field.choices, verbose_name="الخانة")
+    text = models.CharField(max_length=120, verbose_name="العبارة")
+    uses = models.PositiveIntegerField(default=0, verbose_name="مرات الاستخدام")
+    is_seed = models.BooleanField(default=False, verbose_name="من القائمة الأساسية")
+    is_hidden = models.BooleanField(default=False, verbose_name="مخفية من القائمة")
+
+    class Meta:
+        verbose_name = "عبارة تاريخ مرضي"
+        verbose_name_plural = "قوائم التاريخ المرضي"
+        ordering = ["field", "-uses", "text"]
+        constraints = [models.UniqueConstraint(fields=["field", "text"], name="unique_history_phrase")]
+
+    def __str__(self):
+        return self.text

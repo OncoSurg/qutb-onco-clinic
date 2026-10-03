@@ -456,3 +456,52 @@ class BookNewPatientTests(TestCase):
         self.assertIn("متسجّل للمريض مريض 7", response.content.decode())
         self.assertFalse(Patient.objects.filter(full_name="نفس المريض").exists())
         self.assertEqual(self.book().status_code, 200)   # no patient and no new name
+
+
+class HistoryPhraseTests(TestCase):
+    """History boxes: free text with a dropdown that learns the phrases typed most."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def test_fragments(self):
+        from .phrases import fragments
+        self.assertEqual(fragments("سكر، ضغط\n- ربو. x"), {"سكر", "ضغط", "ربو"})
+
+    def test_dropdowns_on_the_forms(self):
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:create")).content.decode()
+        self.assertEqual(page.count('class="phrase-pick"'), 4)
+        self.assertIn('<option value="بنسلين">', page)
+        self.client.force_login(self.doctor)
+        p = make_patient(1)
+        sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
+        self.assertIn('data-for="id_present_history"', sheet)
+        self.assertIn('<option value="كتلة بالثدي">', sheet)
+
+    def test_typed_phrase_joins_the_list_after_two_patients_and_rises(self):
+        from .models import HistoryPhrase
+        from .phrases import suggestions
+        self.client.force_login(self.doctor)
+        a, b = make_patient(1), make_patient(2)
+        url = lambda p: reverse("patients:exam-save", args=[p.pk])
+        self.client.post(url(a), {"present_history": "كتلة بالثدي، ألم بالكتف الأيمن"})
+        self.client.post(url(a), {"present_history": "كتلة بالثدي، ألم بالكتف الأيمن"})  # same text again
+        self.assertEqual(HistoryPhrase.objects.get(text="ألم بالكتف الأيمن").uses, 1)
+        self.assertNotIn("ألم بالكتف الأيمن", suggestions("present_history"))
+        self.client.post(url(b), {"present_history": "ألم بالكتف الأيمن منذ شهر"})        # different phrase
+        self.client.post(url(b), {"present_history": "ألم بالكتف الأيمن منذ شهر\nألم بالكتف الأيمن"})
+        self.assertIn("ألم بالكتف الأيمن", suggestions("present_history"))
+        HistoryPhrase.objects.filter(text="ألم بالكتف الأيمن").update(uses=1000)
+        self.assertEqual(suggestions("present_history")[0], "ألم بالكتف الأيمن")
+        HistoryPhrase.objects.filter(text="ألم بالكتف الأيمن").update(is_hidden=True)
+        self.assertNotIn("ألم بالكتف الأيمن", suggestions("present_history"))
+
+    def test_registration_learns_the_history_boxes(self):
+        from .models import HistoryPhrase
+        self.client.force_login(self.reception)
+        self.client.post(reverse("patients:create"), {"full_name": "مريض 1", "current_status": "UNDER_EVALUATION",
+                                                     "chronic_diseases": "سكر، نقرس"})
+        self.assertEqual(HistoryPhrase.objects.get(field="chronic_diseases", text="نقرس").uses, 1)
