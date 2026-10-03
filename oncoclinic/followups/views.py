@@ -28,14 +28,19 @@ def safe_date(value):
         return None
 
 
+LATE_AFTER = timedelta(minutes=15)
+
+
 def annotate_waiting(followups, now=None):
-    """Set `waited_minutes` on each checked-in visit (minutes since check-in)."""
+    """Set `waited_minutes` on each checked-in visit (minutes since check-in) and `is_late` on
+    booked visits whose time passed by more than LATE_AFTER without the patient arriving."""
     now = now or timezone.now()
     for f in followups:
         f.waited_minutes = (
             int((now - f.checked_in_at).total_seconds() // 60)
             if f.status == Status.CHECKED_IN and f.checked_in_at else None
         )
+        f.is_late = f.status == Status.SCHEDULED and f.scheduled_at < now - LATE_AFTER
     return followups
 
 

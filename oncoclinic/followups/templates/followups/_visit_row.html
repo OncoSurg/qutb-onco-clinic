@@ -1,11 +1,10 @@
 {% load people %}<div class="visit{% if f.status == 'CANCELLED' or f.status == 'NO_SHOW' %} dim{% endif %}">
   <div class="t num">{{ f.scheduled_at|time:"H:i" }}</div>
   <div>
-    {% include "_patient_ref.html" with p=f.patient %}
+    <div class="vline">{% include "_visit_status.html" %} {% include "_patient_ref.html" with p=f.patient %}</div>
     <div class="meta">
       <span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display }}</span>
       {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
-      {% if f.waited_minutes == 0 %}<span class="chip info">وصل الآن</span>{% elif f.waited_minutes is not None %}<span class="chip info">ينتظر <span class="num">{{ f.waited_minutes }}</span> د</span>{% endif %}
       {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}
       {% if can.billing_create %}
         {% if f.fee_charged %}<span class="chip ok">الكشف اتحصّل</span>

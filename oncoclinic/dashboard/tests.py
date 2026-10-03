@@ -209,3 +209,30 @@ class StatisticsTests(TestCase):
         self.assertEqual([r["label"] for r in s["surgeries"]["by_surgeon"]], ["غير محدد"])
         self.client.force_login(self.doctor)
         self.assertEqual(self.client.get("/statistics/", {"period": "all"}).status_code, 200)
+
+
+class TodayListTests(TestCase):
+    """Dashboard: one list of today's patients, each with their state beside the name."""
+
+    def test_each_patient_shows_their_state_in_order(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from followups.models import FollowUp
+        doctor = User.objects.create_user("doc2", password="x", role=User.Role.DOCTOR)
+        now = timezone.now()
+        rows = [("مريض متأخر", "SCHEDULED", now - timedelta(minutes=40)),
+                ("مريض خلص", "COMPLETED", now - timedelta(hours=2)),
+                ("مريض مع الطبيب", "IN_CONSULTATION", now - timedelta(minutes=20)),
+                ("مريض منتظر", "CHECKED_IN", now - timedelta(minutes=10)),
+                ("مريض ماجاش", "NO_SHOW", now - timedelta(hours=1))]
+        for i, (name, status, when) in enumerate(rows):
+            p = Patient.objects.create(full_name=name, phone=f"0100000{i:04d}")
+            FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=when, status=status,
+                                    checked_in_at=now - timedelta(minutes=5) if status == "CHECKED_IN" else None)
+        self.client.force_login(doctor)
+        page = self.client.get("/").content.decode()
+        order = ["مريض مع الطبيب", "مريض منتظر", "مريض متأخر", "مريض خلص", "مريض ماجاش"]
+        self.assertEqual(sorted(order, key=page.index), order)
+        for label in ("مع الطبيب", "في الانتظار", "متأخر · لم يحضر بعد", "تم الكشف", "لم يحضر"):
+            self.assertIn(label, page)
+        self.assertNotIn("غرفة الانتظار", page)   # the separate boxes are gone

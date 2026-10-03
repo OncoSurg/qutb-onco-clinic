@@ -30,19 +30,20 @@ def home(request):
         FollowUp.objects.filter(scheduled_at__date=today)
         .select_related("patient", "doctor").order_by("scheduled_at")
     ), now))
-    waiting = sorted(
-        (f for f in followups if f.status == Status.CHECKED_IN),
-        key=lambda f: f.checked_in_at or f.scheduled_at,
-    )
-    late = [f for f in followups if f.status == Status.SCHEDULED and f.scheduled_at < now - timedelta(minutes=15)]
+    # One list, each patient with their state: who is with the doctor and who waits come first
+    # (waiting in arrival order), then late and booked by time, then done, then no-show / cancelled
+    order = {Status.IN_CONSULTATION: 0, Status.CHECKED_IN: 1, Status.SCHEDULED: 2, Status.COMPLETED: 3,
+             Status.NO_SHOW: 4, Status.CANCELLED: 5}
+    def rank(f):
+        arrived = f.status == Status.CHECKED_IN and f.checked_in_at
+        return order.get(f.status, 9), (f.checked_in_at if arrived else f.scheduled_at)
+    followups.sort(key=rank)
 
     user = request.user
     context = {
         "today": today,
         "todays_followups": followups,
-        "waiting": waiting,
-        "with_doctor": [f for f in followups if f.status == Status.IN_CONSULTATION],
-        "late": late,
+        "waiting_count": sum(1 for f in followups if f.status == Status.CHECKED_IN),
         "status_choices": Status.choices,
         "booked_count": sum(1 for f in followups if f.status not in (Status.CANCELLED, Status.NO_SHOW)),
         "completed_count": sum(1 for f in followups if f.status == Status.COMPLETED),

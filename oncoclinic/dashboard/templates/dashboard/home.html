@@ -18,22 +18,20 @@
 <div class="strip">
   {% if can.followups_view %}
   <div class="stat"><b>{{ booked_count }}</b><span>مواعيد اليوم</span></div>
-  <div class="stat"><b>{{ waiting|length }}</b><span>في الانتظار</span></div>
-  <div class="stat"><b>{{ with_doctor|length }}</b><span>مع الطبيب</span></div>
-  <div class="stat"><b>{{ completed_count }}</b><span>تمت</span></div>
+  <div class="stat"><b>{{ waiting_count }}</b><span>في الانتظار</span></div>
+  <div class="stat"><b>{{ completed_count }}</b><span>تم الكشف</span></div>
   {% endif %}
   <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد اليوم</span></div>
-  <div class="stat"><b>{{ total_patients }}</b><span>إجمالي المرضى</span></div>
   {% if can.billing_finance %}
   <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>
-  <a class="stat" href="{% url 'billing:list' %}?status=open" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات لم تُحصَّل</span></a>
+  <a class="stat" href="{% url 'billing:list' %}?status=open" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات</span></a>
   {% endif %}
 </div>
 
-<div class="{% if can.followups_view %}cols{% else %}stack{% endif %}">
+<div class="{% if can.followups_view %}cols dash{% else %}stack{% endif %}">
   {% if can.followups_view %}
   <section class="panel">
-    <div class="panel-h"><h2>مواعيد اليوم</h2><a href="{% url 'followups:schedule' %}">الجدول الكامل</a></div>
+    <div class="panel-h"><h2>مرضى اليوم</h2><a href="{% url 'followups:schedule' %}">الجدول الكامل</a></div>
     {% for f in todays_followups %}
       {% include "followups/_visit_row.html" %}
     {% empty %}
@@ -41,48 +39,31 @@
     {% endfor %}
   </section>
 
-  <section class="panel">
-    <div class="panel-h"><h2>حركة العيادة الآن</h2></div>
-    <div class="flow">
-      <div class="box{% if waiting %} hot{% endif %}">
-        <div class="box-h"><b>غرفة الانتظار</b><span class="chip info">{{ waiting|length }}</span></div>
-        {% for f in waiting %}
-          <div class="item">{% include "_patient_ref.html" with p=f.patient %}
-            <span class="muted">{% if f.waited_minutes == 0 %}وصل الآن{% elif f.waited_minutes is not None %}ينتظر منذ <span class="num">{{ f.waited_minutes }}</span> دقيقة{% else %}موعده {{ f.scheduled_at|time:"H:i" }}{% endif %}</span></div>
-        {% empty %}<span class="muted">لا أحد في الانتظار</span>{% endfor %}
-      </div>
-      <div class="box">
-        <div class="box-h"><b>مع الطبيب</b><span class="chip accent">{{ with_doctor|length }}</span></div>
-        {% for f in with_doctor %}
-          <div class="item">{% include "_patient_ref.html" with p=f.patient %}<span class="muted">{{ f.doctor|person }}</span></div>
-        {% empty %}<span class="muted">لا يوجد كشف الآن</span>{% endfor %}
-      </div>
-      <div class="box">
-        <div class="box-h"><b>متأخرون ولم يحضروا</b><span class="chip bad">{{ late|length }}</span></div>
-        {% for f in late %}
-          <div class="item">{% include "_patient_ref.html" with p=f.patient %}<span class="muted">موعده <span class="num">{{ f.scheduled_at|time:"H:i" }}</span></span></div>
-        {% empty %}<span class="muted">الجميع في الموعد</span>{% endfor %}
-      </div>
-      {% if can.followups_book %}
-      <div class="box{% if reminders_pending %} hot{% endif %}">
-        <div class="box-h"><b><a href="{% url 'followups:reminders' %}" style="color:inherit">تذكيرات مواعيد الغد</a></b><span class="chip {% if reminders_pending %}bad{% else %}ok{% endif %}">{{ reminders_pending }}</span></div>
+  <div class="stack side">
+    {% if can.followups_book %}
+    <section class="panel">
+      <div class="panel-h"><h2><a href="{% url 'followups:reminders' %}" style="color:inherit">تذكيرات مواعيد الغد</a></h2><span class="chip {% if reminders_pending %}bad{% else %}ok{% endif %}">{{ reminders_pending }}</span></div>
+      <div class="side-body">
         {% if reminders_total %}
-          <div class="item">{% if reminders_pending %}لم يُرسل التذكير لـ <b class="num">{{ reminders_pending }}</b> من <span class="num">{{ reminders_total }}</span> مريض{% else %}أُرسلت كل التذكيرات ({{ reminders_total }}){% endif %}</div>
-          <a class="btn sm" href="{% url 'followups:reminders' %}" style="align-self:flex-start">فتح التذكيرات</a>
+          <p>{% if reminders_pending %}لم يُرسل التذكير لـ <b class="num">{{ reminders_pending }}</b> من <span class="num">{{ reminders_total }}</span> مريض{% else %}أُرسلت كل التذكيرات ({{ reminders_total }}){% endif %}</p>
+          <a class="btn sm" href="{% url 'followups:reminders' %}">فتح التذكيرات</a>
         {% else %}<span class="muted">لا توجد مواعيد غدًا</span>{% endif %}
       </div>
-      {% endif %}
-      {% if can.surgeries_view %}
-      <div class="box">
-        <div class="box-h"><b><a href="{% url 'surgeries:list' %}" style="color:inherit">العمليات القادمة</a></b><span class="chip">{{ upcoming_surgeries|length }}</span></div>
+    </section>
+    {% endif %}
+    {% if can.surgeries_view %}
+    <section class="panel">
+      <div class="panel-h"><h2><a href="{% url 'surgeries:list' %}" style="color:inherit">العمليات القادمة</a></h2><span class="chip">{{ upcoming_surgeries|length }}</span></div>
+      <div class="side-body">
         {% for s in upcoming_surgeries %}
           <div class="item">{% include "_patient_ref.html" with p=s.patient %}<a class="muted" href="{% url 'surgeries:detail' s.pk %}"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · {{ s.surgery_type.name }}</a></div>
         {% empty %}<span class="muted">لا توجد عمليات قادمة</span>{% endfor %}
       </div>
-      {% endif %}
-    </div>
-  </section>
+    </section>
+    {% endif %}
+  </div>
   {% endif %}
+</div>
 
   {% if can.billing_view and open_invoices is not None %}
   <section class="panel">

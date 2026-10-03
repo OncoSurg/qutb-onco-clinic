@@ -270,6 +270,15 @@ a.chip{text-decoration:none}
 .chip.dec-NOT_OPERABLE{background:var(--info-soft);color:var(--info)}
 .exam .decision{margin:4px 0 0}
 .inline-form{display:inline}
+.vline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.chip.vstatus{font-size:13px;font-weight:700;padding:2px 12px}
+.chip.vstatus.late{background:var(--warn-soft);color:var(--warn)}
+.cols.dash{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+@media (max-width:900px){.cols.dash{grid-template-columns:minmax(0,1fr)}}
+.side{display:flex;flex-direction:column;gap:16px}
+.side-body{padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.side-body .item{display:flex;flex-direction:column;gap:2px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.side-body .item:last-child{border-bottom:0;padding-bottom:0}
 .phrase-box{display:flex;flex-direction:column;gap:6px}
 .phrase-box .phrase-pick{width:auto;max-width:100%;align-self:flex-start;font-size:13.5px;padding:5px 8px;color:var(--accent);background:var(--accent-soft);border-color:transparent}
 .phrase-tray{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px dashed var(--line);border-radius:10px;background:var(--surface-2);overflow:hidden}
