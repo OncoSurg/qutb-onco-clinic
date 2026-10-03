@@ -1,8 +1,10 @@
-/* History boxes (patients.forms.PhraseTextarea): picking a phrase from the dropdown writes it into
-   the box at the cursor, separated by «، » from what is already there; the box stays free text. */
+/* History boxes (patients.forms.PhraseTextarea): a phrase picked from the dropdown waits as a strip
+   under it: swipe it RIGHT (or ✓) to write it into the box at the cursor, LEFT (or ✕) to drop it.
+   The box itself stays free text. */
 (function () {
   "use strict";
   var ENDS = /[\s،,؛;:.\-]$/;
+  var SWIPE = 70;  // px of horizontal travel that decides
 
   function insert(box, phrase) {
     var start = box.selectionStart, end = box.selectionEnd;
@@ -11,16 +13,94 @@
     var text = (before.trim() && !ENDS.test(before) ? "، " : "") + phrase;
     box.value = before + text + after;
     var caret = before.length + text.length;
-    box.focus();
     box.setSelectionRange(caret, caret);
     box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function trayFor(pick) {
+    var tray = pick.parentNode.querySelector(".phrase-tray");
+    if (!tray) {
+      tray = document.createElement("div");
+      tray.className = "phrase-tray";
+      tray.innerHTML = '<div class="phrase-hint">اسحب العبارة يمين → للاعتماد · شمال ← للمسح</div>';
+      pick.insertAdjacentElement("afterend", tray);
+    }
+    return tray;
+  }
+
+  function finish(chip, keep) {
+    var box = document.getElementById(chip.dataset.for);
+    if (keep && box) insert(box, chip.dataset.text);
+    chip.classList.add(keep ? "kept" : "dropped");
+    setTimeout(function () {
+      var tray = chip.parentNode;
+      chip.remove();
+      if (tray && !tray.querySelector(".phrase-chip")) tray.remove();
+    }, 180);
+  }
+
+  function addChip(pick, text) {
+    var tray = trayFor(pick);
+    if ([].some.call(tray.querySelectorAll(".phrase-chip"), function (c) { return c.dataset.text === text; })) return;
+    var chip = document.createElement("div");
+    chip.className = "phrase-chip";
+    chip.dataset.text = text;
+    chip.dataset.for = pick.dataset.for;
+    chip.setAttribute("role", "group");
+    chip.setAttribute("aria-label", text);
+    var label = document.createElement("span");
+    label.className = "t";
+    label.textContent = text;
+    var ok = document.createElement("button");
+    ok.type = "button"; ok.className = "ok"; ok.textContent = "✓"; ok.title = "اعتماد"; ok.setAttribute("aria-label", "اعتماد " + text);
+    var no = document.createElement("button");
+    no.type = "button"; no.className = "no"; no.textContent = "✕"; no.title = "مسح"; no.setAttribute("aria-label", "مسح " + text);
+    ok.addEventListener("click", function () { finish(chip, true); });
+    no.addEventListener("click", function () { finish(chip, false); });
+    chip.append(ok, label, no);
+    swipeable(chip);
+    tray.appendChild(chip);
+  }
+
+  function swipeable(chip) {
+    var x0 = null, dx = 0;
+    chip.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("button")) return;
+      x0 = e.clientX; dx = 0;
+      chip.setPointerCapture(e.pointerId);
+      chip.classList.add("moving");
+    });
+    chip.addEventListener("pointermove", function (e) {
+      if (x0 === null) return;
+      dx = e.clientX - x0;
+      chip.style.transform = "translateX(" + dx + "px)";
+      chip.classList.toggle("to-keep", dx > SWIPE / 2);
+      chip.classList.toggle("to-drop", dx < -SWIPE / 2);
+    });
+    function end() {
+      if (x0 === null) return;
+      x0 = null;
+      chip.classList.remove("moving", "to-keep", "to-drop");
+      if (dx > SWIPE) finish(chip, true);         // right: approve
+      else if (dx < -SWIPE) finish(chip, false);  // left: drop
+      else chip.style.transform = "";
+    }
+    chip.addEventListener("pointerup", end);
+    chip.addEventListener("pointercancel", end);
   }
 
   document.addEventListener("change", function (e) {
     var pick = e.target.closest && e.target.closest("select.phrase-pick");
     if (!pick || !pick.value) return;
-    var box = document.getElementById(pick.dataset.for);
-    if (box) insert(box, pick.value);
+    addChip(pick, pick.value);
     pick.value = "";
   });
+
+  // phrases still waiting are not part of the text: say so before saving
+  document.addEventListener("submit", function (e) {
+    var waiting = e.target.querySelectorAll(".phrase-chip").length;
+    if (waiting && !window.confirm("فيه " + waiting + " عبارة لسه ما اتعتمدتش ومش هتتحفظ. تكمّل الحفظ؟")) {
+      e.preventDefault();
+    }
+  }, true);
 })();
