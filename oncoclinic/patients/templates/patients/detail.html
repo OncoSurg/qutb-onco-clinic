@@ -68,6 +68,13 @@
 
     <fieldset>
       <legend><span class="step">2</span> الفحص السريري والتشخيص</legend>
+      {% if today_visit.visit_notes or today_visit.requested_tests or last_requested %}
+      <div class="msg">
+        {% if today_visit.visit_notes %}<div>زيارة النهارده: <b>{{ today_visit.visit_notes }}</b></div>{% endif %}
+        {% if today_visit.requested_tests %}<div>مطلوب لها: {{ today_visit.requested_tests }}</div>{% endif %}
+        {% if last_requested %}<div>الفحوصات المطلوبة في الكشف السابق (<span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span>): {{ last_requested.requested_tests }}</div>{% endif %}
+      </div>
+      {% endif %}
       <div class="grid" style="margin-bottom:12px">
         {% include "_field.html" with field=exam_form.examined_on %}
         {% include "_field.html" with field=exam_form.visit_type %}
@@ -81,6 +88,7 @@
             <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
             {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
             {% if e.surgical_decision or e.planned_procedure %}<p class="decision">القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
+            {% if e.requested_tests %}<p class="decision">الفحوصات المطلوبة: {{ e.requested_tests }}</p>{% endif %}
           </div>
         {% endfor %}
       </details>
@@ -89,6 +97,8 @@
         {% include "_field.html" with field=exam_form.tumor_type %}
         {% include "_field.html" with field=exam_form.is_general_surgery %}
         <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.tumor_stage %}</div>
+        {% include "_field.html" with field=exam_form.tumor_location %}
+        {% include "_field.html" with field=exam_form.current_status %}
       </div>
       <details class="onco" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.tnm or patient.histology or patient.receptors %}open{% endif %}>
         <summary>بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>
@@ -110,10 +120,19 @@
         </div>
         <div class="grid">{% include "_field.html" with field=exam_form.pathology_ref %}</div>
       </details>
+      <details class="onco" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.treating_oncologist or patient.chemotherapy_given or patient.radiotherapy_given %}open{% endif %}>
+        <summary>العلاج الأورامي: طبيب الأورام والكيماوي والإشعاعي</summary>
+        <div class="grid">
+          {% include "_field.html" with field=exam_form.treating_oncologist %}
+          {% include "_field.html" with field=exam_form.treating_center %}
+          {% include "_field.html" with field=exam_form.chemotherapy_given %}
+          {% include "_field.html" with field=exam_form.radiotherapy_given %}
+        </div>
+      </details>
     </fieldset>
 
     <fieldset id="decision">
-      <legend><span class="step">3</span> القرار الجراحي</legend>
+      <legend><span class="step">3</span> القرار والخطة</legend>
       {% if decision %}
       <p class="muted" style="margin:0 0 10px">القرار الحالي {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %} · من كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span>
         {% if decision_surgery_url and can.surgeries_edit %} · <a href="{{ decision_surgery_url }}">تسجيل العملية ←</a>{% endif %}</p>
@@ -122,7 +141,11 @@
         {% include "_field.html" with field=exam_form.surgical_decision %}
         {% include "_field.html" with field=exam_form.planned_procedure %}
         {% include "_field.html" with field=exam_form.decision_notes %}
+        {% include "_field.html" with field=exam_form.requested_tests %}
+        {% include "_field.html" with field=exam_form.next_visit_on %}
+        {% include "_field.html" with field=exam_form.next_visit_at %}
       </div>
+      {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
     </fieldset>
     <div class="actions"><button class="btn primary" type="submit">حفظ ورقة الكشف</button></div>
   </form>
@@ -225,7 +248,7 @@
   <section class="panel">
     <div class="panel-h"><h2>المتابعات</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ patient.pk }}">+ حجز موعد</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>الموعد</th><th>النوع</th><th>الطبيب</th><th>الحالة</th>{% if can.followups_clinical %}<th>اتجاه الحالة</th><th>التوصيات</th>{% endif %}<th></th></tr></thead>
+      <thead><tr><th>الموعد</th><th>النوع</th><th>الطبيب</th><th>الحالة</th>{% if can.followups_clinical %}<th>الكشف</th>{% endif %}<th></th></tr></thead>
       <tbody>
       {% for f in followups %}
         <tr>
@@ -234,8 +257,7 @@
           <td>{{ f.doctor|person }}</td>
           <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
           {% if can.followups_clinical %}
-          <td>{% if f.patient_trend %}<span class="chip {{ f.patient_trend }}">{{ f.get_patient_trend_display }}</span>{% else %}—{% endif %}</td>
-          <td>{{ f.recommendations|truncatechars:80|default:"—" }}</td>
+          <td>{% with e=f.exams.all.0 %}{% if e %}{{ e.findings|truncatechars:70|default:"" }} {% include "patients/_decision_chip.html" %}{% else %}{{ f.recommendations|truncatechars:70|default:"—" }}{% endif %}{% endwith %}</td>
           {% endif %}
           <td>{% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح</a>{% endif %}</td>
         </tr>

@@ -71,7 +71,8 @@ def patient_list(request):
 @role_required("patients.edit")
 def patient_create(request):
     with_fee = request.user.can("billing.create")
-    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True, with_fee=with_fee)
+    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True, with_fee=with_fee,
+                       clinical=request.user.can("patients.clinical"))
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             patient = form.save(commit=False)
@@ -100,7 +101,7 @@ def patient_create(request):
 @role_required("patients.edit")
 def patient_update(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
-    form = PatientForm(request.POST or None, instance=patient)
+    form = PatientForm(request.POST or None, instance=patient, clinical=request.user.can("patients.clinical"))
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "تم حفظ بيانات المريض")
@@ -144,7 +145,7 @@ def patient_detail(request, pk):
     if tab not in dict(allowed):
         tab = default
 
-    followups = patient.followups.select_related("doctor", "related_surgery__surgery_type")
+    followups = patient.followups.select_related("doctor", "related_surgery__surgery_type").prefetch_related("exams")
     surgeries = patient.surgeries.select_related("surgery_type", "lead_surgeon").prefetch_related("pathology_files")
     decision = patient.current_decision
     invoices = with_totals(patient.invoices.select_related("related_surgery__surgery_type")).order_by("-created_at")
@@ -178,6 +179,12 @@ def patient_detail(request, pk):
         "exam_form": ExamSheetForm(patient=patient) if request.user.can("patients.clinical") else None,
         "exams": patient.exams.select_related("doctor")[:20],
         "decision": decision if request.user.can("patients.medical") else None,
+        # exam sheet: what today's visit is for, what the last exam asked for, the next booked visit
+        "today_visit": patient.followups.filter(scheduled_at__date=timezone.localdate())
+        .exclude(status__in=["CANCELLED", "NO_SHOW"]).order_by("scheduled_at").first(),
+        "last_requested": patient.exams.exclude(requested_tests="").order_by("-examined_at").first(),
+        "next_booked": patient.followups.filter(scheduled_at__date__gt=timezone.localdate(),
+                                                status="SCHEDULED").order_by("scheduled_at").first(),
         "decision_surgery_url": _decision_surgery_url(patient, decision),
         "exam_templates": _exam_templates() if request.user.can("patients.clinical") else [],
         "prescriptions": patient.prescriptions.select_related("doctor").prefetch_related("items")[:10],
@@ -216,7 +223,15 @@ def exam_save(request, pk):
     form = ExamSheetForm(request.POST, patient=patient)
     if form.is_valid():
         exam = form.save(request.user)
-        messages.success(request, "تم حفظ ورقة الكشف" + (" وتسجيل الفحص السريري" if exam else ""))
+        text = "تم حفظ ورقة الكشف"
+        if exam:
+            text += " وتسجيل الكشف · الزيارة اتسجّلت «تمت»"
+        if form.next_visit:
+            local = timezone.localtime(form.next_visit.scheduled_at)
+            text += f" · اتحجز موعد إعادة يوم {local:%Y-%m-%d} الساعة {local:%H:%M}"
+        elif form.cleaned_data.get("next_visit_on"):
+            text += " · المريض عنده موعد محجوز في يوم المتابعة اللي اخترته"
+        messages.success(request, text)
         return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
     messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
     return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")

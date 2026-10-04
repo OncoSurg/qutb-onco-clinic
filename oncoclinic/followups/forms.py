@@ -15,27 +15,16 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         model = FollowUp
         fields = [
             "patient", "doctor", "scheduled_at", "visit_type", "status", "related_surgery",
-            "visit_notes", "requested_tests", "results", "recommendations",
-            "patient_trend", "next_followup_date",
         ]
         labels = {"patient": "المريض", "status": "حالة الموعد"}
         widgets = {
             "scheduled_at": forms.DateTimeInput(**DATETIME_WIDGET),
-            "next_followup_date": forms.DateTimeInput(**DATETIME_WIDGET),
-            "visit_notes": forms.Textarea(attrs={"rows": 3}),
-            "requested_tests": forms.Textarea(attrs={"rows": 2}),
-            "results": forms.Textarea(attrs={"rows": 2}),
-            "recommendations": forms.Textarea(attrs={"rows": 2}),
         }
 
-    CLINICAL_FIELDS = ["visit_notes", "requested_tests", "results", "recommendations", "patient_trend"]
-
-    def __init__(self, *args, clinical=True, **kwargs):
+    # The visit record (exam, decision, tests, next visit) is written on the doctor's exam sheet;
+    # the old note fields stay on the model (read-only on the appointment page).
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if not clinical:
-            # Removed fields are neither shown nor saved, so existing notes stay untouched
-            for name in self.CLINICAL_FIELDS:
-                del self.fields[name]
         User = get_user_model()
         self.fields["doctor"].queryset = User.objects.filter(role=User.Role.DOCTOR, is_active=True)
         self.fields["patient"].queryset = self.fields["patient"].queryset.order_by("full_name")

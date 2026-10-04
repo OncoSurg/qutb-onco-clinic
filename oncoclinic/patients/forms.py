@@ -186,7 +186,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     age = forms.IntegerField(label="السن", required=False, min_value=0, max_value=120,
                              help_text="بالسنين وقت فتح الملف")
 
-    def __init__(self, *args, with_uploads=False, with_fee=False, **kwargs):
+    def __init__(self, *args, with_uploads=False, with_fee=False, clinical=True, **kwargs):
         super().__init__(*args, **kwargs)
         p = self.instance
         self._history_before = {name: getattr(p, name) for name in HISTORY_FIELDS}  # for phrase learning
@@ -215,6 +215,13 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             )
             field.widget.is_required = field.required
         self.setup_diagnosis()
+        if not clinical:
+            # reception: no diagnosis / oncology sections (the doctor writes them on the exam sheet);
+            # removed fields are neither shown nor saved, so what the doctor wrote stays
+            for title, names in self.SECTIONS:
+                if title in CLINICAL_SECTIONS:
+                    for name in names:
+                        self.fields.pop(name, None)
 
         if with_uploads:
             self.fields["first_visit"] = forms.ChoiceField(
@@ -276,6 +283,10 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             raise forms.ValidationError("تاريخ الكشف ماينفعش يكون بعد النهارده.")
         return day
 
+    def remember_new_diagnosis(self):
+        if "tumor_type" in self.fields:
+            super().remember_new_diagnosis()
+
     def save(self, commit=True):
         p = self.instance
         for name in HISTORY_FIELDS:
@@ -301,13 +312,19 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
 
 # --- doctor's exam sheet -------------------------------------------------------------------
 
+# Patient fields the doctor fills on the exam sheet (not on the reception's registration form)
+SHEET_PATIENT_FIELDS = ["tumor_location", "current_status", "treating_oncologist", "treating_center",
+                        "chemotherapy_given", "radiotherapy_given"]
+CLINICAL_SECTIONS = {"التشخيص", "العلاج الأورامي"}  # registration/edit sections only the doctor sees
+
 ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
                    "er_status", "pr_status", "her2_status", "ki67", "pathology_ref"]
 
 
 class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
-    """1) history (kept on the patient) 2) today's clinical exam (a new dated entry), diagnosis,
-    stage and structured oncology data (TNM, pathology, receptors)."""
+    """The doctor's one page and the visit record: 1) history (kept on the patient) 2) the clinical
+    exam (a new dated entry, linked to that day's visit, which is marked done), diagnosis, stage,
+    oncology data and treatment 3) surgical decision, requested tests and the next visit (booked)."""
     present_history = forms.CharField(
         label="التاريخ المرضي", required=False, widget=PhraseTextarea("present_history", rows=6),
         help_text="الشكوى وتطور المرض · يُحفظ في ملف المريض ويمكن تعديله في كل كشف",
@@ -331,6 +348,14 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                                         help_text="اختر من قائمة العمليات أو اكتبها")
     decision_notes = forms.CharField(label="تفاصيل القرار", required=False, widget=_text(2),
                                      help_text="مثال: بعد أشعة مقطعية على الصدر · ميعاد العملية المبدئي")
+    requested_tests = forms.CharField(label="الفحوصات المطلوبة", required=False, widget=_text(2),
+                                      help_text="التحاليل والأشعة المطلوبة قبل الزيارة الجاية")
+    # The next visit is booked for real (appointments, reminders), not just written down
+    next_visit_on = forms.DateField(label="المتابعة القادمة", required=False,
+                                    widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+                                    help_text="بيتحجز موعد «إعادة» ويظهر في المواعيد والتذكيرات")
+    next_visit_at = forms.TimeField(label="الساعة", required=False, initial="10:00",
+                                    widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}))
 
     def __init__(self, *args, patient, **kwargs):
         initial = {
@@ -342,7 +367,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             # the first exam on file is a كشف, later ones إعادة
             "visit_type": VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM,
         }
-        initial.update({name: getattr(patient, name) for name in ONCOLOGY_FIELDS})
+        initial.update({name: getattr(patient, name) for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS})
         current = patient.current_decision  # carried forward until the doctor changes it
         if current:
             initial.update(surgical_decision=current.surgical_decision,
@@ -350,8 +375,13 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         kwargs.setdefault("initial", initial)
         super().__init__(*args, **kwargs)
         self.patient = patient
-        for name in ONCOLOGY_FIELDS:
+        for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             self.fields[name] = Patient._meta.get_field(name).formfield(required=False)
+        self.fields["tumor_location"].label = "الموقع"
+        for name in ("chemotherapy_given", "radiotherapy_given"):
+            self.fields[name].widget = _text(3)
+        for name in ("treating_oncologist", "treating_center"):
+            self.fields[name].widget = DatalistInput(options=distinct_values(Patient.objects.all(), name))
         self.fields["ki67"].widget.attrs.update({"min": 0, "max": 100})
         self.fields["histology"].widget = DatalistInput(
             options=distinct_values(Patient.objects.all(), "histology", HISTOLOGY_SUGGESTIONS))
@@ -361,15 +391,28 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             ClinicalExam.objects.all(), "planned_procedure",
             SurgeryType.objects.filter(is_active=True).order_by("name").values_list("name", flat=True)))
         # the mixin relabels blank choices at init; the oncology selects were added afterwards
-        for name in ONCOLOGY_FIELDS:
+        for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             field = self.fields[name]
-            if isinstance(field, forms.ChoiceField):
+            if isinstance(field, forms.ChoiceField) and name != "current_status":
                 field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
         # keep field order: history, exam, diagnosis, stage
         self.order_fields(["present_history", "examined_on", "visit_type", "findings", "tumor_type", "tumor_stage"])
 
     def clean_visit_type(self):
         return self.cleaned_data["visit_type"] or self.initial["visit_type"]
+
+    def clean_current_status(self):
+        return self.cleaned_data["current_status"] or self.patient.current_status
+
+    def clean(self):
+        cleaned = super().clean()
+        day = cleaned.get("next_visit_on")
+        if day:
+            if day <= timezone.localdate():
+                self.add_error("next_visit_on", "المتابعة القادمة لازم تكون بعد النهارده.")
+            elif day.weekday() == 4:  # Friday: the clinic is closed (as in followups.plans)
+                self.add_error("next_visit_on", "يوم الجمعة إجازة العيادة، اختار يوم تاني.")
+        return cleaned
 
     def clean_examined_on(self):
         day = self.cleaned_data["examined_on"] or timezone.localdate()
@@ -385,22 +428,53 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         p.tumor_type = d["tumor_type"]
         p.tumor_stage = d["tumor_stage"]
         p.is_general_surgery = d["is_general_surgery"]
-        for name in ONCOLOGY_FIELDS:
+        for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             value = d.get(name)
             setattr(p, name, "" if value is None and name != "ki67" else value)
         p.save(update_fields=["present_history", "tumor_type", "tumor_stage", "is_general_surgery",
-                              *ONCOLOGY_FIELDS, "updated_at"])
+                              *ONCOLOGY_FIELDS, *SHEET_PATIENT_FIELDS, "updated_at"])
         self.remember_new_diagnosis()
         exam = None
         decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]
-                    for k in ("surgical_decision", "planned_procedure", "decision_notes")}
+                    for k in ("surgical_decision", "planned_procedure", "decision_notes", "requested_tests")}
         if d["findings"].strip() or any(decision.values()):
             day = d["examined_on"]
             when = timezone.now() if day == timezone.localdate() else timezone.make_aware(
                 datetime.combine(day, time(12, 0)))
             exam = ClinicalExam.objects.create(
                 patient=p, doctor=doctor, examined_at=when, visit_type=d["visit_type"],
-                findings=d["findings"].strip(), diagnosis=d["tumor_type"], **decision,
+                findings=d["findings"].strip(), diagnosis=d["tumor_type"],
+                visit=self._close_visit(day, when, doctor, d["visit_type"]), **decision,
             )
+        self.next_visit = self._book_next_visit(d.get("next_visit_on"), d.get("next_visit_at"), doctor)
         return exam
+
+    def _close_visit(self, day, when, doctor, visit_type):
+        """The exam is the visit record: that day's visit (booked or walk-in) becomes «تمت»,
+        or a completed visit is recorded when none was booked (counts in the statistics)."""
+        from followups.models import FollowUp
+        Status = FollowUp.VisitStatus
+        visit = (self.patient.followups.filter(scheduled_at__date=day)
+                 .exclude(status__in=[Status.CANCELLED, Status.NO_SHOW]).order_by("scheduled_at").first())
+        if visit is None:
+            return FollowUp.objects.create(patient=self.patient, doctor=doctor, scheduled_at=when,
+                                           status=Status.COMPLETED, visit_type=visit_type)
+        visit.status = Status.COMPLETED
+        visit.visit_type = visit_type
+        visit.doctor = visit.doctor or doctor
+        visit.save(update_fields=["status", "visit_type", "doctor"])
+        return visit
+
+    def _book_next_visit(self, day, at, doctor):
+        """«المتابعة القادمة»: a real appointment (إعادة), unless one is already booked that day."""
+        if not day:
+            return None
+        from followups.models import FollowUp
+        Status = FollowUp.VisitStatus
+        if self.patient.followups.filter(scheduled_at__date=day).exclude(status=Status.CANCELLED).exists():
+            return None
+        return FollowUp.objects.create(
+            patient=self.patient, doctor=doctor, visit_type=VisitType.REVISIT, status=Status.SCHEDULED,
+            scheduled_at=timezone.make_aware(datetime.combine(day, at or time(10, 0))),
+        )
 

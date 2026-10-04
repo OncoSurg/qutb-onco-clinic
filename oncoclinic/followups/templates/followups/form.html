@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load people %}
 {% block title %}{% if followup %}موعد {{ followup.patient.full_name }}{% else %}حجز موعد{% endif %}{% endblock %}
 {% block content %}
 <div class="head">
@@ -31,20 +32,31 @@
       {% include "_field.html" with field=form.visit_type %}
       {% include "_field.html" with field=form.status %}
       {% include "_field.html" with field=form.related_surgery %}
-      {% if not can.followups_clinical %}{% include "_field.html" with field=form.next_followup_date %}{% endif %}
     </div>
   </fieldset>
-  {% if can.followups_clinical %}
+  {% if followup and can.followups_clinical %}
+  {# The visit record is the doctor's exam sheet: shown here read-only #}
   <fieldset>
-    <legend>محضر الزيارة</legend>
-    <div class="grid">
-      {% include "_field.html" with field=form.visit_notes %}
-      {% include "_field.html" with field=form.requested_tests %}
-      {% include "_field.html" with field=form.results %}
-      {% include "_field.html" with field=form.recommendations %}
-      {% include "_field.html" with field=form.patient_trend %}
-      {% include "_field.html" with field=form.next_followup_date %}
-    </div>
+    <legend>الكشف في الزيارة دي</legend>
+    {% for e in followup.exams.all %}
+      <div class="exam">
+        <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
+        {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
+        {% if e.surgical_decision or e.planned_procedure %}<p>القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}</p>{% endif %}
+        {% if e.requested_tests %}<p>الفحوصات المطلوبة: {{ e.requested_tests }}</p>{% endif %}
+      </div>
+    {% empty %}
+      <p class="muted" style="margin:0">لسه ما اتكتبش كشف للزيارة دي.</p>
+    {% endfor %}
+    {% if followup.visit_notes or followup.requested_tests or followup.results or followup.recommendations %}
+      <div class="exam muted">
+        {% if followup.visit_notes %}<p>الغرض / ملاحظات: {{ followup.visit_notes }}</p>{% endif %}
+        {% if followup.requested_tests %}<p>الفحوصات المطلوبة: {{ followup.requested_tests }}</p>{% endif %}
+        {% if followup.results %}<p>النتائج: {{ followup.results }}</p>{% endif %}
+        {% if followup.recommendations %}<p>التوصيات: {{ followup.recommendations }}</p>{% endif %}
+      </div>
+    {% endif %}
+    <div class="actions" style="margin-top:10px"><a class="btn primary" href="{% url 'patients:detail' followup.patient_id %}?tab=exam">{% if followup.exams.exists %}فتح ورقة الكشف{% else %}اكتب الكشف في ورقة الكشف{% endif %}</a></div>
   </fieldset>
   {% endif %}
   <div class="actions">

@@ -312,6 +312,9 @@ class ClinicalExam(models.Model):
     patient = models.ForeignKey(Patient, on_delete=models.CASCADE, related_name="exams")
     doctor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
                                related_name="+", verbose_name="الطبيب")
+    # The visit this exam records (found or created on save: the exam sheet is the visit record)
+    visit = models.ForeignKey("followups.FollowUp", on_delete=models.SET_NULL, null=True, blank=True,
+                              related_name="exams", verbose_name="الزيارة")
     examined_at = models.DateTimeField(default=timezone.now, verbose_name="تاريخ الكشف")
     visit_type = models.CharField(max_length=10, choices=VisitType.choices, default=VisitType.EXAM,
                                   verbose_name="كشف / إعادة")
@@ -321,6 +324,7 @@ class ClinicalExam(models.Model):
                                          verbose_name="القرار الجراحي")
     planned_procedure = models.CharField(max_length=200, blank=True, verbose_name="العملية المقترحة")
     decision_notes = models.TextField(blank=True, verbose_name="تفاصيل القرار")
+    requested_tests = models.TextField(blank=True, verbose_name="الفحوصات المطلوبة")
 
     class Meta:
         verbose_name = "فحص سريري"

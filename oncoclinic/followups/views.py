@@ -97,7 +97,7 @@ def followup_create(request):
     if doctor:
         initial["doctor"] = doctor.pk
 
-    form = FollowUpForm(request.POST or None, initial=initial, clinical=request.user.can("followups.clinical"))
+    form = FollowUpForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             followup = form.save(commit=False)
@@ -120,7 +120,7 @@ def followup_create(request):
 def followup_update(request, pk):
     followup = get_object_or_404(FollowUp.objects.select_related("patient"), pk=pk)
     previous_status, previous_time = followup.status, followup.scheduled_at
-    form = FollowUpForm(request.POST or None, instance=followup, clinical=request.user.can("followups.clinical"))
+    form = FollowUpForm(request.POST or None, instance=followup)
     if request.method == "POST" and form.is_valid():
         followup = form.save(commit=False)
         if followup.status == Status.CHECKED_IN and previous_status != Status.CHECKED_IN:

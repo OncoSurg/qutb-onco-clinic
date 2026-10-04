@@ -170,7 +170,7 @@ class ExamSheetAndLabsTests(TestCase):
         self.assertEqual(response.status_code, 302)
         created = Patient.objects.get(national_id="29505051234567")
         self.assertEqual(created.attachments.count(), 2)
-        self.assertEqual(created.tumor_type, "عقدة بالغدة الدرقية - Thyroid nodule")
+        self.assertEqual(created.tumor_type, "")  # the diagnosis is the doctor's (exam sheet), not reception's
 
     def test_upload_from_whatsapp_and_reject_bad_files(self):
         self.client.force_login(self.reception)
@@ -505,3 +505,89 @@ class HistoryPhraseTests(TestCase):
         self.client.post(reverse("patients:create"), {"full_name": "مريض 1", "current_status": "UNDER_EVALUATION",
                                                      "chronic_diseases": "سكر، نقرس"})
         self.assertEqual(HistoryPhrase.objects.get(field="chronic_diseases", text="نقرس").uses, 1)
+
+
+class ExamSheetIsTheVisitRecordTests(TestCase):
+    """One page for the doctor: the exam closes the day's visit and books the next one;
+    the diagnosis and oncology treatment are written there, not on the reception's form."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        cls.patient = make_patient(1)
+
+    def save(self, **data):
+        self.client.force_login(self.doctor)
+        return self.client.post(reverse("patients:exam-save", args=[self.patient.pk]), data, follow=True)
+
+    def next_weekday(self, days):
+        day = timezone.localdate() + timezone.timedelta(days=days)
+        return day + timezone.timedelta(days=1) if day.weekday() == 4 else day
+
+    def test_exam_closes_the_booked_visit(self):
+        from followups.models import FollowUp
+        visit = FollowUp.objects.create(patient=self.patient, doctor=self.doctor, scheduled_at=timezone.now(),
+                                        status="CHECKED_IN", visit_type="EXAM")
+        self.save(findings="كتلة 2 سم", visit_type="REVISIT", requested_tests="أشعة مقطعية")
+        visit.refresh_from_db()
+        exam = self.patient.exams.get()
+        self.assertEqual((visit.status, visit.visit_type, exam.visit), ("COMPLETED", "REVISIT", visit))
+        self.assertEqual(exam.requested_tests, "أشعة مقطعية")
+        self.assertEqual(self.patient.followups.count(), 1)
+
+    def test_walk_in_and_old_exam_record_a_completed_visit(self):
+        self.save(findings="كشف بدون حجز")
+        self.save(findings="كشف قديم", examined_on="2025-06-01")
+        visits = list(self.patient.followups.order_by("scheduled_at"))
+        self.assertEqual([v.status for v in visits], ["COMPLETED", "COMPLETED"])
+        self.assertEqual(timezone.localtime(visits[0].scheduled_at).date(), timezone.datetime(2025, 6, 1).date())
+
+    def test_next_visit_is_booked_for_real(self):
+        day = self.next_weekday(14)
+        page = self.save(findings="متابعة", next_visit_on=day.isoformat(), next_visit_at="11:30").content.decode()
+        nxt = self.patient.followups.get(status="SCHEDULED")
+        self.assertEqual((nxt.visit_type, nxt.doctor), ("REVISIT", self.doctor))
+        local = timezone.localtime(nxt.scheduled_at)
+        self.assertEqual((local.date(), local.strftime("%H:%M")), (day, "11:30"))
+        self.assertIn("اتحجز موعد إعادة", page)
+        self.save(next_visit_on=day.isoformat())          # same day again: no second booking
+        self.assertEqual(self.patient.followups.filter(status="SCHEDULED").count(), 1)
+
+    def test_next_visit_rejects_past_and_friday(self):
+        friday = timezone.localdate() + timezone.timedelta(days=(4 - timezone.localdate().weekday()) % 7 or 7)
+        for bad in (timezone.localdate().isoformat(), friday.isoformat()):
+            self.save(findings="x", next_visit_on=bad)
+        self.assertFalse(self.patient.followups.filter(status="SCHEDULED").exists())
+        self.assertFalse(self.patient.exams.exists())    # invalid sheet: nothing saved
+
+    def test_oncology_treatment_on_the_sheet_and_not_on_reception_form(self):
+        self.save(treating_oncologist="د. هاني", chemotherapy_given="AC x4", tumor_location="الثدي الأيسر",
+                  current_status="STABLE")
+        self.patient.refresh_from_db()
+        self.assertEqual((self.patient.treating_oncologist, self.patient.chemotherapy_given,
+                          self.patient.tumor_location, self.patient.current_status),
+                         ("د. هاني", "AC x4", "الثدي الأيسر", "STABLE"))
+        self.client.force_login(self.reception)
+        form = self.client.get(reverse("patients:create")).content.decode()
+        for field in ('name="tumor_type"', 'name="chemotherapy_given"', 'name="treating_oncologist"'):
+            self.assertNotIn(field, form)
+        # editing as reception keeps what the doctor wrote
+        self.client.post(reverse("patients:update", args=[self.patient.pk]),
+                         {"full_name": self.patient.full_name, "phone": "01200000000"})
+        self.patient.refresh_from_db()
+        self.assertEqual((self.patient.phone, self.patient.chemotherapy_given), ("01200000000", "AC x4"))
+        self.client.force_login(self.doctor)
+        self.assertIn('name="tumor_type"', self.client.get(reverse("patients:create")).content.decode())
+
+    def test_appointment_page_shows_the_exam_not_note_fields(self):
+        from followups.models import FollowUp
+        visit = FollowUp.objects.create(patient=self.patient, doctor=self.doctor, scheduled_at=timezone.now(),
+                                        status="CHECKED_IN")
+        self.save(findings="الجرح ملتئم")
+        self.client.force_login(self.doctor)
+        page = self.client.get(reverse("followups:update", args=[visit.pk])).content.decode()
+        self.assertIn("الكشف في الزيارة دي", page)
+        self.assertIn("الجرح ملتئم", page)
+        self.assertNotIn('name="visit_notes"', page)
+        self.assertNotIn('name="next_followup_date"', page)
