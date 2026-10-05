@@ -1,3 +1,4 @@
+import io
 import tempfile
 from datetime import date, timedelta
 from decimal import Decimal
@@ -150,3 +151,83 @@ class HospitalServicePathologyTests(TestCase):
         self.assertIn(report.file.url, overview)
         page = self.client.get(reverse("surgeries:detail", args=[s.pk])).content.decode()
         self.assertIn("سجّل النوع النسيجي والمستقبلات في ورقة الكشف", page)
+
+
+class LogbookImportTests(TestCase):
+    """Surgeries imported from a phone logbook's Excel / CSV export."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=R.DOCTOR, first_name="د. ياسر")
+        cls.reception = User.objects.create_user("rec", password="x", role=R.RECEPTION)
+        cls.known = Patient.objects.create(full_name="مريض موجود", phone="01011112222")
+        cls.lap = SurgeryType.objects.create(name="Laparoscopic cholecystectomy", default_price=Decimal("15000"))
+
+    def xlsx(self, rows):
+        from openpyxl import Workbook
+        wb = Workbook()
+        for row in rows:
+            wb.active.append(row)
+        out = io.BytesIO()
+        wb.save(out)
+        return SimpleUploadedFile("logbook.xlsx", out.getvalue())
+
+    def upload(self, f):
+        self.client.force_login(self.doctor)
+        return self.client.post(reverse("surgeries:import"), {"file": f})
+
+    def test_excel_import_end_to_end(self):
+        from datetime import datetime
+        rows = [["Date", "Patient Name", "Mobile", "Procedure", "Hospital", "Anesthesia", "Duration", "Notes"],
+                [datetime(2025, 3, 10, 0, 0), "مريض موجود", "01011112222", "Laparoscopic cholecystectomy",
+                 "مستشفى بني سويف التخصصي", "General", 75, "سهلة"],
+                ["15/04/2025", "مريض جديد", "01233334444", "Inguinal hernia repair (mesh)", "", "spinal", "", ""],
+                ["", "بدون تاريخ", "", "Appendectomy", "", "", "", ""],
+                ["15/04/2025", "مريض جديد", "01233334444", "Inguinal hernia repair (mesh)", "", "", "", ""]]
+        response = self.upload(self.xlsx(rows))
+        self.assertRedirects(response, reverse("surgeries:import-review"))
+        page = self.client.get(reverse("surgeries:import-review"))
+        self.assertEqual(page.context["ok_count"], 2)
+        problems = [r["problem"] for r in page.context["preview"]]
+        self.assertEqual(problems, ["", "", "مفيش تاريخ", "مكررة في الملف"])
+        html = page.content.decode()
+        self.assertIn("ملف جديد", html)
+        self.assertIn("نوع جديد", html)
+        # import everything that is ready; past surgeries marked done
+        post = {f"col_{f}": "" if c is None else str(c) for f, c in self.client.session["surgery_import"]["mapping"].items()}
+        response = self.client.post(reverse("surgeries:import-review"),
+                                    {**post, "action": "import", "row": ["2", "3"], "mark_done": "on"})
+        self.assertEqual(response.status_code, 302)
+        lap = Surgery.objects.get(surgery_type=self.lap)
+        self.assertEqual((lap.patient, lap.hospital, lap.duration_minutes, lap.anesthesia_type, lap.outcome,
+                          lap.lead_surgeon), (self.known, "مستشفى بني سويف التخصصي", 75, "GENERAL", "SUCCESS", self.doctor))
+        hernia = Surgery.objects.get(surgery_type__name="Inguinal hernia repair (mesh)")
+        self.assertEqual((hernia.anesthesia_type, hernia.duration_minutes), ("REGIONAL", 0))
+        new = hernia.patient
+        self.assertEqual((new.full_name, new.phone, new.registered_on.isoformat(), new.file_number),
+                         ("مريض جديد", "01233334444", "2025-04-15", "25-4-0001"))
+        self.assertEqual(SurgeryType.objects.get(name="Inguinal hernia repair (mesh)").default_price, 0)
+        self.assertNotIn("surgery_import", self.client.session)
+        # importing the same file again finds them already on file
+        self.upload(self.xlsx(rows))
+        page = self.client.get(reverse("surgeries:import-review"))
+        self.assertEqual(page.context["ok_count"], 0)
+        self.assertIn("متسجّلة قبل كده", [r["problem"] for r in page.context["preview"]])
+
+    def test_arabic_csv_with_manual_mapping(self):
+        text = "التاريخ;الاسم;العملية;ملاحظات\n2025-06-01;سيدة بالسن;استئصال ورم دهني;موضعي\n"
+        self.upload(SimpleUploadedFile("log.csv", text.encode("utf-8-sig")))
+        page = self.client.get(reverse("surgeries:import-review"))
+        mapping = self.client.session["surgery_import"]["mapping"]
+        self.assertEqual((mapping["date"], mapping["patient"], mapping["procedure"]), (0, 1, 2))
+        self.assertEqual(page.context["ok_count"], 1)
+        # unset the procedure column: the review asks for it, nothing is imported
+        post = {"col_date": "0", "col_patient": "1", "col_procedure": "", "action": "remap"}
+        page = self.client.post(reverse("surgeries:import-review"), post)
+        self.assertIn("اسم العملية *", page.context["missing"])
+
+    def test_bad_files_and_access(self):
+        self.assertIn("الصيغة القديمة", self.upload(SimpleUploadedFile("old.xls", b"x")).content.decode())
+        self.assertIn("فاضي", self.upload(self.xlsx([["Date", "Procedure"]])).content.decode())
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(reverse("surgeries:import")).status_code, 403)

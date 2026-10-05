@@ -7,7 +7,7 @@
     <h1>العمليات الجراحية</h1>
     <p>{{ page.paginator.count }} عملية{% if pending_outcome %} · <a href="?period=past">{{ pending_outcome }} عملية سابقة لم تُسجَّل نتيجتها</a>{% endif %}{% if pending_pathology %} · <a href="?pathology=pending">🧪 {{ pending_pathology }} عينة باثولوجي بانتظار النتيجة</a>{% endif %}</p>
   </div>
-  {% if can.surgeries_edit %}<div class="actions"><a class="btn primary" href="{% url 'surgeries:create' %}">تسجيل عملية</a></div>{% endif %}
+  {% if can.surgeries_edit %}<div class="actions"><a class="btn" href="{% url 'surgeries:import' %}">استيراد من Excel</a><a class="btn primary" href="{% url 'surgeries:create' %}">تسجيل عملية</a></div>{% endif %}
 </div>
 
 <nav class="tabs" aria-label="الفترة">
@@ -41,7 +41,7 @@
           <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
           <td>{{ s.lead_surgeon|person }}</td>
           <td>{{ s.get_anesthesia_type_display }}</td>
-          <td><span class="num">{{ s.duration_minutes }}</span> د</td>
+          <td>{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> د{% else %}—{% endif %}</td>
           <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
       {% empty %}

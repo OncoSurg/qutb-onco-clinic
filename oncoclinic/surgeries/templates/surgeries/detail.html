@@ -36,7 +36,7 @@
   <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a|person }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
   <div class="fact"><span class="k">طبيب التخدير</span><span class="v">{{ s.anesthesiologist|default:"—" }}</span></div>
   <div class="fact"><span class="k">نوع التخدير</span><span class="v">{{ s.get_anesthesia_type_display }}</span></div>
-  <div class="fact"><span class="k">مدة العملية</span><span class="v"><span class="num">{{ s.duration_minutes }}</span> دقيقة</span></div>
+  <div class="fact"><span class="k">مدة العملية</span><span class="v">{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> دقيقة{% else %}—{% endif %}</span></div>
   <div class="fact"><span class="k">السعر الافتراضي</span><span class="v"><span class="money">{{ s.surgery_type.default_price|money }}</span> ج.م</span></div>
   <div class="fact"><span class="k">التشخيص</span><span class="v">{{ s.patient.tumor_type|default:"—" }}{% if s.patient.tumor_stage %} · {{ s.patient.tumor_stage }}{% endif %}</span></div>
 </div>

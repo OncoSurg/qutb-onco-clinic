@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}مراجعة الاستيراد{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>مراجعة الاستيراد</h1>
+    <p>الملف: <b>{{ name }}</b>{% if preview %} · <span class="num">{{ ok_count }}</span> عملية جاهزة{% if skip_count %} · <span class="num">{{ skip_count }}</span> هتتخطّى{% endif %}{% endif %}</p>
+  </div>
+</div>
+
+<form method="post" class="stack">
+  {% csrf_token %}
+  <fieldset>
+    <legend>1. كل عمود في الملف بيمثّل إيه؟</legend>
+    <p class="muted" style="margin:0 0 10px">البرنامج خمّن من عناوين الأعمدة. صحّح أي اختيار غلط ودوس «تحديث المراجعة». الخانات اللي عليها * لازم تتحدد.</p>
+    <div class="grid">
+      {% for field, label, col in fields %}
+      <div class="field">
+        <label for="col_{{ field }}">{{ label }}</label>
+        <select name="col_{{ field }}" id="col_{{ field }}">
+          <option value="">— مش موجود في الملف —</option>
+          {% for h in headers %}<option value="{{ forloop.counter0 }}"{% if forloop.counter0 == col %} selected{% endif %}>{{ h }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn" type="submit" name="action" value="remap">تحديث المراجعة</button></div>
+  </fieldset>
+
+  {% if missing %}
+    <div class="msg error">حدّد العمود بتاع: {{ missing|join:" · " }}</div>
+    <div class="panel"><div class="panel-h"><h2>أول صفوف في الملف</h2></div><div class="tablewrap"><table>
+      <thead><tr>{% for h in headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in sample %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div></div>
+  {% else %}
+  <section class="panel">
+    <div class="panel-h"><h2>2. العمليات</h2><span class="muted">شيل العلامة من أي عملية مش عايز تستوردها</span></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th></th><th>صف</th><th>التاريخ</th><th>العملية</th><th>المريض</th><th>المستشفى</th><th>الحالة</th></tr></thead>
+      <tbody>
+      {% for r in preview %}
+        <tr{% if r.problem %} class="dim"{% endif %}>
+          <td>{% if not r.problem %}<input type="checkbox" name="row" value="{{ r.line }}" checked aria-label="استيراد صف {{ r.line }}">{% endif %}</td>
+          <td class="num">{{ r.line }}</td>
+          <td class="num">{% if r.when %}{{ r.when|date:"Y-m-d" }}{% else %}{{ r.date|default:"—" }}{% endif %}</td>
+          <td>{{ r.procedure|default:"—" }}{% if r.procedure and not r.type_obj %} <span class="chip warn">نوع جديد</span>{% endif %}</td>
+          <td>{% if r.patient_obj %}<a href="{% url 'patients:detail' r.patient_obj.pk %}">{{ r.patient_obj.full_name }}</a> <span class="muted num">{{ r.patient_obj.file_number }}</span>
+              {% else %}{{ r.patient|default:"—" }}{% if r.phone %} <span class="muted num">{{ r.phone }}</span>{% endif %}{% if not r.problem %} <span class="chip info">ملف جديد</span>{% endif %}{% endif %}</td>
+          <td>{{ r.hospital|default:"—" }}</td>
+          <td>{% if r.problem %}<span class="chip bad">هتتخطّى: {{ r.problem }}</span>{% else %}<span class="chip ok">جاهزة</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </section>
+  <fieldset>
+    <legend>3. الاستيراد</legend>
+    <label class="inline-check" style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="mark_done"> سجّل نتيجة العمليات اللي فاتت «ناجحة» (أو «حدثت مضاعفات» لو المضاعفات مكتوبة)</label>
+    <p class="muted" style="margin:6px 0 0">الجرّاح الرئيسي: الطبيب · العملية من غير مدة بتتسجّل من غير مدة · المريض الجديد بيتفتحله ملف بتاريخ العملية · نوع العملية الجديد بيتضاف للقائمة بسعر 0.</p>
+  </fieldset>
+  <div class="actions">
+    <button class="btn primary" type="submit" name="action" value="import"{% if not ok_count %} disabled{% endif %}>استيراد العمليات المعلّمة</button>
+    <a class="btn" href="{% url 'surgeries:import' %}">ملف تاني</a>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

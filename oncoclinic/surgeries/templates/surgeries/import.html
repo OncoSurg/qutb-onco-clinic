@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}استيراد عمليات{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>استيراد العمليات من ملف</h1>
+    <p>من تطبيق الـ logbook على الموبايل: صدّر العمليات كملف Excel (.xlsx) أو CSV، وارفعه هنا.</p>
+  </div>
+</div>
+{% if error %}<div class="msg error">{{ error }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="stack">
+  {% csrf_token %}
+  <fieldset>
+    <legend>الملف</legend>
+    <div class="field">
+      <label for="id_file">ملف العمليات *</label>
+      <input type="file" name="file" id="id_file" accept=".xlsx,.xlsm,.csv" required>
+      <span class="help">أول صف في الملف لازم يكون عناوين الأعمدة (التاريخ، اسم العملية، اسم المريض…) · لحد 2000 عملية في المرة</span>
+    </div>
+    <p class="muted" style="margin:12px 0 0">الخطوة الجاية: هتشوف كل عمود اتربط بإيه، وكل عملية هتتسجّل لمين، قبل ما أي حاجة تتحفظ.</p>
+  </fieldset>
+  <div class="actions">
+    <button class="btn primary" type="submit">رفع ومراجعة</button>
+    <a class="btn" href="{% url 'surgeries:list' %}">إلغاء</a>
+  </div>
+</form>
+{% endblock %}

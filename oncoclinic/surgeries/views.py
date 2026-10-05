@@ -166,3 +166,73 @@ def consent(request, pk):
     return render(request, "surgeries/consent.html", {
         "surgery": surgery, "form": form, "assistants": surgery.assistant_surgeons.all(),
     })
+
+
+# --- import from a logbook file (Excel / CSV exported from a phone app) -------------------------
+
+IMPORT_KEY = "surgery_import"  # session: file name, headers, rows, column mapping
+
+
+@role_required("surgeries.edit")
+def import_upload(request):
+    """Step 1: choose the file. Its rows wait in the session for the review step."""
+    from .importer import FileProblem, guess_mapping, read_table
+    error = ""
+    if request.method == "POST":
+        upload = request.FILES.get("file")
+        if not upload:
+            error = "اختار الملف الأول."
+        else:
+            try:
+                headers, rows = read_table(upload)
+            except FileProblem as problem:
+                error = str(problem)
+            else:
+                request.session[IMPORT_KEY] = {"name": upload.name, "headers": headers, "rows": rows,
+                                               "mapping": guess_mapping(headers)}
+                return redirect("surgeries:import-review")
+    return render(request, "surgeries/import.html", {"error": error})
+
+
+@role_required("surgeries.edit")
+def import_review(request):
+    """Step 2: which column is which (guessed, adjustable), every row checked, then import."""
+    from followups.models import default_doctor
+    from .importer import FIELDS, REQUIRED, apply, build_preview
+    data = request.session.get(IMPORT_KEY)
+    if not data:
+        messages.error(request, "ارفع الملف الأول.")
+        return redirect("surgeries:import")
+    headers, rows, mapping = data["headers"], data["rows"], data["mapping"]
+
+    if request.method == "POST":
+        new_mapping = {}
+        for field in FIELDS:
+            value = request.POST.get(f"col_{field}", "")
+            new_mapping[field] = int(value) if value.isdigit() and int(value) < len(headers) else None
+        mapping = data["mapping"] = new_mapping
+        request.session.modified = True
+        if request.POST.get("action") == "import":
+            preview = build_preview(rows, mapping)
+            chosen = {int(x) for x in request.POST.getlist("row") if x.isdigit()}
+            doctor = default_doctor(request.user)
+            made, patients, types = apply(preview, chosen, request.user, doctor,
+                                          mark_done=request.POST.get("mark_done") == "on")
+            del request.session[IMPORT_KEY]
+            text = f"اتستوردت {made} عملية من «{data['name']}»"
+            if patients:
+                text += f" · اتفتح {patients} ملف مريض جديد"
+            if types:
+                text += f" · اتضاف {types} نوع عملية جديد للقائمة بسعر 0 (عدّل أسعارها من الإدارة)"
+            messages.success(request, text)
+            return redirect(reverse("surgeries:list") + "?period=all")
+
+    missing = [FIELDS[f][0] for f in REQUIRED if mapping.get(f) is None]
+    preview = build_preview(rows, mapping) if not missing else []
+    return render(request, "surgeries/import_review.html", {
+        "name": data["name"], "headers": headers, "sample": rows[:3],
+        "fields": [(f, label, mapping.get(f)) for f, (label, _) in FIELDS.items()],
+        "missing": missing, "preview": preview,
+        "ok_count": sum(1 for r in preview if not r["problem"]),
+        "skip_count": sum(1 for r in preview if r["problem"]),
+    })

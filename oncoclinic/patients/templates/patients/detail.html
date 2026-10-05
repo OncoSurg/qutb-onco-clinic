@@ -281,7 +281,7 @@
           <td><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
           <td>{{ s.lead_surgeon|person }}</td>
           <td>{{ s.get_anesthesia_type_display }}</td>
-          <td><span class="num">{{ s.duration_minutes }}</span> دقيقة</td>
+          <td>{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> دقيقة{% else %}—{% endif %}</td>
           <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
       {% empty %}<tr><td colspan="6" class="empty">لا توجد عمليات مسجلة.</td></tr>{% endfor %}
