@@ -22,9 +22,7 @@ def prescription_create(request, patient_pk):
         for i in source.items.all()
     ] if source else []
     FormSet = item_formset(extra=len(rows) + 3)
-    form = PrescriptionForm(request.POST or None, initial={
-        "diagnosis": patient.tumor_type, "notes": source.notes if source else "",
-    })
+    form = PrescriptionForm(request.POST or None, initial={"notes": source.notes if source else ""})
     formset = FormSet(request.POST or None, instance=Prescription(), initial=rows, prefix="items")
 
     if request.method == "POST" and form.is_valid() and formset.is_valid():
@@ -32,6 +30,7 @@ def prescription_create(request, patient_pk):
             prescription = form.save(commit=False)
             prescription.patient = patient
             prescription.doctor = request.user
+            prescription.diagnosis = patient.tumor_type  # the file's diagnosis at the time of writing
             prescription.save()
             formset.instance = prescription
             formset.save()

@@ -105,12 +105,13 @@ def suggested_items(surgery=None, followup=None):
             dict(item_type=ItemType.EQUIPMENT_RENTAL, description="إيجار أجهزة طبية", quantity=1),
             dict(item_type=ItemType.SUPPLIES, description="مستلزمات طبية", quantity=1),
         ]
-    kind = ConsultationPrice.ConsultationType
     if followup:
-        return [dict(item_type=ItemType.CONSULTATION, description="كشف متابعة",
-                     quantity=1, unit_price=consultation_price(kind.FOLLOWUP))]
-    return [dict(item_type=ItemType.CONSULTATION, description="كشف أولي",
-                 quantity=1, unit_price=consultation_price(kind.INITIAL))]
+        # the visit's own type and price (كشف / إعادة), as «تحصيل الكشف» charges it
+        from .visits import visit_prices
+        return [dict(item_type=ItemType.CONSULTATION, description=followup.get_visit_type_display(),
+                     quantity=1, unit_price=visit_prices()[followup.visit_type])]
+    # a free invoice (other charges): visit fees are collected from the visit itself
+    return []
 
 
 def require_priced_rows(formset):

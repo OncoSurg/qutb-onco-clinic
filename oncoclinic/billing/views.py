@@ -97,6 +97,13 @@ def _source(request):
 @role_required("billing.create")
 def invoice_create(request):
     patient, surgery, followup = _source(request)
+    if followup:
+        # a visit's fee is charged once («تحصيل الكشف»): never a second consultation invoice
+        from .visits import visit_invoice
+        existing = visit_invoice(followup)
+        if existing:
+            messages.info(request, f"الزيارة دي ليها فاتورة كشف بالفعل: {existing.invoice_number}")
+            return redirect("billing:detail", pk=existing.pk)
     initial = {"patient": patient and patient.pk,
                "related_surgery": surgery and surgery.pk,
                "related_followup": followup and followup.pk}

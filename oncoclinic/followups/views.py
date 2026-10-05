@@ -106,9 +106,7 @@ def followup_create(request):
                 followup.patient = Patient.objects.create(**form.new_patient, registered_by=request.user)
                 followup.visit_type = VisitType.EXAM
                 opened = f" · اتفتح ملف جديد رقم {followup.patient.file_number}"
-            if followup.status == Status.CHECKED_IN:
-                followup.checked_in_at = timezone.now()
-            followup.save()
+            followup.save()  # booked: its status changes on the day's list (set_status)
         local = timezone.localtime(followup.scheduled_at)
         messages.success(request, f"تم حجز موعد {followup.patient.full_name} يوم {local:%Y-%m-%d} "
                                   f"الساعة {local:%H:%M}{opened}")
@@ -119,12 +117,10 @@ def followup_create(request):
 @role_required("followups.book")
 def followup_update(request, pk):
     followup = get_object_or_404(FollowUp.objects.select_related("patient"), pk=pk)
-    previous_status, previous_time = followup.status, followup.scheduled_at
+    previous_time = followup.scheduled_at
     form = FollowUpForm(request.POST or None, instance=followup)
     if request.method == "POST" and form.is_valid():
         followup = form.save(commit=False)
-        if followup.status == Status.CHECKED_IN and previous_status != Status.CHECKED_IN:
-            followup.checked_in_at = timezone.now()
         rescheduled = followup.reminder_sent and followup.scheduled_at != previous_time
         if rescheduled:
             # The patient was reminded of the old time: needs a new reminder
@@ -132,7 +128,11 @@ def followup_update(request, pk):
         followup.save()
         messages.success(request, "تم حفظ الموعد" + (" · تغيّر الموعد، فأرسل للمريض تذكيرًا جديدًا" if rescheduled else ""))
         return redirect("patients:detail", pk=followup.patient_id)
-    return render(request, "followups/form.html", {"form": form, "followup": followup})
+    from billing.visits import visit_invoice, visit_prices
+    return render(request, "followups/form.html", {
+        "form": form, "followup": followup, "status_choices": Status.choices,
+        "fee_invoice": visit_invoice(followup), "fee_price": visit_prices().get(followup.visit_type),
+    })
 
 
 @role_required("followups.book")

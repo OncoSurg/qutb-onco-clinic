@@ -591,3 +591,58 @@ class ExamSheetIsTheVisitRecordTests(TestCase):
         self.assertIn("الجرح ملتئم", page)
         self.assertNotIn('name="visit_notes"', page)
         self.assertNotIn('name="next_followup_date"', page)
+
+
+class OneWayEachTests(TestCase):
+    """Review items 7-10: one way to charge a visit, one attachments list for the doctor,
+    one place for the visit status, the prescription's diagnosis from the file."""
+
+    setUpTestData = classmethod(VisitFeeTests.setUpTestData.__func__)  # same users and prices (not its tests)
+
+    def visit(self, **extra):
+        from followups.models import FollowUp
+        return FollowUp.objects.create(patient=make_patient(9), doctor=self.doctor, scheduled_at=timezone.now(),
+                                       status="CHECKED_IN", visit_type="EXAM", **extra)
+
+    def test_visit_fee_once_from_the_appointment_page(self):
+        v = self.visit()
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("followups:update", args=[v.pk])).content.decode()
+        self.assertIn(reverse("billing:visit-charge", args=[v.pk]), page)
+        self.assertIn("تحصيل كشف", page)
+        self.assertNotIn('name="status"', page.split("حالة الموعد:")[0])   # no status field in the form itself
+        self.client.post(reverse("billing:visit-charge", args=[v.pk]), {"next": "/"})
+        invoice = v.patient.invoices.get()
+        page = self.client.get(reverse("followups:update", args=[v.pk])).content.decode()
+        self.assertIn(invoice.invoice_number, page)
+        # the invoice form for this visit sends to the existing invoice instead of a second one
+        response = self.client.get(reverse("billing:create"), {"followup": v.pk})
+        self.assertRedirects(response, reverse("billing:detail", args=[invoice.pk]))
+
+    def test_free_invoice_starts_empty(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(reverse("billing:create")).content.decode()
+        self.assertNotIn("كشف أولي", page)
+
+    def test_doctor_attachments_are_on_the_exam_sheet(self):
+        p = make_patient(3)
+        self.client.force_login(self.doctor)
+        page = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "attachments"}).content.decode()
+        self.assertIn("ورقة الكشف", page)
+        self.assertIn('name="findings"', page)                  # landed on the exam sheet
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "attachments"}).content.decode()
+        self.assertNotIn('name="findings"', page)
+
+    def test_prescription_diagnosis_comes_from_the_file(self):
+        from clinical.models import Prescription
+        p = make_patient(4, tumor_type="فتق إربي - Inguinal hernia")
+        self.client.force_login(self.doctor)
+        form = self.client.get(reverse("clinical:prescription-create", args=[p.pk])).content.decode()
+        self.assertIn("فتق إربي - Inguinal hernia", form)
+        self.assertNotIn('name="diagnosis"', form)
+        self.client.post(reverse("clinical:prescription-create", args=[p.pk]), {
+            "items-TOTAL_FORMS": "1", "items-INITIAL_FORMS": "0", "diagnosis": "تشخيص تاني",
+            "items-0-drug_name": "Cataflam 50 mg", "items-0-dose": "قرص", "items-0-duration": "5 أيام",
+            "items-0-instructions": ""})
+        self.assertEqual(Prescription.objects.get().diagnosis, "فتق إربي - Inguinal hernia")

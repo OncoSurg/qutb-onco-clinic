@@ -35,8 +35,9 @@
 
   <fieldset>
     <legend>التشخيص والتعليمات</legend>
+    <p style="margin:0 0 10px">التشخيص: <b>{{ patient.tumor_type|default:"لم يُسجَّل" }}</b>
+      <span class="muted">· بيتطبع على الروشتة · لتغييره <a href="{% url 'patients:detail' patient.pk %}?tab=exam">عدّله في ورقة الكشف</a></span></p>
     <div class="grid">
-      {% include "_field.html" with field=form.diagnosis %}
       {% include "_field.html" with field=form.notes %}
     </div>
   </fieldset>

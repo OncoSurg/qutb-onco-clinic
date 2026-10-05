@@ -141,6 +141,8 @@ def patient_detail(request, pk):
     allowed = [(key, label) for key, label, cap in TABS if request.user.can(cap)]
     default = "exam" if request.user.can("patients.clinical") else "overview"
     tab = request.GET.get("tab", default)
+    if tab == "attachments" and request.user.can("patients.clinical"):
+        tab = "exam"  # same list as the exam sheet's step 4 (التحاليل والأشعات)
     if tab not in dict(allowed):
         tab = default
 

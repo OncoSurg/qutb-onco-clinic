@@ -93,6 +93,10 @@ class RoleAccessTests(TestCase):
             "visit_notes": "محاولة تغيير",
         })
         self.followup.refresh_from_db()
+        self.assertEqual(self.followup.status, "SCHEDULED")   # the status is not changed from this form
+        # it changes on the day's list (one place for the visit status)
+        self.client.post(reverse("followups:set-status", args=[self.followup.pk]), {"status": "CHECKED_IN"})
+        self.followup.refresh_from_db()
         self.assertEqual(self.followup.status, "CHECKED_IN")
         self.assertEqual(self.followup.visit_notes, "ملاحظة سرية")
 

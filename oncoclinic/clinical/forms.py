@@ -1,20 +1,14 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
-from oncoclinic_core.forms import DiagnosisInput
 from .models import Drug, Prescription, PrescriptionItem
 
 
 class PrescriptionForm(forms.ModelForm):
     class Meta:
         model = Prescription
-        fields = ["diagnosis", "notes"]
+        fields = ["notes"]  # diagnosis: the patient's, set by the view (edited on the exam sheet)
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        from patients.forms import diagnosis_groups
-        self.fields["diagnosis"].widget = DiagnosisInput(groups=diagnosis_groups())
 
 
 class PrescriptionItemForm(forms.ModelForm):

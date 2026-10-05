@@ -14,9 +14,9 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
     class Meta:
         model = FollowUp
         fields = [
-            "patient", "doctor", "scheduled_at", "visit_type", "status", "related_surgery",
+            "patient", "doctor", "scheduled_at", "visit_type", "related_surgery",
         ]
-        labels = {"patient": "المريض", "status": "حالة الموعد"}
+        labels = {"patient": "المريض"}
         widgets = {
             "scheduled_at": forms.DateTimeInput(**DATETIME_WIDGET),
         }

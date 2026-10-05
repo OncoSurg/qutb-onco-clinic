@@ -5,9 +5,13 @@
 <div class="head">
   <div>
     <h1>{% if followup %}موعد متابعة{% else %}حجز موعد جديد{% endif %}</h1>
-    {% if followup %}<p>{% include "_patient_ref.html" with p=followup.patient %}</p>{% endif %}
+    {% if followup %}<p>{% include "_patient_ref.html" with p=followup.patient %}</p>
+    <div class="vline" style="margin-top:6px;align-items:center">حالة الموعد: {% with f=followup %}{% include "_visit_status.html" %}{% if can.followups_book %} {% include "_status_form.html" %}{% endif %}{% endwith %}</div>{% endif %}
   </div>
-  {% if followup and can.billing_create %}<div class="actions"><a class="btn" href="{% url 'billing:create' %}?followup={{ followup.pk }}">إصدار فاتورة الكشف</a></div>{% endif %}
+  {% if followup and can.billing_create %}<div class="actions">
+    {% if fee_invoice %}<a class="btn" href="{% url 'billing:detail' fee_invoice.pk %}">فاتورة الكشف <span class="num">{{ fee_invoice.invoice_number }}</span></a>
+    {% elif fee_price %}<form method="post" action="{% url 'billing:visit-charge' followup.pk %}" class="inline-form">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn primary" type="submit">تحصيل {{ followup.get_visit_type_display }} <span class="num">{{ fee_price|floatformat:"0" }}</span> ج.م</button></form>{% endif %}
+  </div>{% endif %}
 </div>
 
 <form method="post" class="stack" novalidate>
@@ -30,7 +34,6 @@
       {% include "_field.html" with field=form.doctor %}
       {% include "_field.html" with field=form.scheduled_at %}
       {% include "_field.html" with field=form.visit_type %}
-      {% include "_field.html" with field=form.status %}
       {% include "_field.html" with field=form.related_surgery %}
     </div>
   </fieldset>
