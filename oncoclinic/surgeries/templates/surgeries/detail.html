@@ -58,6 +58,7 @@
       <span class="muted">رُفع <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }} · {{ a.get_source_display }}</span>
     {% endfor %}
   </div>
+  {% if can.patients_clinical %}<p class="muted" style="margin:0 16px 12px">التقرير محفوظ في مرفقات المريض (تقرير باثولوجي). <a href="{% url 'patients:detail' s.patient_id %}?tab=exam#onco-data">سجّل النوع النسيجي والمستقبلات في ورقة الكشف ←</a></p>{% endif %}
   {% elif s.pathology_sent %}
   <p class="empty">العينة اتبعتت للمعمل ولسه النتيجة ما اترفعتش.</p>
   {% else %}

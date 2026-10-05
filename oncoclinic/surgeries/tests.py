@@ -132,3 +132,21 @@ class HospitalServicePathologyTests(TestCase):
         self.assertEqual(stats["by_hospital"][0]["label"], "مستشفى الواسطى المركزي")
         self.assertEqual(stats["by_hospital"][0]["count"], 2)
         self.assertEqual({r["label"] for r in stats["by_service"]}, {"خاص", "تأمين خاص"})
+
+
+    def test_report_stored_once_and_shown_on_exam_sheet_and_medical_file(self):
+        """The report is stored once (patient attachment) and shown where the pathology data is written."""
+        s = self.make_surgery(pathology_sent=True)
+        self.client.force_login(self.reception)
+        self.client.post(reverse("surgeries:pathology-upload", args=[s.pk]), {"files": [scan("rep.jpg")], "source": "CLINIC"})
+        report = s.pathology_files.get()
+        self.assertEqual(report.attachment_type, "PATHOLOGY")    # the same file the patient file lists
+        self.client.force_login(self.doctor)
+        sheet = self.client.get(reverse("patients:detail", args=[self.patient.pk]), {"tab": "exam"}).content.decode()
+        self.assertIn("تقارير الباثولوجي", sheet)
+        self.assertIn(report.file.url, sheet)
+        self.assertIn("لسه النوع النسيجي ما اتسجّلش", sheet)
+        overview = self.client.get(reverse("patients:detail", args=[self.patient.pk]), {"tab": "overview"}).content.decode()
+        self.assertIn(report.file.url, overview)
+        page = self.client.get(reverse("surgeries:detail", args=[s.pk])).content.decode()
+        self.assertIn("سجّل النوع النسيجي والمستقبلات في ورقة الكشف", page)

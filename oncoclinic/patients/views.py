@@ -19,7 +19,6 @@ from billing.views import with_totals
 from billing.visits import charge_visit
 from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
-from clinical.forms import TumorBoardForm
 from clinical.models import ExamTemplate
 from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
@@ -189,7 +188,8 @@ def patient_detail(request, pk):
         "exam_templates": _exam_templates() if request.user.can("patients.clinical") else [],
         "prescriptions": patient.prescriptions.select_related("doctor").prefetch_related("items")[:10],
         "tumor_boards": patient.tumor_boards.select_related("recorded_by")[:10],
-        "tumor_board_form": TumorBoardForm() if request.user.can("patients.clinical") else None,
+        # pathology: one store (patient attachments of type PATHOLOGY), shown beside the pathology data
+        "pathology_reports": patient.attachments.filter(attachment_type="PATHOLOGY").order_by("-uploaded_at"),
         "whatsapp_request_url": _whatsapp_request_url(patient),
         "next_visit": next_visit,
         "outstanding": (
@@ -226,6 +226,8 @@ def exam_save(request, pk):
         text = "تم حفظ ورقة الكشف"
         if exam:
             text += " وتسجيل الكشف · الزيارة اتسجّلت «تمت»"
+        if form.tumor_board:
+            text += f" · قرار Tumor Board: {form.tumor_board.get_plan_display()}"
         if form.next_visit:
             local = timezone.localtime(form.next_visit.scheduled_at)
             text += f" · اتحجز موعد إعادة يوم {local:%Y-%m-%d} الساعة {local:%H:%M}"

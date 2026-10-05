@@ -1,17 +1,11 @@
 from django.contrib import messages
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.views.decorators.http import require_POST
 
 from accounts.permissions import role_required
 from patients.models import Patient
-from .forms import PrescriptionForm, TumorBoardForm, item_formset
+from .forms import PrescriptionForm, item_formset
 from .models import Drug, Prescription
-
-
-def _exam_tab(patient, anchor=""):
-    return reverse("patients:detail", args=[patient.pk]) + "?tab=exam" + (f"#{anchor}" if anchor else "")
 
 
 @role_required("patients.clinical")
@@ -59,18 +53,3 @@ def prescription_print(request, pk):
     )
     return render(request, "clinical/prescription_print.html", {"p": prescription})
 
-
-@role_required("patients.clinical")
-@require_POST
-def tumor_board_add(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk)
-    form = TumorBoardForm(request.POST)
-    if form.is_valid():
-        decision = form.save(commit=False)
-        decision.patient = patient
-        decision.recorded_by = request.user
-        decision.save()
-        messages.success(request, f"تم تسجيل قرار Tumor Board: {decision.get_plan_display()}")
-    else:
-        messages.error(request, "لم يُحفظ القرار. " + " ".join(e for errs in form.errors.values() for e in errs))
-    return redirect(_exam_tab(patient, "tumor-board"))

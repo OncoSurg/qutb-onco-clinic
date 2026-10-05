@@ -1,8 +1,8 @@
 from django import forms
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
-from oncoclinic_core.forms import ArabicEmptyLabelMixin, DiagnosisInput
-from .models import Drug, Prescription, PrescriptionItem, TumorBoardDecision
+from oncoclinic_core.forms import DiagnosisInput
+from .models import Drug, Prescription, PrescriptionItem
 
 
 class PrescriptionForm(forms.ModelForm):
@@ -57,13 +57,3 @@ def item_formset(extra):
         Prescription, PrescriptionItem, form=PrescriptionItemForm, formset=BaseItemFormSet,
         extra=extra, can_delete=True,
     )
-
-
-class TumorBoardForm(ArabicEmptyLabelMixin, forms.ModelForm):
-    class Meta:
-        model = TumorBoardDecision
-        fields = ["meeting_date", "plan", "decision", "attendees"]
-        widgets = {
-            "meeting_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-            "decision": forms.Textarea(attrs={"rows": 3}),
-        }

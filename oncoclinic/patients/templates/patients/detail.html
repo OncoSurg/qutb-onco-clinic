@@ -100,7 +100,14 @@
         {% include "_field.html" with field=exam_form.tumor_location %}
         {% include "_field.html" with field=exam_form.current_status %}
       </div>
-      <details class="onco" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.tnm or patient.histology or patient.receptors %}open{% endif %}>
+      {% if pathology_reports %}
+      <div class="msg path-reports">
+        <b>تقارير الباثولوجي:</b>
+        {% for a in pathology_reports %}<a href="{{ a.file.url }}" target="_blank" rel="noopener">📄 {{ a.title }}</a> <span class="muted num">{{ a.uploaded_at|date:"Y-m-d" }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}
+        {% if not patient.histology and not patient.is_general_surgery %}<div>وصل تقرير ولسه النوع النسيجي ما اتسجّلش: سجّله في «بيانات الورم المنظّمة» تحت.</div>{% endif %}
+      </div>
+      {% endif %}
+      <details class="onco" id="onco-data" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.tnm or patient.histology or patient.receptors or pathology_reports %}open{% endif %}>
         <summary>بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>
         <div class="tnm-grid">
           {% include "_field.html" with field=exam_form.tnm_basis %}
@@ -132,7 +139,7 @@
     </fieldset>
 
     <fieldset id="decision">
-      <legend><span class="step">3</span> القرار والخطة</legend>
+      <legend><span class="step">3</span> قرار العلاج والخطة</legend>
       {% if decision %}
       <p class="muted" style="margin:0 0 10px">القرار الحالي {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %} · من كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span>
         {% if decision_surgery_url and can.surgeries_edit %} · <a href="{{ decision_surgery_url }}">تسجيل العملية ←</a>{% endif %}</p>
@@ -141,6 +148,24 @@
         {% include "_field.html" with field=exam_form.surgical_decision %}
         {% include "_field.html" with field=exam_form.planned_procedure %}
         {% include "_field.html" with field=exam_form.decision_notes %}
+      </div>
+      <details class="onco" id="tumor-board" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if tumor_boards %}open{% endif %}>
+        <summary>Tumor Board (MDT){% if tumor_boards %} · آخر قرار: {{ tumor_boards.0.get_plan_display }} <span class="num">{{ tumor_boards.0.meeting_date|date:"Y-m-d" }}</span>{% endif %}</summary>
+        {% for tb in tumor_boards %}
+          <div class="exam">
+            <div><span class="chip accent">{{ tb.get_plan_display }}</span> <span class="muted num">{{ tb.meeting_date|date:"Y-m-d" }}</span>{% if tb.attendees %} <span class="muted">· الحضور: {{ tb.attendees }}</span>{% endif %} <span class="muted">· {{ tb.recorded_by|person }}</span></div>
+            <p>{{ tb.decision }}</p>
+          </div>
+        {% endfor %}
+        <p class="muted" style="margin:6px 0">لتسجيل قرار جديد: اختار الخطة واكتب القرار. لو القرار الجراحي فوق «العرض على Tumor Board» أو فاضي، بيتحدّث لوحده حسب الخطة.</p>
+        <div class="grid">
+          {% include "_field.html" with field=exam_form.tb_plan %}
+          {% include "_field.html" with field=exam_form.tb_meeting_date %}
+          {% include "_field.html" with field=exam_form.tb_decision %}
+          {% include "_field.html" with field=exam_form.tb_attendees %}
+        </div>
+      </details>
+      <div class="grid" style="margin-top:12px">
         {% include "_field.html" with field=exam_form.requested_tests %}
         {% include "_field.html" with field=exam_form.next_visit_on %}
         {% include "_field.html" with field=exam_form.next_visit_at %}
@@ -156,28 +181,6 @@
   <h2 class="step-title" id="rx"><span class="step">5</span> الروشتة</h2>
   {% include "patients/_prescriptions.html" %}
 
-  <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>
-  <h2 class="step-title" id="tumor-board"><span class="step">6</span> قرارات Tumor Board</h2>
-  <section class="panel">
-    {% for tb in tumor_boards %}
-      <div class="exam" style="padding:10px 16px">
-        <div><span class="chip accent">{{ tb.get_plan_display }}</span> <span class="muted num">{{ tb.meeting_date|date:"Y-m-d" }}</span>{% if tb.attendees %} <span class="muted">· الحضور: {{ tb.attendees }}</span>{% endif %}</div>
-        <p>{{ tb.decision }}</p>
-        <div class="muted" style="font-size:12px">سجّله {{ tb.recorded_by|person }}</div>
-      </div>
-    {% empty %}<div class="empty">لم يُسجَّل أي قرار بعد.</div>{% endfor %}
-    <form method="post" action="{% url 'clinical:tumor-board-add' patient.pk %}" class="upload">
-      {% csrf_token %}
-      <div class="grid">
-        {% include "_field.html" with field=tumor_board_form.meeting_date %}
-        {% include "_field.html" with field=tumor_board_form.plan %}
-        {% include "_field.html" with field=tumor_board_form.decision %}
-        {% include "_field.html" with field=tumor_board_form.attendees %}
-      </div>
-      <div class="actions"><button class="btn primary" type="submit">تسجيل القرار</button></div>
-    </form>
-  </section>
-  </div>
 
   {{ exam_templates|json_script:"exam-templates" }}
   <script>
@@ -211,7 +214,7 @@
     <div class="fact"><span class="k">الموقع</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
     {% if not patient.is_general_surgery %}
     <div class="fact"><span class="k">TNM</span><span class="v num">{{ patient.tnm|default:"—" }}</span></div>
-    <div class="fact"><span class="k">الباثولوجي</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}</span></div>
+    <div class="fact"><span class="k">الباثولوجي</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}{% with r=pathology_reports.0 %}{% if r %}<div><a href="{{ r.file.url }}" target="_blank" rel="noopener">📄 التقرير</a> <span class="muted num">{{ r.uploaded_at|date:"Y-m-d" }}</span></div>{% endif %}{% endwith %}</span></div>
     <div class="fact"><span class="k">المستقبلات</span><span class="v num">{{ patient.receptors|default:"—" }}</span></div>
     <div class="fact"><span class="k">طبيب الأورام المعالج</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
     <div class="fact"><span class="k">المستشفى / المركز المعالج</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>

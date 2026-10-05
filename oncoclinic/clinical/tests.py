@@ -93,18 +93,30 @@ class ExamSheetOncologyTests(ClinicalBase):
         self.assertEqual(self.patient.receptors, "ER إيجابي · PR إيجابي · HER2 سلبي · Ki-67 20%")
         self.assertEqual(self.patient.grade, "G2")
 
-    def test_tumor_board(self):
-        url = reverse("clinical:tumor-board-add", args=[self.patient.pk])
-        data = {"meeting_date": "2026-09-20", "plan": "NEOADJUVANT", "decision": "4 جرعات AC ثم إعادة تقييم",
-                "attendees": "جراحة، أورام، أشعة"}
+    def test_tumor_board_is_part_of_the_treatment_decision(self):
+        """Recorded on the exam sheet: it becomes the current decision when none (or «Tumor Board
+        pending») was chosen, and a doctor's own choice is kept."""
+        url = reverse("patients:exam-save", args=[self.patient.pk])
+        data = {"tb_meeting_date": "2026-09-20", "tb_plan": "NEOADJUVANT", "tb_decision": "4 جرعات AC ثم إعادة تقييم",
+                "tb_attendees": "جراحة، أورام، أشعة", "surgical_decision": "TUMOR_BOARD"}
         self.login(self.reception)
         self.assertEqual(self.client.post(url, data).status_code, 403)
         self.login(self.doctor)
         self.client.post(url, data)
         tb = TumorBoardDecision.objects.get()
         self.assertEqual((tb.plan, tb.recorded_by), ("NEOADJUVANT", self.doctor))
+        current = self.patient.current_decision
+        self.assertEqual(current.surgical_decision, "NEOADJUVANT")
+        self.assertIn("Tumor Board: 4 جرعات AC", current.decision_notes)
         page = self.client.get(reverse("patients:detail", args=[self.patient.pk])).content.decode()
         self.assertIn("4 جرعات AC ثم إعادة تقييم", page)
+        self.assertNotIn("قرارات Tumor Board</h2>", page)          # no separate step any more
+        # the doctor's explicit decision wins over the board's plan
+        self.client.post(url, {"tb_plan": "SURGERY", "tb_decision": "جراحة", "surgical_decision": "NO_SURGERY"})
+        self.assertEqual(self.patient.current_decision.surgical_decision, "NO_SURGERY")
+        # a plan without the decision text is refused
+        self.client.post(url, {"tb_plan": "PALLIATIVE"})
+        self.assertEqual(TumorBoardDecision.objects.count(), 2)
 
 
 class ConsentAndPlanTests(ClinicalBase):

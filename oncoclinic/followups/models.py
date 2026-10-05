@@ -50,6 +50,7 @@ class FollowUp(models.Model):
     results = models.TextField(blank=True, verbose_name="النتائج")
     recommendations = models.TextField(blank=True, verbose_name="التوصيات")
 
+    # Legacy (before 2026-10): the patient's state is Patient.current_status, set on the exam sheet
     patient_trend = models.CharField(
         max_length=20, choices=PatientTrend.choices, blank=True, verbose_name="اتجاه حالة المريض"
     )

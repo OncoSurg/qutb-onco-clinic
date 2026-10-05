@@ -348,6 +348,12 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                                         help_text="اختر من قائمة العمليات أو اكتبها")
     decision_notes = forms.CharField(label="تفاصيل القرار", required=False, widget=_text(2),
                                      help_text="مثال: بعد أشعة مقطعية على الصدر · ميعاد العملية المبدئي")
+    # Tumor Board (MDT) result: recorded here with the decision (one place for the treatment plan)
+    tb_meeting_date = forms.DateField(label="تاريخ اجتماع Tumor Board", required=False,
+                                      widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}))
+    tb_plan = forms.ChoiceField(label="خطة Tumor Board", required=False)
+    tb_decision = forms.CharField(label="قرار Tumor Board والتوصيات", required=False, widget=_text(2))
+    tb_attendees = forms.CharField(label="الحضور", required=False, max_length=300)
     requested_tests = forms.CharField(label="الفحوصات المطلوبة", required=False, widget=_text(2),
                                       help_text="التحاليل والأشعة المطلوبة قبل الزيارة الجاية")
     # The next visit is booked for real (appointments, reminders), not just written down
@@ -383,6 +389,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         for name in ("treating_oncologist", "treating_center"):
             self.fields[name].widget = DatalistInput(options=distinct_values(Patient.objects.all(), name))
         self.fields["ki67"].widget.attrs.update({"min": 0, "max": 100})
+        from clinical.models import TumorBoardDecision  # (clinical imports patients: import here)
+        self.fields["tb_plan"].choices = [("", EMPTY_LABEL), *TumorBoardDecision.Plan.choices]
+        self.fields["tb_meeting_date"].initial = timezone.localdate()
         self.fields["histology"].widget = DatalistInput(
             options=distinct_values(Patient.objects.all(), "histology", HISTOLOGY_SUGGESTIONS))
         self.setup_diagnosis()
@@ -406,6 +415,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        if cleaned.get("tb_plan") and not (cleaned.get("tb_decision") or "").strip():
+            self.add_error("tb_decision", "اكتب قرار Tumor Board.")
+        elif (cleaned.get("tb_decision") or "").strip() and not cleaned.get("tb_plan"):
+            self.add_error("tb_plan", "اختار خطة Tumor Board.")
         day = cleaned.get("next_visit_on")
         if day:
             if day <= timezone.localdate():
@@ -437,6 +450,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         exam = None
         decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]
                     for k in ("surgical_decision", "planned_procedure", "decision_notes", "requested_tests")}
+        self.tumor_board = self._record_tumor_board(d, doctor, decision)
         if d["findings"].strip() or any(decision.values()):
             day = d["examined_on"]
             when = timezone.now() if day == timezone.localdate() else timezone.make_aware(
@@ -448,6 +462,29 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             )
         self.next_visit = self._book_next_visit(d.get("next_visit_on"), d.get("next_visit_at"), doctor)
         return exam
+
+    # Tumor Board plan -> surgical decision on this exam (when the doctor did not choose another one)
+    TB_TO_DECISION = {
+        "SURGERY": "OPERATE", "NEOADJUVANT": "NEOADJUVANT", "CHEMORADIATION": "NEOADJUVANT",
+        "WORKUP": "AFTER_WORKUP", "PALLIATIVE": "NOT_OPERABLE", "SURVEILLANCE": "NO_SURGERY",
+        "ADJUVANT": "NO_SURGERY", "RADIOTHERAPY": "NO_SURGERY", "HORMONAL": "NO_SURGERY",
+    }
+
+    def _record_tumor_board(self, d, doctor, decision):
+        """Save the Tumor Board result and let it become the current decision: a pending
+        «العرض على Tumor Board» (or no decision) is replaced by what the board decided."""
+        if not d.get("tb_plan"):
+            return None
+        from clinical.models import TumorBoardDecision
+        tb = TumorBoardDecision.objects.create(
+            patient=self.patient, meeting_date=d.get("tb_meeting_date") or timezone.localdate(),
+            plan=d["tb_plan"], decision=d["tb_decision"].strip(), attendees=d.get("tb_attendees", "").strip(),
+            recorded_by=doctor,
+        )
+        if decision["surgical_decision"] in ("", ClinicalExam.SurgicalDecision.TUMOR_BOARD):
+            decision["surgical_decision"] = self.TB_TO_DECISION.get(tb.plan, "")
+            decision["decision_notes"] = decision["decision_notes"] or f"Tumor Board: {tb.decision}"
+        return tb
 
     def _close_visit(self, day, when, doctor, visit_type):
         """The exam is the visit record: that day's visit (booked or walk-in) becomes «تمت»,

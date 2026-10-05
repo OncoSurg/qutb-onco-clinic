@@ -4,8 +4,8 @@ from .models import FollowUp
 
 @admin.register(FollowUp)
 class FollowUpAdmin(admin.ModelAdmin):
-    list_display = ("patient_name", "file_number", "phone", "doctor", "scheduled_at", "status", "patient_trend")
-    list_filter = ("status", "patient_trend")
+    list_display = ("patient_name", "file_number", "phone", "doctor", "scheduled_at", "visit_type", "status")
+    list_filter = ("status", "visit_type")
     search_fields = ("patient__full_name", "patient__file_number", "patient__phone")
     list_select_related = ("patient", "doctor")
 
