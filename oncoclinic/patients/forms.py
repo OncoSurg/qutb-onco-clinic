@@ -46,9 +46,12 @@ class PhraseTextarea(forms.Textarea):
         box = super().render(name, value, attrs, renderer)
         box_id = (attrs or {}).get("id") or f"id_{name}"
         options = format_html_join("", '<option value="{}">{}</option>', ((s, s) for s in suggestions(self.field_key)))
+        from django.urls import reverse
         pick = format_html(
-            '<select class="phrase-pick" data-for="{}" aria-label="اختيار من القائمة">'
-            '<option value="">＋ اختر من القائمة لإضافته…</option>{}</select>', box_id, options)
+            '<select class="phrase-pick" data-for="{}" data-field="{}" data-add-url="{}" aria-label="اختيار من القائمة">'
+            '<option value="">＋ اختر من القائمة لإضافته…</option>{}'
+            '<option value="__new__">＋ عبارة جديدة للقائمة…</option></select>',
+            box_id, self.field_key, reverse("patients:phrase-add"), options)
         return format_html('<div class="phrase-box">{}{}</div>', pick, box)
 
 
@@ -186,7 +189,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     age = forms.IntegerField(label="السن", required=False, min_value=0, max_value=120,
                              help_text="بالسنين وقت فتح الملف")
 
-    def __init__(self, *args, with_uploads=False, with_fee=False, clinical=True, **kwargs):
+    def __init__(self, *args, with_uploads=False, with_fee=False, **kwargs):
         super().__init__(*args, **kwargs)
         p = self.instance
         self._history_before = {name: getattr(p, name) for name in HISTORY_FIELDS}  # for phrase learning
@@ -215,13 +218,12 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             )
             field.widget.is_required = field.required
         self.setup_diagnosis()
-        if not clinical:
-            # reception: no diagnosis / oncology sections (the doctor writes them on the exam sheet);
-            # removed fields are neither shown nor saved, so what the doctor wrote stays
-            for title, names in self.SECTIONS:
-                if title in CLINICAL_SECTIONS:
-                    for name in names:
-                        self.fields.pop(name, None)
+        # no diagnosis / oncology sections here, for anyone: the doctor writes them once, on the exam
+        # sheet that opens after registration; removed fields are neither shown nor saved
+        for title, names in self.SECTIONS:
+            if title in CLINICAL_SECTIONS:
+                for name in names:
+                    self.fields.pop(name, None)
 
         if with_uploads:
             self.fields["first_visit"] = forms.ChoiceField(
@@ -315,7 +317,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
 # Patient fields the doctor fills on the exam sheet (not on the reception's registration form)
 SHEET_PATIENT_FIELDS = ["tumor_location", "current_status", "treating_oncologist", "treating_center",
                         "chemotherapy_given", "radiotherapy_given"]
-CLINICAL_SECTIONS = {"التشخيص", "العلاج الأورامي"}  # registration/edit sections only the doctor sees
+CLINICAL_SECTIONS = {"التشخيص", "العلاج الأورامي"}  # written on the exam sheet, not on registration/edit
 
 ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
                    "er_status", "pr_status", "her2_status", "ki67", "pathology_ref"]

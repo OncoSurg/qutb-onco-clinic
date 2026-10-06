@@ -578,7 +578,8 @@ class ExamSheetIsTheVisitRecordTests(TestCase):
         self.patient.refresh_from_db()
         self.assertEqual((self.patient.phone, self.patient.chemotherapy_given), ("01200000000", "AC x4"))
         self.client.force_login(self.doctor)
-        self.assertIn('name="tumor_type"', self.client.get(reverse("patients:create")).content.decode())
+        # the doctor's registration form has no diagnosis either: it is written once, on the exam sheet
+        self.assertNotIn('name="tumor_type"', self.client.get(reverse("patients:create")).content.decode())
 
     def test_appointment_page_shows_the_exam_not_note_fields(self):
         from followups.models import FollowUp
@@ -700,3 +701,62 @@ class MatchingAndMergeTests(TestCase):
         self.assertRedirects(response, reverse("patients:detail", args=[kept.pk]), fetch_redirect_response=False)
         self.assertFalse(Patient.objects.filter(pk=dup.pk).exists())
         self.assertIn("مفيش ملفات شكلها مكررة", self.client.get(reverse("patients:duplicates")).content.decode())
+
+
+class NoRepeatAndOwnListsTests(TestCase):
+    """Registration → exam sheet without writing anything twice; «حفظ وخروج»; the doctor's own lists."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def test_doctor_registers_then_lands_on_the_exam_sheet(self):
+        self.client.force_login(self.doctor)
+        response = self.client.post(reverse("patients:create"), {"full_name": "مريض الدكتور", "first_visit": ""})
+        p = Patient.objects.get(full_name="مريض الدكتور")
+        self.assertRedirects(response, reverse("patients:detail", args=[p.pk]) + "?tab=exam",
+                             fetch_redirect_response=False)
+        self.client.force_login(self.reception)
+        response = self.client.post(reverse("patients:create"), {"full_name": "مريض الاستقبال", "first_visit": ""})
+        p = Patient.objects.get(full_name="مريض الاستقبال")
+        self.assertRedirects(response, reverse("patients:detail", args=[p.pk]), fetch_redirect_response=False)
+
+    def test_save_and_leave_or_stay(self):
+        p = make_patient(1)
+        self.client.force_login(self.doctor)
+        url = reverse("patients:exam-save", args=[p.pk])
+        self.assertRedirects(self.client.post(url, {"findings": "x", "then": "out"}), reverse("dashboard-home"),
+                             fetch_redirect_response=False)
+        response = self.client.post(url, {"findings": "y", "then": "stay"})
+        self.assertEqual(response["Location"], reverse("patients:detail", args=[p.pk]) + "?tab=exam#labs")
+
+    def test_new_phrase_from_the_dropdown(self):
+        from .models import HistoryPhrase
+        from .phrases import suggestions
+        self.client.force_login(self.reception)          # reception writes history at registration too
+        response = self.client.post(reverse("patients:phrase-add"), {"field": "allergies", "text": "  حساسية  من الفول "})
+        self.assertEqual(response.json(), {"text": "حساسية من الفول"})
+        self.assertIn("حساسية من الفول", suggestions("allergies"))
+        self.assertEqual(self.client.post(reverse("patients:phrase-add"), {"field": "x", "text": "y"}).status_code, 400)
+        page = self.client.get(reverse("patients:create")).content.decode()
+        self.assertIn('value="__new__"', page)
+
+    def test_lists_page(self):
+        from .models import Diagnosis, HistoryPhrase
+        from .forms import diagnosis_groups
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(reverse("patients:lists")).status_code, 403)
+        self.client.force_login(self.doctor)
+        url = reverse("patients:lists")
+        self.client.post(url, {"action": "add_dx", "text": "ورم بالغدة اللعابية", "category": "ENDOCRINE"})
+        dx = Diagnosis.objects.get(name="ورم بالغدة اللعابية")
+        self.assertEqual((dx.category, dx.is_active), ("ENDOCRINE", True))
+        self.client.post(url, {"action": "toggle_dx", "pk": dx.pk})
+        self.assertNotIn("ورم بالغدة اللعابية", [n for _, names, _ in diagnosis_groups() for n in names])
+        self.client.post(url, {"action": "add_phrase", "text": "ألم بالكتف", "field": "present_history"})
+        phrase = HistoryPhrase.objects.get(text="ألم بالكتف")
+        self.client.post(url, {"action": "toggle_phrase", "pk": phrase.pk})
+        phrase.refresh_from_db()
+        self.assertTrue(phrase.is_hidden)
+        self.assertIn("قوائمي", self.client.get(url).content.decode())

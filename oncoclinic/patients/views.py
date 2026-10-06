@@ -70,8 +70,7 @@ def patient_list(request):
 @role_required("patients.edit")
 def patient_create(request):
     with_fee = request.user.can("billing.create")
-    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True, with_fee=with_fee,
-                       clinical=request.user.can("patients.clinical"))
+    form = PatientForm(request.POST or None, request.FILES or None, with_uploads=True, with_fee=with_fee)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             patient = form.save(commit=False)
@@ -93,6 +92,10 @@ def patient_create(request):
             extra += (f" · {'اتحصّل' if invoice.amount_paid else 'فاتورة مستحقة'} {invoice.total_amount:,.0f} ج.م"
                       f" ({invoice.invoice_number})")
         messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}{extra}")
+        if request.user.can("patients.clinical"):
+            # the doctor goes on to the exam sheet (diagnosis, exam, decision) for this patient
+            messages.info(request, "كمّل الكشف: التشخيص والفحص والقرار في ورقة الكشف")
+            return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
         return redirect("patients:detail", pk=patient.pk)
     return render(request, "patients/form.html", {"form": form, "next_file_number": next_file_number()})
 
@@ -100,7 +103,7 @@ def patient_create(request):
 @role_required("patients.edit")
 def patient_update(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
-    form = PatientForm(request.POST or None, instance=patient, clinical=request.user.can("patients.clinical"))
+    form = PatientForm(request.POST or None, instance=patient)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "تم حفظ بيانات المريض")
@@ -236,7 +239,9 @@ def exam_save(request, pk):
         elif form.cleaned_data.get("next_visit_on"):
             text += " · المريض عنده موعد محجوز في يوم المتابعة اللي اخترته"
         messages.success(request, text)
-        return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+        if request.POST.get("then") == "stay":
+            return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam#labs")
+        return redirect("dashboard-home")
     messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
     return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
 
@@ -316,4 +321,68 @@ def merge(request, pk):
         "candidates": Matcher().find(duplicate.full_name, duplicate.phone, exclude=duplicate.pk, limit=6),
         "duplicate_counts": related_counts(duplicate),
         "target_counts": related_counts(target) if target else {},
+    })
+
+
+# --- the doctor's own lists: diagnoses and history phrases (no admin needed) ------------------
+
+@role_required("patients.edit")
+@require_POST
+def phrase_add(request):
+    """«＋ عبارة جديدة» in a history dropdown: the phrase joins that list now (JSON for the page)."""
+    from django.http import JsonResponse
+    from .models import HistoryPhrase
+    field = request.POST.get("field", "")
+    text = " ".join(request.POST.get("text", "").split())[:120]
+    if field not in HistoryPhrase.Field.values or len(text) < 2:
+        return JsonResponse({"error": "اكتب العبارة"}, status=400)
+    phrase, _ = HistoryPhrase.objects.get_or_create(field=field, text=text, defaults={"is_seed": True})
+    if phrase.is_hidden or not phrase.is_seed:
+        phrase.is_hidden, phrase.is_seed = False, True  # shown in the list from now on
+        phrase.save(update_fields=["is_hidden", "is_seed"])
+    return JsonResponse({"text": phrase.text})
+
+
+@role_required("patients.clinical")
+def lists(request):
+    """«قوائمي»: add, hide or show diagnoses (by group) and history phrases, without the admin."""
+    from .models import Diagnosis, HistoryPhrase
+    if request.method == "POST":
+        action = request.POST.get("action", "")
+        text = " ".join(request.POST.get("text", "").split())
+        if action == "add_dx" and text:
+            category = request.POST.get("category", "")
+            category = category if category in Diagnosis.Category.values else Diagnosis.Category.OTHER
+            dx, created = Diagnosis.objects.get_or_create(name=text[:200], defaults={"category": category})
+            if not created:
+                dx.category, dx.is_active = category, True
+                dx.save(update_fields=["category", "is_active"])
+            messages.success(request, f"اتضاف التشخيص: {dx.name}")
+        elif action == "add_phrase" and text:
+            field = request.POST.get("field", "")
+            if field in HistoryPhrase.Field.values:
+                phrase, _ = HistoryPhrase.objects.get_or_create(field=field, text=text[:120], defaults={"is_seed": True})
+                HistoryPhrase.objects.filter(pk=phrase.pk).update(is_hidden=False, is_seed=True)
+                messages.success(request, f"اتضافت العبارة: {phrase.text}")
+        elif action == "toggle_dx" and request.POST.get("pk", "").isdigit():
+            dx = get_object_or_404(Diagnosis, pk=request.POST["pk"])
+            dx.is_active = not dx.is_active
+            dx.save(update_fields=["is_active"])
+        elif action == "toggle_phrase" and request.POST.get("pk", "").isdigit():
+            phrase = get_object_or_404(HistoryPhrase, pk=request.POST["pk"])
+            phrase.is_hidden = not phrase.is_hidden
+            phrase.save(update_fields=["is_hidden"])
+        return redirect(reverse("patients:lists") + "#" + request.POST.get("anchor", ""))
+
+    groups = {label: [] for label in Diagnosis.Category.labels}  # the dropdown's group order
+    for d in Diagnosis.objects.order_by("sort_order", "name"):
+        groups[d.get_category_display()].append(d)
+    groups = {label: items for label, items in groups.items() if items}
+    phrases = {}
+    for ph in HistoryPhrase.objects.order_by("field", "-uses", "text"):
+        if ph.is_seed or ph.uses >= 2 or ph.is_hidden:
+            phrases.setdefault(ph.get_field_display(), []).append(ph)
+    return render(request, "patients/lists.html", {
+        "dx_groups": groups, "categories": Diagnosis.Category.choices,
+        "phrase_groups": phrases, "fields": HistoryPhrase.Field.choices,
     })

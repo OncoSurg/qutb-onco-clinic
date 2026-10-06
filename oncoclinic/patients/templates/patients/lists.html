@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}قوائمي{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>قوائمي</h1>
+    <p>التشخيصات وعبارات التاريخ المرضي اللي بتظهر في القوائم المنسدلة. ضيف أو اخفي من غير مدير النظام. المخفي ما بيتمسحش ومش بيأثر على ملفات المرضى.</p>
+  </div>
+</div>
+
+<div class="cols">
+  <section class="panel" id="dx">
+    <div class="panel-h"><h2>التشخيصات</h2></div>
+    <form method="post" class="side-body">
+      {% csrf_token %}<input type="hidden" name="action" value="add_dx"><input type="hidden" name="anchor" value="dx">
+      <div class="grid">
+        <div class="field"><label for="dx-text">تشخيص جديد</label><input id="dx-text" name="text" required placeholder="مثال: ورم بالغدة اللعابية - Salivary gland tumor"></div>
+        <div class="field"><label for="dx-cat">المجموعة</label><select id="dx-cat" name="category">{% for v, l in categories %}<option value="{{ v }}"{% if v == "OTHER" %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div><button class="btn primary sm" type="submit">إضافة التشخيص</button></div>
+    </form>
+    {% for group, items in dx_groups.items %}
+      <details class="list-group">
+        <summary>{{ group }} <span class="muted">({{ items|length }})</span></summary>
+        {% for d in items %}
+          <form method="post" class="list-row{% if not d.is_active %} off{% endif %}">
+            {% csrf_token %}<input type="hidden" name="action" value="toggle_dx"><input type="hidden" name="pk" value="{{ d.pk }}"><input type="hidden" name="anchor" value="dx">
+            <span>{{ d.name }}</span>
+            <button class="btn sm" type="submit">{% if d.is_active %}إخفاء{% else %}إظهار{% endif %}</button>
+          </form>
+        {% endfor %}
+      </details>
+    {% endfor %}
+  </section>
+
+  <section class="panel" id="phrases">
+    <div class="panel-h"><h2>عبارات التاريخ المرضي</h2></div>
+    <form method="post" class="side-body">
+      {% csrf_token %}<input type="hidden" name="action" value="add_phrase"><input type="hidden" name="anchor" value="phrases">
+      <div class="grid">
+        <div class="field"><label for="ph-text">عبارة جديدة</label><input id="ph-text" name="text" required placeholder="مثال: ألم بالكتف الأيمن"></div>
+        <div class="field"><label for="ph-field">في خانة</label><select id="ph-field" name="field">{% for v, l in fields %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div><button class="btn primary sm" type="submit">إضافة العبارة</button></div>
+    </form>
+    {% for group, items in phrase_groups.items %}
+      <details class="list-group">
+        <summary>{{ group }} <span class="muted">({{ items|length }})</span></summary>
+        {% for ph in items %}
+          <form method="post" class="list-row{% if ph.is_hidden %} off{% endif %}">
+            {% csrf_token %}<input type="hidden" name="action" value="toggle_phrase"><input type="hidden" name="pk" value="{{ ph.pk }}"><input type="hidden" name="anchor" value="phrases">
+            <span>{{ ph.text }} <span class="muted num">· {{ ph.uses }}</span></span>
+            <button class="btn sm" type="submit">{% if ph.is_hidden %}إظهار{% else %}إخفاء{% endif %}</button>
+          </form>
+        {% endfor %}
+      </details>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

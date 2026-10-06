@@ -173,7 +173,11 @@
       </div>
       {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
     </fieldset>
-    <div class="actions"><button class="btn primary" type="submit">حفظ ورقة الكشف</button></div>
+    <div class="actions">
+      <button class="btn primary" type="submit" name="then" value="out">حفظ وخروج</button>
+      <button class="btn" type="submit" name="then" value="stay">حفظ وكمّل (تحاليل / روشتة)</button>
+      <span class="muted" style="font-size:12.5px">«حفظ وخروج» بيرجّعك لمرضى اليوم</span>
+    </div>
   </form>
 
   <h2 class="step-title"><span class="step">4</span> التحاليل والأشعات</h2>

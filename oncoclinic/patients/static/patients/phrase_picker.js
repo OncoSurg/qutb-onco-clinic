@@ -89,9 +89,32 @@
     chip.addEventListener("pointercancel", end);
   }
 
+  // «＋ عبارة جديدة للقائمة…»: saved to the list now (patients:phrase-add), then waits as a strip
+  function addNew(pick) {
+    pick.value = "";
+    var text = (window.prompt("اكتب العبارة الجديدة: هتتضاف للقائمة وتقدر تختارها بعد كده") || "").trim();
+    if (!text) return;
+    var token = pick.form && pick.form.querySelector("input[name=csrfmiddlewaretoken]");
+    var body = new URLSearchParams({ field: pick.dataset.field, text: text });
+    fetch(pick.dataset.addUrl, {
+      method: "POST", body: body, credentials: "same-origin",
+      headers: { "X-CSRFToken": token ? token.value : "" },
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (!data.text) { window.alert(data.error || "ماتحفظتش العبارة"); return; }
+      document.querySelectorAll('select.phrase-pick[data-field="' + pick.dataset.field + '"]').forEach(function (s) {
+        if (![].some.call(s.options, function (o) { return o.value === data.text; })) {
+          var opt = new Option(data.text, data.text);
+          s.insertBefore(opt, s.querySelector('option[value="__new__"]'));
+        }
+      });
+      addChip(pick, data.text);
+    }).catch(function () { window.alert("ماتحفظتش العبارة، جرّب تاني"); });
+  }
+
   document.addEventListener("change", function (e) {
     var pick = e.target.closest && e.target.closest("select.phrase-pick");
     if (!pick || !pick.value) return;
+    if (pick.value === "__new__") { addNew(pick); return; }
     addChip(pick, pick.value);
     pick.value = "";
   });

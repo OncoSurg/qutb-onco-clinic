@@ -270,6 +270,10 @@ a.chip{text-decoration:none}
 .chip.dec-NOT_OPERABLE{background:var(--info-soft);color:var(--info)}
 .exam .decision{margin:4px 0 0}
 .inline-form{display:inline}
+.list-group{border-top:1px solid var(--line);padding:6px 16px}
+.list-group summary{cursor:pointer;font-weight:600;padding:6px 0}
+.list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.list-row.off span{color:var(--muted);text-decoration:line-through}
 td.match{min-width:280px}
 td.match select{margin-top:4px;font-size:13.5px}
 td.match select.review{border-color:var(--warn);background:var(--warn-soft)}
@@ -338,6 +342,7 @@ td.match .file-pick{margin-top:4px;font-size:13px;max-width:200px;padding:4px 8p
   {% endwith %}
   <div class="who">
     <span>{{ user|person }} · {{ user.get_role_display }}</span>
+    {% if can.patients_clinical %}<a href="{% url 'patients:lists' %}">قوائمي</a>{% endif %}
     <a href="{% url 'password_change' %}">تغيير كلمة المرور</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">تسجيل الخروج</button></form>
   </div>
