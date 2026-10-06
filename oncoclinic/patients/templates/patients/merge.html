@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}دمج ملف {{ duplicate.full_name }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>دمج ملف مكرر</h1>
+    <p>كل اللي في الملف المكرر (الزيارات، الكشوفات، العمليات، الفواتير، المرفقات، الروشتات…) هيتنقل للملف اللي هتختاره، وبعدين الملف المكرر يتمسح.</p>
+  </div>
+</div>
+
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>الملف المكرر (هيتمسح)</h2></div>
+    <div class="side-body">
+      <div><b>{{ duplicate.full_name }}</b> · <span class="num">{{ duplicate.file_number }}</span>{% if duplicate.phone %} · <span class="num">{{ duplicate.phone }}</span>{% endif %}</div>
+      <div class="muted">فتح الملف <span class="num">{{ duplicate.registered_on|date:"Y-m-d" }}</span></div>
+      <div>{% for label, n in duplicate_counts.items %}<span class="chip">{{ n }} {{ label }}</span> {% empty %}<span class="muted">مفيش بيانات مرتبطة</span>{% endfor %}</div>
+    </div>
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>الملف اللي هيتساب</h2></div>
+    <div class="side-body">
+      {% if target %}
+        <div><b>{{ target.full_name }}</b> · <span class="num">{{ target.file_number }}</span>{% if target.phone %} · <span class="num">{{ target.phone }}</span>{% endif %}</div>
+        <div class="muted">فتح الملف <span class="num">{{ target.registered_on|date:"Y-m-d" }}</span></div>
+        <div>{% for label, n in target_counts.items %}<span class="chip">{{ n }} {{ label }}</span> {% empty %}<span class="muted">مفيش بيانات مرتبطة</span>{% endfor %}</div>
+      {% else %}<span class="muted">اختار الملف من تحت.</span>{% endif %}
+    </div>
+  </section>
+</div>
+
+<form method="post" class="stack">
+  {% csrf_token %}
+  <fieldset>
+    <legend>ادمجه في أنهي ملف؟</legend>
+    {% if candidates %}
+    <div class="field checks"><div>
+      {% for p, score, why in candidates %}
+        <label><input type="radio" name="into" value="{{ p.pk }}"{% if target and target.pk == p.pk %} checked{% endif %} onchange="this.form.submit()"> {{ p.full_name }} · <span class="num">{{ p.file_number }}</span>{% if p.phone %} · <span class="num">{{ p.phone }}</span>{% endif %} <span class="chip">{{ why }}</span></label>
+      {% endfor %}
+    </div></div>
+    {% else %}<p class="muted" style="margin:0">مفيش ملفات اسمها قريب. اكتب رقم الملف الصح.</p>{% endif %}
+    <div class="field" style="max-width:320px;margin-top:10px">
+      <label for="id_file_number">أو اكتب رقم الملف</label>
+      <input id="id_file_number" name="file_number" placeholder="مثال: 26-9-0003">
+    </div>
+    <div class="actions" style="margin-top:12px"><button class="btn" type="submit" name="action" value="choose">عرض الملف</button></div>
+  </fieldset>
+  {% if target %}
+  <div class="msg error">تأكد إن الاتنين نفس المريض: الدمج ما ينفعش يترجع. الملف <b class="num">{{ duplicate.file_number }}</b> هيتمسح وكل بياناته تتنقل لـ <b class="num">{{ target.file_number }}</b>.</div>
+  <input type="hidden" name="into" value="{{ target.pk }}">
+  <div class="actions">
+    <button class="btn primary" type="submit" name="action" value="merge">دمج الملفين</button>
+    <a class="btn" href="{% url 'patients:detail' duplicate.pk %}">إلغاء</a>
+  </div>
+  {% endif %}
+</form>
+{% endblock %}

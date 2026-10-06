@@ -16,6 +16,7 @@
   </div>
   <div class="actions">
     {% if can.patients_edit %}<a class="btn" href="{% url 'patients:update' patient.pk %}">تعديل البيانات</a>{% endif %}
+    {% if can.patients_clinical %}<a class="btn" href="{% url 'patients:merge' patient.pk %}" title="لو الملف ده مكرر لنفس المريض">دمج مع ملف تاني</a>{% endif %}
     {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?patient={{ patient.pk }}">حجز موعد</a>{% endif %}
     {% if can.billing_create %}<a class="btn" href="{% url 'billing:create' %}?patient={{ patient.pk }}">فاتورة جديدة</a>{% endif %}
   </div>

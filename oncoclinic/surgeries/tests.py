@@ -231,3 +231,31 @@ class LogbookImportTests(TestCase):
         self.assertIn("فاضي", self.upload(self.xlsx([["Date", "Procedure"]])).content.decode())
         self.client.force_login(self.reception)
         self.assertEqual(self.client.get(reverse("surgeries:import")).status_code, 403)
+
+
+    def test_names_written_differently_link_to_the_existing_file(self):
+        """«أحمد عبد الله» in the logbook goes to the file «احمد عبدالله» (sure match, linked); a
+        triple vs quadruple name is proposed for review; the user can choose another file or a new one."""
+        from datetime import datetime
+        ahmed = Patient.objects.create(full_name="احمد عبدالله السيد", phone="")
+        mona = Patient.objects.create(full_name="منى محمد حسن علي", phone="")
+        rows = [["Date", "Patient", "Procedure"],
+                [datetime(2025, 5, 1), "أحمد عبد الله السيد", "Laparoscopic cholecystectomy"],
+                [datetime(2025, 5, 2), "منى محمد حسن", "Laparoscopic cholecystectomy"],
+                [datetime(2025, 5, 3), "كريم جديد خالص", "Laparoscopic cholecystectomy"],
+                [datetime(2025, 5, 4), "كريم جديد خالص", "Mastectomy"]]
+        self.upload(self.xlsx(rows))
+        page = self.client.get(reverse("surgeries:import-review"))
+        preview = page.context["preview"]
+        self.assertEqual([r["patient_obj"] for r in preview], [ahmed, mona, None, None])
+        self.assertEqual([r["review"] for r in preview], [False, True, False, False])
+        self.assertEqual(page.context["review_count"], 1)
+        # the user says the second one is a different person (new file), and imports
+        post = {f"col_{f}": "" if c is None else str(c) for f, c in self.client.session["surgery_import"]["mapping"].items()}
+        self.client.post(reverse("surgeries:import-review"),
+                         {**post, "action": "import", "row": ["2", "3", "4", "5"], "match_3": "new"})
+        self.assertEqual(ahmed.surgeries.count(), 1)
+        self.assertEqual(mona.surgeries.count(), 0)
+        self.assertEqual(Patient.objects.filter(full_name="منى محمد حسن").count(), 1)
+        self.assertEqual(Patient.objects.filter(full_name="كريم جديد خالص").count(), 1)  # one file for 2 rows
+        self.assertEqual(Patient.objects.get(full_name="كريم جديد خالص").surgeries.count(), 2)

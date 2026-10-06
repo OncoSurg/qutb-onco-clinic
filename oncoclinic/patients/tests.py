@@ -646,3 +646,57 @@ class OneWayEachTests(TestCase):
             "items-0-drug_name": "Cataflam 50 mg", "items-0-dose": "قرص", "items-0-duration": "5 أيام",
             "items-0-instructions": ""})
         self.assertEqual(Prescription.objects.get().diagnosis, "فتق إربي - Inguinal hernia")
+
+
+class MatchingAndMergeTests(TestCase):
+    """The same patient written differently is found; duplicate files are merged."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def test_names_written_differently(self):
+        from .matching import Matcher, name_words, phone_key, score
+        self.assertEqual(name_words("أ/ أحمد عبد الله السيد"), ["احمد", "عبدالله", "السيد"])
+        self.assertEqual(name_words("فاطمة مصطفى"), name_words("فاطمه مصطفي"))
+        self.assertEqual(phone_key("+20 101 234 5678"), phone_key("01012345678"))
+        self.assertEqual(score(name_words("محمد احمد علي"), name_words("محمد أحمد علي حسن")), 65)
+        self.assertEqual(score(name_words("محمد علي"), name_words("محمود علي")), 0)
+        p = make_patient(1, full_name="فاطمة عبد الرحمن محمود", phone="01011112222")
+        found = Matcher().find("فاطمه عبدالرحمن محمود")
+        self.assertEqual((found[0][0], found[0][1]), (p, 80))
+        self.assertEqual(Matcher().find("x", phone="+201011112222")[0][1], 90)
+
+    def test_merge_moves_everything_and_deletes_the_duplicate(self):
+        from billing.models import Invoice
+        from followups.models import FollowUp
+        from .merge import merge_patients, possible_duplicates
+        kept = make_patient(1, full_name="سامي فؤاد حسن", phone="01000000001", chronic_diseases="سكر")
+        dup = make_patient(2, full_name="سامى فؤاد حسن محمود", phone="", national_id=None, birth_date=None,
+                           chronic_diseases="ضغط", tumor_type="فتق إربي - Inguinal hernia")
+        dup.national_id = None
+        dup.save()
+        FollowUp.objects.create(patient=dup, doctor=self.doctor, scheduled_at=timezone.now())
+        Invoice.objects.create(patient=dup)
+        self.assertIn((kept, dup), [(a, b) for a, b, s, why in possible_duplicates()])
+        merge_patients(dup, kept)
+        kept.refresh_from_db()
+        self.assertFalse(Patient.objects.filter(pk=dup.pk).exists())
+        self.assertEqual((kept.followups.count(), kept.invoices.count()), (1, 1))
+        self.assertEqual(kept.tumor_type, "فتق إربي - Inguinal hernia")         # empty field filled
+        self.assertIn("سكر", kept.chronic_diseases)
+        self.assertIn("ضغط", kept.chronic_diseases)                              # both histories kept
+
+    def test_merge_page(self):
+        kept = make_patient(1, full_name="هالة سمير عبد الله")
+        dup = make_patient(2, full_name="هاله سمير عبدالله")
+        self.client.force_login(self.reception)
+        self.assertEqual(self.client.get(reverse("patients:merge", args=[dup.pk])).status_code, 403)
+        self.client.force_login(self.doctor)
+        page = self.client.get(reverse("patients:merge", args=[dup.pk])).content.decode()
+        self.assertIn(kept.file_number, page)                                     # offered as a candidate
+        response = self.client.post(reverse("patients:merge", args=[dup.pk]), {"into": kept.pk, "action": "merge"})
+        self.assertRedirects(response, reverse("patients:detail", args=[kept.pk]), fetch_redirect_response=False)
+        self.assertFalse(Patient.objects.filter(pk=dup.pk).exists())
+        self.assertIn("مفيش ملفات شكلها مكررة", self.client.get(reverse("patients:duplicates")).content.decode())

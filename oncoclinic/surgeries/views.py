@@ -205,7 +205,17 @@ def import_review(request):
         return redirect("surgeries:import")
     headers, rows, mapping = data["headers"], data["rows"], data["mapping"]
 
+    choices = {}
     if request.method == "POST":
+        # per row: the patient chosen («ملف جديد», a candidate, or a typed file number)
+        from patients.models import Patient, file_number_search
+        for key, value in request.POST.items():
+            if key.startswith("match_") and key[6:].isdigit():
+                choices[int(key[6:])] = value
+            elif key.startswith("file_") and key[5:].isdigit() and value.strip():
+                typed = Patient.objects.filter(file_number_search(value.strip())).first()
+                if typed:
+                    choices[int(key[5:])] = typed.pk
         new_mapping = {}
         for field in FIELDS:
             value = request.POST.get(f"col_{field}", "")
@@ -213,7 +223,7 @@ def import_review(request):
         mapping = data["mapping"] = new_mapping
         request.session.modified = True
         if request.POST.get("action") == "import":
-            preview = build_preview(rows, mapping)
+            preview = build_preview(rows, mapping, choices)
             chosen = {int(x) for x in request.POST.getlist("row") if x.isdigit()}
             doctor = default_doctor(request.user)
             made, patients, types = apply(preview, chosen, request.user, doctor,
@@ -228,11 +238,13 @@ def import_review(request):
             return redirect(reverse("surgeries:list") + "?period=all")
 
     missing = [FIELDS[f][0] for f in REQUIRED if mapping.get(f) is None]
-    preview = build_preview(rows, mapping) if not missing else []
+    preview = build_preview(rows, mapping, choices) if not missing else []
     return render(request, "surgeries/import_review.html", {
         "name": data["name"], "headers": headers, "sample": rows[:3],
         "fields": [(f, label, mapping.get(f)) for f, (label, _) in FIELDS.items()],
         "missing": missing, "preview": preview,
         "ok_count": sum(1 for r in preview if not r["problem"]),
         "skip_count": sum(1 for r in preview if r["problem"]),
+        "linked_count": sum(1 for r in preview if not r["problem"] and r["patient_obj"]),
+        "review_count": sum(1 for r in preview if not r["problem"] and r["review"]),
     })

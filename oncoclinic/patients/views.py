@@ -276,3 +276,44 @@ def _whatsapp_request_url(patient):
         f"رقم الملف: {patient.file_number}",
     ])
     return f"https://wa.me/{number}?text={quote(text)}"
+
+
+# --- duplicate files: find them and merge -----------------------------------------------------
+
+@role_required("patients.clinical")
+def duplicates(request):
+    """Files that may belong to the same person (same phone, or names that match when spelled
+    differently), the older first: each pair opens the merge page."""
+    from .merge import possible_duplicates
+    return render(request, "patients/duplicates.html", {"pairs": possible_duplicates()})
+
+
+@role_required("patients.clinical")
+def merge(request, pk):
+    """Merge this (duplicate) file into another one: choose it, see what moves, confirm."""
+    from .matching import Matcher
+    from .merge import merge_patients, related_counts
+    duplicate = get_object_or_404(Patient, pk=pk)
+    target = None
+    wanted = request.POST.get("into") or request.GET.get("into", "")
+    typed = (request.POST.get("file_number") or "").strip()
+    if typed:
+        target = Patient.objects.filter(file_number_search(typed)).exclude(pk=duplicate.pk).first()
+        if not target:
+            messages.error(request, f"مفيش ملف برقم {typed}.")
+    elif wanted.isdigit() and int(wanted) != duplicate.pk:
+        target = Patient.objects.filter(pk=wanted).first()
+
+    if request.method == "POST" and request.POST.get("action") == "merge" and target:
+        moved = merge_patients(duplicate, target)
+        summary = "، ".join(f"{n} {label}" for label, n in moved.items()) or "مفيش بيانات مرتبطة"
+        messages.success(request, f"اتدمج الملف {duplicate.file_number} في ملف {target.full_name} "
+                                  f"({target.file_number}) · اتنقل: {summary} · والملف المكرر اتمسح")
+        return redirect("patients:detail", pk=target.pk)
+
+    return render(request, "patients/merge.html", {
+        "duplicate": duplicate, "target": target,
+        "candidates": Matcher().find(duplicate.full_name, duplicate.phone, exclude=duplicate.pk, limit=6),
+        "duplicate_counts": related_counts(duplicate),
+        "target_counts": related_counts(target) if target else {},
+    })

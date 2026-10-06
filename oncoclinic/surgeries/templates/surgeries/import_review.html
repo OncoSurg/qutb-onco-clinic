@@ -4,7 +4,8 @@
 <div class="head">
   <div>
     <h1>مراجعة الاستيراد</h1>
-    <p>الملف: <b>{{ name }}</b>{% if preview %} · <span class="num">{{ ok_count }}</span> عملية جاهزة{% if skip_count %} · <span class="num">{{ skip_count }}</span> هتتخطّى{% endif %}{% endif %}</p>
+    <p>الملف: <b>{{ name }}</b>{% if preview %} · <span class="num">{{ ok_count }}</span> عملية جاهزة ({{ linked_count }} على ملفات موجودة){% if skip_count %} · <span class="num">{{ skip_count }}</span> هتتخطّى{% endif %}{% endif %}</p>
+    {% if review_count %}<div class="msg"><b>{{ review_count }}</b> عملية اتربطت بمريض اسمه قريب (نفس الاسم الأول والأخير): راجع العلامة الصفرا واتأكد إنه نفس الشخص.</div>{% endif %}
   </div>
 </div>
 
@@ -35,7 +36,7 @@
     </table></div></div>
   {% else %}
   <section class="panel">
-    <div class="panel-h"><h2>2. العمليات</h2><span class="muted">شيل العلامة من أي عملية مش عايز تستوردها</span></div>
+    <div class="panel-h"><h2>2. العمليات</h2><span class="muted">اختار لكل عملية ملف المريض الصح · شيل العلامة من أي عملية مش عايز تستوردها · بعد أي تغيير دوس «تحديث المراجعة»</span></div>
     <div class="tablewrap"><table>
       <thead><tr><th></th><th>صف</th><th>التاريخ</th><th>العملية</th><th>المريض</th><th>المستشفى</th><th>الحالة</th></tr></thead>
       <tbody>
@@ -45,8 +46,17 @@
           <td class="num">{{ r.line }}</td>
           <td class="num">{% if r.when %}{{ r.when|date:"Y-m-d" }}{% else %}{{ r.date|default:"—" }}{% endif %}</td>
           <td>{{ r.procedure|default:"—" }}{% if r.procedure and not r.type_obj %} <span class="chip warn">نوع جديد</span>{% endif %}</td>
-          <td>{% if r.patient_obj %}<a href="{% url 'patients:detail' r.patient_obj.pk %}">{{ r.patient_obj.full_name }}</a> <span class="muted num">{{ r.patient_obj.file_number }}</span>
-              {% else %}{{ r.patient|default:"—" }}{% if r.phone %} <span class="muted num">{{ r.phone }}</span>{% endif %}{% if not r.problem %} <span class="chip info">ملف جديد</span>{% endif %}{% endif %}</td>
+          <td class="match">
+            <div><b>{{ r.patient|default:"—" }}</b>{% if r.phone %} <span class="muted num">{{ r.phone }}</span>{% endif %} <span class="muted">(في الملف)</span></div>
+            {% if not r.problem or r.problem == "متسجّلة قبل كده" %}
+            <select name="match_{{ r.line }}" aria-label="ملف المريض لصف {{ r.line }}"{% if r.review %} class="review"{% endif %}>
+              {% for p, score, why in r.candidates %}<option value="{{ p.pk }}"{% if r.choice == p.pk|stringformat:"d" %} selected{% endif %}>{{ p.full_name }} · {{ p.file_number }}{% if p.phone %} · {{ p.phone }}{% endif %} ({{ why }})</option>{% endfor %}
+              <option value="new"{% if r.choice == "new" %} selected{% endif %}>＋ ملف جديد للمريض</option>
+            </select>
+            <input name="file_{{ r.line }}" placeholder="أو اكتب رقم ملف تاني" class="file-pick" aria-label="رقم ملف آخر لصف {{ r.line }}">
+            {% if r.review %}<span class="chip warn">اسم قريب · راجعه</span>{% endif %}
+            {% endif %}
+          </td>
           <td>{{ r.hospital|default:"—" }}</td>
           <td>{% if r.problem %}<span class="chip bad">هتتخطّى: {{ r.problem }}</span>{% else %}<span class="chip ok">جاهزة</span>{% endif %}</td>
         </tr>

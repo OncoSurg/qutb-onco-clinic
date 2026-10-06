@@ -150,11 +150,18 @@ def _cell(row, mapping, field):
     return row[i].strip() if i is not None and i < len(row) else ""
 
 
-def build_preview(rows, mapping):
-    """One dict per file row: values, matched patient / type, duplicate flag, and why it is skipped."""
-    from patients.models import Patient, file_number_search
+def build_preview(rows, mapping, choices=None):
+    """One dict per file row: values, the patient it goes to, surgery type, and why it is skipped.
+
+    The patient: candidates from patients.matching (file number, phone, name written differently);
+    a sure match (score 80+) or a probable one (same first and last name, 65) is preselected and the
+    user can change it per row (`choices`: {line: "new" or patient pk}); otherwise a new file."""
+    from patients.matching import AUTO_LINK, Matcher
+    from patients.models import Patient
     from .models import Surgery, SurgeryType
 
+    choices = choices or {}
+    matcher = Matcher()
     types = {t.name.strip().lower(): t for t in SurgeryType.objects.all()}
     preview, seen = [], set()
     for n, row in enumerate(rows, start=2):  # row 1 = headers, as Excel numbers them
@@ -167,19 +174,28 @@ def build_preview(rows, mapping):
         elif not (r["patient"] or r["file_number"] or r["phone"]):
             r["problem"] = "مفيش اسم مريض"
         r["when"] = when
-        patient = None
-        if r["file_number"]:
-            patient = Patient.objects.filter(file_number_search(r["file_number"])).first()
-        if not patient and r["phone"]:
-            patient = Patient.objects.filter(phone=r["phone"]).first()
-        if not patient and r["patient"]:
-            patient = Patient.objects.filter(full_name=r["patient"]).first()
+        r["candidates"] = matcher.find(r["patient"], r["phone"], r["file_number"])
+        top = r["candidates"][0] if r["candidates"] else None
+        choice = str(choices.get(n, ""))
+        if choice == "new":
+            patient = None
+        elif choice.isdigit():
+            patient = next((c[0] for c in r["candidates"] if c[0].pk == int(choice)), None) \
+                or Patient.objects.filter(pk=int(choice)).first()
+        else:
+            patient = top[0] if top and top[1] >= 65 else None
         r["patient_obj"] = patient
+        r["choice"] = str(patient.pk) if patient else "new"
+        # a probable match chosen by the program (not a sure one): the user should look at it
+        r["review"] = bool(patient and not choice and top and top[1] < AUTO_LINK)
+        if patient and all(c[0].pk != patient.pk for c in r["candidates"]):
+            r["candidates"].insert(0, (patient, 100, "اخترته"))
         r["type_obj"] = types.get(r["procedure"].strip().lower())
         if not r["problem"] and patient and r["type_obj"] and Surgery.objects.filter(
                 patient=patient, surgery_type=r["type_obj"], date__date=when.date()).exists():
             r["problem"] = "متسجّلة قبل كده"
-        key = (r["file_number"] or r["phone"] or r["patient"], r["procedure"].lower(), when and when.date())
+        key = (patient.pk if patient else (r["file_number"] or r["phone"] or r["patient"]),
+               r["procedure"].lower(), when and when.date())
         if not r["problem"] and key in seen:
             r["problem"] = "مكررة في الملف"
         seen.add(key)
@@ -192,8 +208,11 @@ def apply(preview, chosen_lines, user, doctor, mark_done=False):
     from patients.models import Patient
     from .models import Surgery, SurgeryType
 
+    from patients.matching import name_words, phone_key
+
     created = new_patients = new_types = 0
     today = timezone.localdate()
+    opened = {}  # new patient key -> the file just opened (same person on several rows)
     with transaction.atomic():
         for r in preview:
             if r["line"] not in chosen_lines or r["problem"]:
@@ -203,8 +222,11 @@ def apply(preview, chosen_lines, user, doctor, mark_done=False):
                 when = datetime.combine(when.date(), time(9, 0))
             when = timezone.make_aware(when) if timezone.is_naive(when) else when
             patient = r["patient_obj"]
+            key = (" ".join(name_words(r["patient"])), phone_key(r["phone"]), r["file_number"])
+            if patient is None and key in opened:
+                patient = opened[key]
             if patient is None:
-                patient = Patient.objects.create(
+                patient = opened[key] = Patient.objects.create(
                     full_name=r["patient"] or f"مريض {r['file_number'] or r['phone']}", phone=r["phone"],
                     tumor_type=r["diagnosis"], registered_by=user,
                     registered_on=min(when.date(), today),  # the file opens with the surgery
