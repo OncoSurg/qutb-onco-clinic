@@ -65,7 +65,7 @@
   {% endif %}
   <div class="actions">
     <button class="btn primary" type="submit">{% if followup %}حفظ الموعد{% else %}حجز الموعد{% endif %}</button>
-    <a class="btn" href="{% if followup %}{% url 'patients:detail' followup.patient_id %}{% else %}{% url 'followups:schedule' %}{% endif %}">إلغاء</a>
+    <a class="btn" href="{% if followup %}{% url 'patients:detail' followup.patient_id %}{% else %}{% url 'dashboard-home' %}{% endif %}">إلغاء</a>
   </div>
 </form>
 {% endblock %}

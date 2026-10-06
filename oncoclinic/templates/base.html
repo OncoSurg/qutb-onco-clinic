@@ -270,6 +270,21 @@ a.chip{text-decoration:none}
 .chip.dec-NOT_OPERABLE{background:var(--info-soft);color:var(--info)}
 .exam .decision{margin:4px 0 0}
 .inline-form{display:inline}
+.viewbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+.seg a{padding:7px 16px;text-decoration:none;color:var(--ink);font-weight:600}
+.seg a + a{border-inline-start:1px solid var(--line)}
+.seg a.on{background:var(--accent);color:var(--accent-ink)}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.month .wd{font-size:12.5px;color:var(--muted);text-align:center;font-weight:600}
+.month a.cell{display:flex;flex-direction:column;gap:2px;min-height:78px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-decoration:none;color:var(--ink)}
+.month a.cell:hover{border-color:var(--accent)}
+.month a.cell.out{opacity:.45}
+.month a.cell.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.month .cell b{font-size:15px}
+.month .cell small{font-size:12px;color:var(--muted)}
+.month .cell .n{color:var(--accent);font-weight:700}
+@media (max-width:700px){.month a.cell{min-height:56px;padding:4px}.month .cell small{display:none}}
 .list-group{border-top:1px solid var(--line);padding:6px 16px}
 .list-group summary{cursor:pointer;font-weight:600;padding:6px 0}
 .list-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
@@ -330,9 +345,8 @@ td.match .file-pick{margin-top:4px;font-size:13px;max-width:200px;padding:4px 8p
   {% if user.is_authenticated %}
   {% with ns=request.resolver_match.namespace %}
   <nav>
-    <a href="{% url 'dashboard-home' %}" {% if request.resolver_match.url_name == 'dashboard-home' %}class="on"{% endif %}>لوحة التحكم</a>
+    <a href="{% url 'dashboard-home' %}" {% if request.resolver_match.url_name == 'dashboard-home' or ns == 'followups' %}class="on"{% endif %}>{% if can.followups_view %}اليوم والمواعيد{% else %}لوحة التحكم{% endif %}</a>
     <a href="{% url 'patients:list' %}" {% if ns == 'patients' %}class="on"{% endif %}>المرضى</a>
-    {% if can.followups_view %}<a href="{% url 'followups:schedule' %}" {% if ns == 'followups' %}class="on"{% endif %}>المواعيد</a>{% endif %}
     {% if can.surgeries_view %}<a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>{% endif %}
     {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and request.resolver_match.url_name not in finance_pages %}class="on"{% endif %}>الفواتير</a>{% endif %}
     {% if can.stats_view %}<a href="{% url 'statistics' %}" {% if request.resolver_match.url_name == 'statistics' %}class="on"{% endif %}>الإحصائيات</a>{% endif %}

@@ -46,38 +46,9 @@ def annotate_waiting(followups, now=None):
 
 @role_required("followups.view")
 def schedule(request):
-    """Appointment schedule, day or week view (the week starts on Saturday)."""
-    view = "week" if request.GET.get("view") == "week" else "day"
-    day = safe_date(request.GET.get("date")) or timezone.localdate()
-    base = FollowUp.objects.select_related("patient", "doctor").order_by("scheduled_at")
-
-    ctx = {"view": view, "day": day, "today": timezone.localdate(), "status_choices": Status.choices}
-
-    if view == "week":
-        start = day - timedelta(days=(day.weekday() + 2) % 7)
-        end = start + timedelta(days=6)
-        items = base.filter(scheduled_at__date__range=(start, end))
-        by_day = {start + timedelta(days=i): [] for i in range(7)}
-        for f in items:
-            by_day.setdefault(timezone.localtime(f.scheduled_at).date(), []).append(f)
-        ctx.update(
-            week=sorted(by_day.items()), start=start, end=end,
-            prev=start - timedelta(days=7), next=start + timedelta(days=7),
-        )
-    else:
-        items = annotate_fees(annotate_waiting(list(base.filter(scheduled_at__date=day))))
-        ctx.update(
-            items=items,
-            prev=day - timedelta(days=1), next=day + timedelta(days=1),
-            counts={
-                "total": sum(1 for f in items if f.status not in (Status.CANCELLED, Status.NO_SHOW)),
-                "waiting": sum(1 for f in items if f.status == Status.CHECKED_IN),
-                "with_doctor": sum(1 for f in items if f.status == Status.IN_CONSULTATION),
-                "completed": sum(1 for f in items if f.status == Status.COMPLETED),
-                "no_show": sum(1 for f in items if f.status == Status.NO_SHOW),
-            },
-        )
-    return render(request, "followups/schedule.html", ctx)
+    """The schedule is part of the dashboard now (day / week / month at the top)."""
+    query = request.GET.urlencode()
+    return redirect(reverse("dashboard-home") + (f"?{query}" if query else ""))
 
 
 @role_required("followups.book")
@@ -110,7 +81,7 @@ def followup_create(request):
         local = timezone.localtime(followup.scheduled_at)
         messages.success(request, f"تم حجز موعد {followup.patient.full_name} يوم {local:%Y-%m-%d} "
                                   f"الساعة {local:%H:%M}{opened}")
-        return redirect(reverse("followups:schedule") + f"?date={local:%Y-%m-%d}")
+        return redirect(reverse("dashboard-home") + f"?date={local:%Y-%m-%d}")
     return render(request, "followups/form.html", {"form": form})
 
 
@@ -150,7 +121,7 @@ def set_status(request, pk):
         followup.save(update_fields=fields)
         messages.success(request, f"{followup.patient.full_name}: {followup.get_status_display()}")
 
-    return redirect(_safe_next(request, "followups:schedule"))
+    return redirect(_safe_next(request, "dashboard-home"))
 
 
 def _safe_next(request, fallback):

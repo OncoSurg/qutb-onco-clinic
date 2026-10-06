@@ -51,7 +51,9 @@ class RoleAccessTests(TestCase):
             reverse("patients:detail", args=[p]): {R.ADMIN, R.DOCTOR, R.RECEPTION, R.ACCOUNTANT},
             reverse("patients:create"): {R.ADMIN, R.DOCTOR, R.RECEPTION},
             reverse("patients:update", args=[p]): {R.ADMIN, R.DOCTOR, R.RECEPTION},
-            reverse("followups:schedule"): {R.ADMIN, R.DOCTOR, R.RECEPTION},
+            # the schedule is the dashboard's week / month view now: the old address redirects there
+            reverse("dashboard-home") + "?view=week": {R.ADMIN, R.DOCTOR, R.RECEPTION, R.ACCOUNTANT},
+            reverse("dashboard-home") + "?view=month": {R.ADMIN, R.DOCTOR, R.RECEPTION, R.ACCOUNTANT},
             reverse("followups:create"): {R.ADMIN, R.DOCTOR, R.RECEPTION},
             reverse("followups:update", args=[f]): {R.ADMIN, R.DOCTOR, R.RECEPTION},
             reverse("surgeries:list"): {R.ADMIN, R.DOCTOR, R.RECEPTION},
@@ -111,8 +113,8 @@ class RoleAccessTests(TestCase):
         self.client.force_login(self.users[R.ADMIN])
         for url in (reverse("patients:list"), reverse("billing:list") + "?status=all",
                     reverse("billing:detail", args=[self.invoice.pk]),
-                    reverse("surgeries:list"), reverse("followups:schedule"),
-                    reverse("followups:schedule") + "?view=week", reverse("dashboard-home")):
+                    reverse("surgeries:list"), reverse("dashboard-home") + "?view=week",
+                    reverse("dashboard-home")):
             with self.subTest(url=url):
                 page = self.client.get(url).content.decode()
                 for value in ("مريض اختبار", self.patient.file_number, "01011112222"):

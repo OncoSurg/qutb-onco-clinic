@@ -236,3 +236,31 @@ class TodayListTests(TestCase):
         for label in ("مع الطبيب", "في الانتظار", "متأخر · لم يحضر بعد", "تم الكشف", "لم يحضر"):
             self.assertIn(label, page)
         self.assertNotIn("غرفة الانتظار", page)   # the separate boxes are gone
+
+
+class OnePageViewsTests(TestCase):
+    """Day / week / month on the one page; the old schedule address opens it."""
+
+    def test_views(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from django.urls import reverse
+        from followups.models import FollowUp
+        doctor = User.objects.create_user("doc3", password="x", role=User.Role.DOCTOR)
+        accountant = User.objects.create_user("acc3", password="x", role=User.Role.ACCOUNTANT)
+        p = Patient.objects.create(full_name="مريض الشهر", phone="01000000099")
+        when = timezone.now() + timedelta(days=2)
+        FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=when)
+        self.client.force_login(doctor)
+        day = timezone.localtime(when).date().isoformat()
+        week = self.client.get("/", {"view": "week", "date": day}).content.decode()
+        self.assertIn("مريض الشهر", week)
+        month = self.client.get("/", {"view": "month", "date": day})
+        cell = next(c for w in month.context["weeks"] for c in w if c["date"].isoformat() == day)
+        self.assertEqual(cell["booked"], 1)
+        other_day = self.client.get("/", {"view": "day", "date": day}).content.decode()
+        self.assertIn("مريض الشهر", other_day)
+        self.assertRedirects(self.client.get(reverse("followups:schedule"), {"view": "week"}), "/?view=week",
+                             fetch_redirect_response=False)
+        self.client.force_login(accountant)                 # no schedule: always today's page
+        self.assertEqual(self.client.get("/", {"view": "month"}).context["view"], "day")

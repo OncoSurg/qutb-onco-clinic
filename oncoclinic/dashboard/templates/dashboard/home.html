@@ -1,28 +1,59 @@
 {% extends "base.html" %}
 {% load people %}
 {% load money %}
-{% block title %}لوحة التحكم{% endblock %}
+{% block title %}{% if view == "week" %}مواعيد الأسبوع{% elif view == "month" %}مواعيد الشهر{% else %}اليوم{% endif %}{% endblock %}
 {% block content %}
+{% url 'dashboard-home' as home %}
 <div class="head">
   <div>
-    <h1>لوحة التحكم</h1>
-    <p>{{ today|date:"l j F Y" }}</p>
+    <h1>{% if view == "week" %}مواعيد الأسبوع{% elif view == "month" %}مواعيد {{ month_first|date:"F Y" }}{% elif day == today %}اليوم{% else %}مواعيد {{ day|date:"l" }}{% endif %}</h1>
+    <p>{% if view == "week" %}من {{ start|date:"j F" }} إلى {{ end|date:"j F Y" }}{% elif view == "month" %}{{ month_total }} موعد في الشهر{% else %}{{ day|date:"l j F Y" }}{% endif %}</p>
   </div>
   <div class="actions">
     {% if can.patients_edit %}<a class="btn" href="{% url 'patients:create' %}">تسجيل مريض جديد</a>{% endif %}
-    {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">حجز موعد</a>{% endif %}
+    {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?date={{ day|date:'Y-m-d' }}">حجز موعد</a>{% endif %}
     {% if can.billing_create and not can.followups_book %}<a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a>{% endif %}
   </div>
 </div>
 
+{% if can.followups_view %}
+<div class="viewbar">
+  <nav class="seg" aria-label="العرض">
+    {% for key, label in views %}<a href="{{ home }}?view={{ key }}&date={{ day|date:'Y-m-d' }}"{% if key == view %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  <a class="btn sm" href="{{ home }}?view={{ view }}&date={{ prev|date:'Y-m-d' }}" aria-label="السابق">→ السابق</a>
+  <a class="btn sm" href="{{ home }}?view={{ view }}">{% if view == "week" %}هذا الأسبوع{% elif view == "month" %}هذا الشهر{% else %}النهارده{% endif %}</a>
+  <a class="btn sm" href="{{ home }}?view={{ view }}&date={{ next|date:'Y-m-d' }}" aria-label="التالي">التالي ←</a>
+  <form method="get" action="{{ home }}" style="margin:0">
+    <input type="hidden" name="view" value="{{ view }}">
+    <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="التاريخ" onchange="this.form.submit()" style="width:auto">
+  </form>
+  {% if can.followups_book %}<a class="btn sm" href="{% url 'followups:reminders' %}">تذكيرات المواعيد</a>{% endif %}
+</div>
+{% endif %}
+
+{% if view == "week" %}
+{% include "followups/_week.html" %}
+{% elif view == "month" %}
+<div class="month">
+  {% for d in weekdays %}<div class="wd">{{ d|date:"l" }}</div>{% endfor %}
+  {% for week in weeks %}{% for c in week %}
+    <a class="cell{% if not c.in_month %} out{% endif %}{% if c.date == today %} today{% endif %}" href="{{ home }}?view=day&date={{ c.date|date:'Y-m-d' }}">
+      <b class="num">{{ c.date|date:"j" }}</b>
+      {% if c.booked %}<span><span class="n num">{{ c.booked }}</span> <small>موعد{% if c.done %} · تم {{ c.done }}{% endif %}</small></span>{% endif %}
+      {% if c.surgeries %}<small>🩺 {{ c.surgeries }} عملية</small>{% endif %}
+    </a>
+  {% endfor %}{% endfor %}
+</div>
+{% else %}
 <div class="strip">
   {% if can.followups_view %}
-  <div class="stat"><b>{{ booked_count }}</b><span>مواعيد اليوم</span></div>
+  <div class="stat"><b>{{ booked_count }}</b><span>{% if day == today %}مواعيد اليوم{% else %}موعد{% endif %}</span></div>
   <div class="stat"><b>{{ waiting_count }}</b><span>في الانتظار</span></div>
   <div class="stat"><b>{{ completed_count }}</b><span>تم الكشف</span></div>
   {% endif %}
-  <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد اليوم</span></div>
-  {% if can.billing_finance %}
+  <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد{% if day == today %} اليوم{% endif %}</span></div>
+  {% if can.billing_finance and day == today %}
   <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>
   <a class="stat" href="{% url 'billing:list' %}?status=open" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات</span></a>
   {% endif %}
@@ -31,15 +62,15 @@
 <div class="{% if can.followups_view %}cols dash{% else %}stack{% endif %}">
   {% if can.followups_view %}
   <section class="panel">
-    <div class="panel-h"><h2>مرضى اليوم</h2><a href="{% url 'followups:schedule' %}">الجدول الكامل</a></div>
+    <div class="panel-h"><h2>{% if day == today %}مرضى اليوم{% else %}مواعيد اليوم ده{% endif %}</h2>{% if day == today %}<a href="{{ home }}?view=week">الأسبوع</a>{% endif %}</div>
     {% for f in todays_followups %}
       {% include "followups/_visit_row.html" %}
     {% empty %}
-      <div class="empty">لا توجد مواعيد اليوم.{% if can.followups_book %}<br><a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">احجز أول موعد</a>{% endif %}</div>
+      <div class="empty">لا توجد مواعيد{% if day == today %} اليوم{% endif %}.{% if can.followups_book %}<br><a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ today|date:'Y-m-d' }}">احجز أول موعد</a>{% endif %}</div>
     {% endfor %}
   </section>
 
-  <div class="stack side">
+  {% if day == today %}<div class="stack side">
     {% if can.followups_book %}
     <section class="panel">
       <div class="panel-h"><h2><a href="{% url 'followups:reminders' %}" style="color:inherit">تذكيرات مواعيد الغد</a></h2><span class="chip {% if reminders_pending %}bad{% else %}ok{% endif %}">{{ reminders_pending }}</span></div>
@@ -61,7 +92,7 @@
       </div>
     </section>
     {% endif %}
-  </div>
+  </div>{% endif %}
   {% endif %}
 </div>
 
@@ -83,5 +114,5 @@
     </table></div>
   </section>
   {% endif %}
-</div>
+{% endif %}
 {% endblock %}
