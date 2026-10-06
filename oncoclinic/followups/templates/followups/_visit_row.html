@@ -4,6 +4,7 @@
     <div class="vline">{% include "_visit_status.html" %} {% include "_patient_ref.html" with p=f.patient %}</div>
     <div class="meta">
       <span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display }}</span>
+      {% if f.patient.complaint_area %}<span class="chip">{{ f.patient.get_complaint_area_display }}</span>{% endif %}
       {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
       {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}
       {% if can.billing_create %}

@@ -7,7 +7,7 @@ from django.utils.html import format_html, format_html_join
 
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
 from .phrases import learn
-from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, VisitType
+from .models import AREA_TO_CATEGORY, ClinicalExam, Diagnosis, Patient, PatientAttachment, VisitType
 
 # Beni Suef districts first (the clinic's area), then the nearby governorates
 BENI_SUEF_AREAS = [
@@ -156,7 +156,9 @@ class AttachmentUploadForm(ArabicEmptyLabelMixin, forms.Form):
 class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     # Form sections, in the order they appear on the register/edit screen
     SECTIONS = [
-        ("الكشف", ["registered_on", "first_visit", "visit_fee", "fee_method", "fee_collected"]),  # registration only
+        # registration: visit type, appointment, general diagnosis, fee; edit: file date, general diagnosis
+        ("الزيارة والموعد", ["first_visit", "visit_at", "registered_on", "complaint_area",
+                            "visit_fee", "fee_method", "fee_collected"]),
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
@@ -168,7 +170,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
     class Meta:
         model = Patient
         fields = [
-            "registered_on", "full_name", "national_id", "gender", "phone", "email",
+            "registered_on", "complaint_area", "full_name", "national_id", "gender", "phone", "email",
             "area", "referring_doctor", "address",
             "chronic_diseases", "allergies", "current_medications", "family_cancer_history",
             "tumor_type", "is_general_surgery", "tumor_stage", "tumor_location", "current_status",
@@ -201,6 +203,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             "النهارده افتراضيًا · لملف قديم اكتب تاريخه الحقيقي" if not p.pk
             else "رقم الملف مش بيتغيّر لو عدّلت التاريخ")
         self.fields["phone"].help_text = "لتذكير المريض بالمواعيد على واتساب"
+        self.fields["complaint_area"].help_text = "بشكل عام (الثدي، الشرج، القولون…) · التشخيص الدقيق بيكتبه الطبيب"
         self.fields["is_general_surgery"].help_text = "علّمها لحالات الجراحة العامة: بيتشال TNM والكيماوي والإشعاعي والـ MDT · بتتعلّم لوحدها لما تختار تشخيص جراحة عامة"
         self.fields["tumor_location"].label = "الموقع"
         # Suggestions keep spellings consistent so statistics can group them
@@ -226,10 +229,17 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
                     self.fields.pop(name, None)
 
         if with_uploads:
+            # registration: the file date follows the visit (an old paper file keeps its date)
+            self.fields.pop("registered_on")
             self.fields["first_visit"] = forms.ChoiceField(
-                label="نوع الزيارة", required=False, initial=VisitType.EXAM,
+                label="كشف أو إعادة", required=False, initial=VisitType.EXAM,
                 choices=[*VisitType.choices, ("", "بدون زيارة (فتح ملف فقط)")],
-                help_text="بيتسجّل كموعد بتاريخ الكشف: النهارده «حضر»، وتاريخ قديم «تمّت الزيارة»",
+            )
+            self.fields["visit_at"] = forms.DateTimeField(
+                label="موعد الكشف", required=False,
+                initial=timezone.localtime().replace(second=0, microsecond=0),
+                widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
+                help_text="دلوقتي = المريض موجود (حضر) · ساعة أو يوم جاي = حجز موعد · تاريخ قديم = ملف قديم",
             )
             if with_fee:  # reception / admin: the fee goes to today's revenue (billing.visits)
                 import json
@@ -239,7 +249,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
                 self.fields["visit_fee"] = forms.DecimalField(
                     label="قيمة الكشف (ج.م)", required=False, min_value=0, max_digits=10, decimal_places=2,
                     initial=prices[VisitType.EXAM],
-                    help_text="من أسعار العيادة · اكتب 0 لو مجاني · بيتحصّل للكشف النهارده بس",
+                    help_text="من أسعار العيادة · اكتب 0 لو مجاني · بيتحصّل لما المريض يكون موجود",
                     widget=forms.NumberInput(attrs={"step": "1", "data-prices": json.dumps(
                         {k: f"{v:.2f}" for k, v in prices.items()})}),
                 )
@@ -289,8 +299,14 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         if "tumor_type" in self.fields:
             super().remember_new_diagnosis()
 
+    def clean_visit_at(self):
+        return self.cleaned_data.get("visit_at") or timezone.now()
+
     def save(self, commit=True):
         p = self.instance
+        if "visit_at" in self.fields and not p.pk:
+            # the file opens with the visit: an old visit dates the file, a future booking opens it today
+            p.registered_on = min(timezone.localtime(self.cleaned_data["visit_at"]).date(), timezone.localdate())
         for name in HISTORY_FIELDS:
             learn(name, self._history_before.get(name, ""), self.cleaned_data.get(name, ""))
         age = self.cleaned_data.get("age")
@@ -397,6 +413,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.fields["histology"].widget = DatalistInput(
             options=distinct_values(Patient.objects.all(), "histology", HISTOLOGY_SUGGESTIONS))
         self.setup_diagnosis()
+        category = AREA_TO_CATEGORY.get(patient.complaint_area)
+        if category:  # reception's general diagnosis: its group first in the list
+            self.fields["tumor_type"].widget.attrs["data-prefer"] = Diagnosis.Category(category).label
         from surgeries.models import SurgeryType  # (surgeries imports patients: import here)
         self.fields["planned_procedure"].widget = DatalistInput(options=distinct_values(
             ClinicalExam.objects.all(), "planned_procedure",

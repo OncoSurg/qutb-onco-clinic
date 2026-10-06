@@ -18,6 +18,8 @@
   function setup(box) {
     var input = box.querySelector("input");
     var groups = JSON.parse(box.querySelector("script[type='application/json']").textContent);
+    var prefer = input.dataset.prefer;  // reception's general diagnosis: that group first
+    if (prefer) groups.sort(function (a, b) { return (b.group === prefer) - (a.group === prefer); });
     var all = [];
     groups.forEach(function (g) {
       g.items.forEach(function (name) { all.push({ name: name, group: g.group, gs: g.gs, key: " " + norm(name) }); });

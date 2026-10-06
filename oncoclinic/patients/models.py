@@ -48,6 +48,29 @@ class VisitType(models.TextChoices):
     REVISIT = "REVISIT", "إعادة"
 
 
+class ComplaintArea(models.TextChoices):
+    """The general diagnosis reception records (the organ / area the patient comes for); the precise
+    diagnosis is the doctor's, on the exam sheet."""
+    BREAST = "BREAST", "الثدي"
+    THYROID = "THYROID", "الغدة الدرقية والرقبة"
+    COLON = "COLON", "القولون والمستقيم"
+    STOMACH = "STOMACH", "المعدة والمريء"
+    HPB = "HPB", "الكبد والمرارة والبنكرياس"
+    ANAL = "ANAL", "الشرج (بواسير / شرخ / ناسور)"
+    HERNIA = "HERNIA", "فتق"
+    SKIN = "SKIN", "كتلة بالجلد أو تحت الجلد"
+    VASCULAR = "VASCULAR", "دوالي / قدم سكري"
+    ABDOMEN = "ABDOMEN", "ألم بالبطن"
+    POSTOP = "POSTOP", "متابعة بعد عملية"
+    OTHER = "OTHER", "أخرى"
+
+
+# general diagnosis -> the diagnosis-list group shown first on the exam sheet
+AREA_TO_CATEGORY = {"BREAST": "BREAST", "THYROID": "ENDOCRINE", "COLON": "GI", "STOMACH": "GI", "HPB": "ABDOMEN",
+                    "ANAL": "ANORECTAL", "HERNIA": "HERNIA", "SKIN": "SKIN_SOFT", "VASCULAR": "VASCULAR",
+                    "ABDOMEN": "ABDOMEN"}
+
+
 class Patient(models.Model):
     """ملف المريض الأساسي + التاريخ المرضي + بيانات الورم الأولية"""
 
@@ -90,6 +113,8 @@ class Patient(models.Model):
     present_history = models.TextField(blank=True, verbose_name="التاريخ المرضي")
 
     # بيانات الورم الأولية
+    complaint_area = models.CharField(max_length=20, choices=ComplaintArea.choices, blank=True,
+                                      verbose_name="التشخيص العام")
     tumor_type = models.CharField(max_length=200, blank=True, verbose_name="نوع الورم / التشخيص الأولي")
     # A general-surgery case: the oncology parts (TNM, receptors, chemo/radiotherapy, oncologist,
     # tumor board / MDT) are hidden from its registration form, exam sheet and medical file.

@@ -11,6 +11,7 @@
       <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
       {% if patient.gender or patient.age is not None %}<span class="muted">{{ patient.get_gender_display }}{% if patient.gender and patient.age is not None %} · {% endif %}{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% endif %}</span>{% endif %}
       {% if can.patients_medical %}<span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display }}</span>{% if patient.is_general_surgery %} <span class="chip info">جراحة عامة</span>{% endif %}{% endif %}
+      {% if patient.complaint_area %}<span class="chip" title="التشخيص العام من الاستقبال">{{ patient.get_complaint_area_display }}</span>{% endif %}
       {% for s in pathology_surgeries %}{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}{% endfor %}
     </div>
   </div>

@@ -237,7 +237,7 @@ class QuickRegistrationTests(TestCase):
         self.assertEqual(p.birth_date, date(1976, 1, 1))
 
     def test_old_paper_file_gets_its_own_date_file_number_and_completed_visit(self):
-        response = self.register(full_name="مريض ملف قديم", age="60", registered_on="2024-03-10", first_visit="REVISIT")
+        response = self.register(full_name="مريض ملف قديم", age="60", visit_at="2024-03-10T10:00", first_visit="REVISIT")
         self.assertEqual(response.status_code, 302)
         p = Patient.objects.get(full_name="مريض ملف قديم")
         self.assertEqual(p.file_number, "24-3-0001")
@@ -249,14 +249,17 @@ class QuickRegistrationTests(TestCase):
         page = self.client.get(reverse("patients:detail", args=[p.pk])).content.decode()
         self.assertIn("أُدخل على البرنامج", page)
 
-    def test_today_visit_waits_for_the_doctor_and_future_date_refused(self):
-        self.register(full_name="مريض النهارده", first_visit="EXAM")
-        visit = Patient.objects.get(full_name="مريض النهارده").followups.get()
-        self.assertEqual((visit.visit_type, visit.status), ("EXAM", "CHECKED_IN"))
-        tomorrow = timezone.localdate() + timezone.timedelta(days=1)
-        response = self.register(full_name="مريض بكرة", registered_on=tomorrow.isoformat())
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Patient.objects.filter(full_name="مريض بكرة").exists())
+    def test_now_waits_for_the_doctor_later_is_a_booking(self):
+        self.register(full_name="مريض النهارده", first_visit="EXAM", complaint_area="ANAL")
+        p = Patient.objects.get(full_name="مريض النهارده")
+        visit = p.followups.get()
+        self.assertEqual((visit.visit_type, visit.status, p.complaint_area), ("EXAM", "CHECKED_IN", "ANAL"))
+        later = timezone.localtime() + timezone.timedelta(days=3)
+        self.register(full_name="مريض بكرة", first_visit="REVISIT", visit_at=later.strftime("%Y-%m-%dT%H:%M"))
+        p = Patient.objects.get(full_name="مريض بكرة")
+        visit = p.followups.get()
+        self.assertEqual((visit.visit_type, visit.status), ("REVISIT", "SCHEDULED"))
+        self.assertEqual(p.registered_on, timezone.localdate())          # the file opens now
 
     def test_doctor_records_an_old_exam_with_its_date_and_type(self):
         from .models import ClinicalExam
@@ -274,7 +277,7 @@ class QuickRegistrationTests(TestCase):
     def test_statistics_count_the_file_date(self):
         from billing.reports import parse_period
         from dashboard.stats import build_stats
-        self.register(full_name="مريض قديم للإحصاء", registered_on="2025-05-20", first_visit="")
+        self.register(full_name="مريض قديم للإحصاء", visit_at="2025-05-20T10:00", first_visit="")
         self.register(full_name="مريض بلا سن", first_visit="")
         old = build_stats(parse_period({"period": "month", "month": "2025-05"}))
         self.assertEqual(old["summary"]["patients_new"], 1)
@@ -369,7 +372,7 @@ class VisitFeeTests(TestCase):
         self.assertEqual(p.invoices.get().payment_status, "UNPAID")
         self.assertEqual(self.collected_today(), 0)
         old = self.register(full_name="ملف قديم", first_visit="EXAM", visit_fee="400", fee_collected="on",
-                            registered_on="2024-01-15")
+                            visit_at="2024-01-15T10:00")
         self.assertFalse(old.invoices.exists())
         free = self.register(full_name="كشف مجاني", first_visit="EXAM", visit_fee="0", fee_collected="on")
         self.assertFalse(free.invoices.exists())
@@ -713,7 +716,7 @@ class NoRepeatAndOwnListsTests(TestCase):
 
     def test_doctor_registers_then_lands_on_the_exam_sheet(self):
         self.client.force_login(self.doctor)
-        response = self.client.post(reverse("patients:create"), {"full_name": "مريض الدكتور", "first_visit": ""})
+        response = self.client.post(reverse("patients:create"), {"full_name": "مريض الدكتور", "first_visit": "EXAM"})
         p = Patient.objects.get(full_name="مريض الدكتور")
         self.assertRedirects(response, reverse("patients:detail", args=[p.pk]) + "?tab=exam",
                              fetch_redirect_response=False)
@@ -760,3 +763,18 @@ class NoRepeatAndOwnListsTests(TestCase):
         phrase.refresh_from_db()
         self.assertTrue(phrase.is_hidden)
         self.assertIn("قوائمي", self.client.get(url).content.decode())
+
+
+class ComplaintAreaTests(TestCase):
+    """Reception records the general diagnosis (organ / area); the doctor sees it and its group first."""
+
+    def test_area_shown_to_the_doctor_and_its_group_first(self):
+        from followups.models import FollowUp
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        p = make_patient(1, complaint_area="ANAL")
+        FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=timezone.now(), status="CHECKED_IN")
+        self.client.force_login(doctor)
+        home = self.client.get(reverse("dashboard-home")).content.decode()
+        self.assertIn("الشرج (بواسير / شرخ / ناسور)", home)
+        sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
+        self.assertIn('data-prefer="الشرج والمستقيم"', sheet)

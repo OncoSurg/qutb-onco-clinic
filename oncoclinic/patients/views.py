@@ -1,4 +1,4 @@
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from decimal import Decimal
 from urllib.parse import quote
 from urllib.parse import urlencode
@@ -79,21 +79,26 @@ def patient_create(request):
             form.remember_new_diagnosis()
             files = save_uploads(patient, form.cleaned_data["upload_files"], request.user,
                                  form.cleaned_data["upload_type"], form.cleaned_data["upload_source"])
-            visit = record_first_visit(patient, form.cleaned_data.get("first_visit"), request.user)
+            visit = record_first_visit(patient, form.cleaned_data.get("first_visit"), request.user,
+                                       form.cleaned_data.get("visit_at"))
             invoice = None
-            if visit and with_fee and patient.registered_on == timezone.localdate():
+            if visit and with_fee and visit.status == FollowUp.VisitStatus.CHECKED_IN:  # the patient is here
                 d = form.cleaned_data
                 invoice = charge_visit(visit, d.get("visit_fee"), request.user, collected=d.get("fee_collected"),
                                        method=d.get("fee_method") or Invoice.PaymentMethod.CASH)
         extra = f" · رُفع {len(files)} ملف" if files else ""
         if visit:
-            extra += f" · {visit.get_visit_type_display()} بتاريخ {patient.registered_on:%Y-%m-%d}"
+            local = timezone.localtime(visit.scheduled_at)
+            extra += {
+                FollowUp.VisitStatus.CHECKED_IN: f" · {visit.get_visit_type_display()} · المريض في الانتظار",
+                FollowUp.VisitStatus.SCHEDULED: f" · موعد {visit.get_visit_type_display()} يوم {local:%Y-%m-%d} الساعة {local:%H:%M}",
+            }.get(visit.status, f" · {visit.get_visit_type_display()} بتاريخ {local:%Y-%m-%d}")
         if invoice:
             extra += (f" · {'اتحصّل' if invoice.amount_paid else 'فاتورة مستحقة'} {invoice.total_amount:,.0f} ج.م"
                       f" ({invoice.invoice_number})")
         messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}{extra}")
-        if request.user.can("patients.clinical"):
-            # the doctor goes on to the exam sheet (diagnosis, exam, decision) for this patient
+        if request.user.can("patients.clinical") and visit and visit.status == FollowUp.VisitStatus.CHECKED_IN:
+            # the patient is here: the doctor goes on to the exam sheet (diagnosis, exam, decision)
             messages.info(request, "كمّل الكشف: التشخيص والفحص والقرار في ورقة الكشف")
             return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
         return redirect("patients:detail", pk=patient.pk)
@@ -111,19 +116,26 @@ def patient_update(request, pk):
     return render(request, "patients/form.html", {"form": form, "patient": patient})
 
 
-def record_first_visit(patient, visit_type, user):
-    """The visit on the day the file is opened, as an appointment: today = checked in (the doctor
-    sees the patient waiting), an old date = a completed visit (counts in the statistics)."""
+ARRIVED_WITHIN = timedelta(minutes=15)  # an appointment time up to this far ahead = the patient is here
+
+
+def record_first_visit(patient, visit_type, user, when=None):
+    """The registration's visit as an appointment: now (or earlier today) = checked in, the doctor
+    sees the patient waiting · later = booked · an old date = a completed visit (old paper file)."""
     if not visit_type:
         return None
-    today = timezone.localdate()
-    now = timezone.localtime()
-    when = now if patient.registered_on == today else timezone.make_aware(
-        datetime.combine(patient.registered_on, time(10, 0)))
-    status = FollowUp.VisitStatus.CHECKED_IN if patient.registered_on == today else FollowUp.VisitStatus.COMPLETED
+    now = timezone.now()
+    when = when or now
+    Status = FollowUp.VisitStatus
+    if timezone.localtime(when).date() < timezone.localdate():
+        status = Status.COMPLETED
+    elif when <= now + ARRIVED_WITHIN:
+        status = Status.CHECKED_IN
+    else:
+        status = Status.SCHEDULED
     return FollowUp.objects.create(
         patient=patient, doctor=default_doctor(user), scheduled_at=when, visit_type=visit_type, status=status,
-        checked_in_at=now if status == FollowUp.VisitStatus.CHECKED_IN else None,
+        checked_in_at=now if status == Status.CHECKED_IN else None,
     )
 
 

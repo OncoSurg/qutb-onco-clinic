@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin
 from .plans import DEFAULT_TESTS, PROTOCOLS, WOUND_CHECK_DAYS
 from surgeries.models import Surgery
-from patients.models import ClinicalExam, Patient, VisitType
+from patients.models import ClinicalExam, ComplaintArea, Patient, VisitType
 from .models import FollowUp
 
 DATETIME_WIDGET = dict(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
@@ -46,6 +46,8 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
                 help_text="لو المريض مش متسجّل: اكتب اسمه وتليفونه، وبيتفتحله ملف مع الحجز")
             self.fields["new_patient_phone"] = forms.CharField(label="تليفون المريض الجديد", required=False,
                                                                max_length=20)
+            self.fields["new_patient_area"] = forms.ChoiceField(
+                label="التشخيص العام", required=False, choices=[("", EMPTY_LABEL), *ComplaintArea.choices])
         if not self.instance.pk and "visit_type" not in self.initial and patient_id:
             seen = (FollowUp.objects.filter(patient_id=patient_id).exists()
                     or ClinicalExam.objects.filter(patient_id=patient_id).exists())
@@ -68,7 +70,8 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if same:
             self.add_error("new_patient_phone", f"التليفون ده متسجّل للمريض {same.full_name} (رقم الملف "
                                                 f"{same.file_number}). اختاره من قايمة المرضى بدل ما تعمله ملف جديد.")
-        self.new_patient = {"full_name": name, "phone": phone}
+        self.new_patient = {"full_name": name, "phone": phone,
+                            "complaint_area": cleaned.get("new_patient_area") or ""}
         return cleaned
 
     def _get_validation_exclusions(self):

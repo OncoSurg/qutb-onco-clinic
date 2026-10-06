@@ -45,24 +45,31 @@
 </script>
 {% if form.visit_fee %}
 <script>
-/* Visit fee: follows the visit type's price until edited by hand; shown only for a visit today */
+/* Visit fee: follows the visit type's price until edited by hand; shown only when the patient is
+   here now (appointment time today and not more than 15 minutes ahead, as the server decides) */
 (function () {
   var fee = document.getElementById("id_visit_fee"), type = document.getElementById("id_first_visit"),
-      day = document.getElementById("id_registered_on");
-  if (!fee || !type || !day) return;
-  var prices = JSON.parse(fee.dataset.prices), touched = false, today = "{% now 'Y-m-d' %}";
+      at = document.getElementById("id_visit_at");
+  if (!fee || !type || !at) return;
+  var prices = JSON.parse(fee.dataset.prices), touched = false;
   var boxes = ["id_visit_fee", "id_fee_method", "id_fee_collected"].map(function (id) {
     return document.getElementById(id).closest(".field");
   });
   fee.addEventListener("input", function () { touched = true; });
+  function here() {
+    if (!at.value) return true;
+    var when = new Date(at.value), now = new Date();
+    return when.toDateString() === now.toDateString() && when - now <= 15 * 60 * 1000;
+  }
   function sync() {
     if (!touched && prices[type.value] !== undefined) fee.value = Math.round(prices[type.value]);
-    var show = type.value !== "" && (day.value === "" || day.value === today);
+    var show = type.value !== "" && here();
     boxes.forEach(function (b) { b.hidden = !show; });
+    at.closest(".field").hidden = type.value === "";
   }
   type.addEventListener("change", sync);
-  day.addEventListener("change", sync);
-  day.addEventListener("input", sync);
+  at.addEventListener("change", sync);
+  at.addEventListener("input", sync);
   sync();
 })();
 </script>
