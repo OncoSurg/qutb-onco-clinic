@@ -1,5 +1,6 @@
 /* History boxes (patients.forms.PhraseTextarea): a phrase picked from the dropdown waits as a strip
-   under it: swipe it RIGHT (or ✓) to write it into the box at the cursor, LEFT (or ✕) to drop it.
+   under it: swipe it RIGHT (or ✓) to write it into the box at the cursor, LEFT (or ✕) to drop it;
+   strips still waiting when the form is saved are written in too.
    The box itself stays free text. */
 (function () {
   "use strict";
@@ -22,7 +23,7 @@
     if (!tray) {
       tray = document.createElement("div");
       tray.className = "phrase-tray";
-      tray.innerHTML = '<div class="phrase-hint">اسحب العبارة يمين → للاعتماد · شمال ← للمسح</div>';
+      tray.innerHTML = '<div class="phrase-hint">العبارة بتتحفظ مع الحفظ · اسحبها يمين → تتكتب دلوقتي · شمال ← تتمسح</div>';
       pick.insertAdjacentElement("afterend", tray);
     }
     return tray;
@@ -119,11 +120,12 @@
     pick.value = "";
   });
 
-  // phrases still waiting are not part of the text: say so before saving
+  // saving keeps the phrases still waiting (picking one is enough; only a left swipe / ✕ drops it)
   document.addEventListener("submit", function (e) {
-    var waiting = e.target.querySelectorAll(".phrase-chip").length;
-    if (waiting && !window.confirm("فيه " + waiting + " عبارة لسه ما اتعتمدتش ومش هتتحفظ. تكمّل الحفظ؟")) {
-      e.preventDefault();
-    }
+    e.target.querySelectorAll(".phrase-chip").forEach(function (chip) {
+      var box = document.getElementById(chip.dataset.for);
+      if (box) insert(box, chip.dataset.text);
+      chip.remove();
+    });
   }, true);
 })();
