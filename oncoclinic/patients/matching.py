@@ -79,9 +79,13 @@ class Matcher:
             if s > found.get(p.pk, (None, 0, ""))[1]:
                 found[p.pk] = (p, s, why)
 
-        if file_number:
+        digits = re.sub(r"\D", "", (file_number or "").translate(ARABIC_DIGITS))
+        if digits:
+            # the same file number exactly (the search also finds numbers *containing* it, and a
+            # hospital ID can look like part of one of ours)
             for p in Patient.objects.filter(file_number_search(file_number)):
-                add(p, 100, "نفس رقم الملف")
+                if re.sub(r"\D", "", p.file_number) == digits:
+                    add(p, 100, "نفس رقم الملف")
         key = phone_key(phone)
         for p in self.phones.get(key, []) if key else []:
             add(p, 90, "نفس التليفون")

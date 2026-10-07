@@ -23,9 +23,10 @@ MAX_MB = 5
 FIELDS = {
     "date": ("تاريخ العملية *", ["date", "تاريخ", "يوم", "day"]),
     "procedure": ("اسم العملية *", ["procedure", "operation", "surgery", "عملية", "العملية", "اجراء", "إجراء"]),
-    "patient": ("اسم المريض *", ["patient", "name", "اسم", "المريض"]),
+    "patient": ("اسم المريض *", ["patient name", "full name", "اسم المريض", "name", "اسم", "patient", "المريض"]),
     "phone": ("تليفون المريض", ["phone", "mobile", "tel", "تليفون", "موبايل", "هاتف", "جوال"]),
-    "file_number": ("رقم الملف", ["file", "mrn", "record", "رقم الملف", "ملف"]),
+    "file_number": ("رقم الملف", ["file number", "file no", "mrn", "patient id", "record", "رقم الملف", "ملف",
+                                   "id", "رقم"]),
     "diagnosis": ("التشخيص", ["diagnosis", "dx", "تشخيص", "التشخيص"]),
     "hospital": ("المستشفى", ["hospital", "location", "center", "مستشفى", "المستشفى", "مكان"]),
     "anesthesia": ("نوع التخدير", ["anesthesia", "anaesthesia", "تخدير"]),
@@ -107,29 +108,61 @@ def _norm(s):
     return re.sub(r"\s+", " ", (s or "").lower().replace("أ", "ا").replace("إ", "ا").replace("ة", "ه")).strip()
 
 
+def _header_has(header, word):
+    """Short words («id», «رقم») must be a whole word of the header; longer ones may be inside it."""
+    header = _norm(header)
+    if len(word) > 3:
+        return word in header
+    tokens = header.split()
+    return word in tokens or word in [t[2:] for t in tokens if t.startswith("ال")]  # «الاسم» has «اسم»
+
+
 def guess_mapping(headers):
-    """{field: column index or None}: the first header containing one of the field's words."""
+    """{field: column index or None}. Each field tries its words in priority order (so «Patient ID»
+    goes to the file number and «Patient Name» to the name); specific fields pick first."""
     mapping, used = {}, set()
-    # specific fields first so "رقم الملف" is not taken as a name, "اسم العملية" not as the patient
     for field in ["file_number", "phone", "date", "procedure", "diagnosis", "hospital", "anesthesia",
                   "duration", "assistant", "complications", "notes", "patient"]:
-        words = [_norm(w) for w in FIELDS[field][1]]
-        mapping[field] = next((i for i, h in enumerate(headers)
-                               if i not in used and any(w in _norm(h) for w in words)), None)
-        if mapping[field] is not None:
-            used.add(mapping[field])
+        mapping[field] = None
+        for word in (_norm(w) for w in FIELDS[field][1]):
+            found = next((i for i, h in enumerate(headers) if i not in used and _header_has(h, word)), None)
+            if found is not None:
+                mapping[field] = found
+                used.add(found)
+                break
     return mapping
 
 
-def parse_date(text):
-    """A surgery date from the usual phone / Excel spellings (day first, as written in Egypt)."""
+SHORT_DATE = re.compile(r"(\d{1,2})[/.\-](\d{1,2})[/.\-]\d{2,4}")
+DATE_ORDERS = [("dmy", "يوم / شهر / سنة (31/12/2025)"), ("mdy", "شهر / يوم / سنة (12/31/2025)")]
+
+
+def detect_date_order(values):
+    """«dmy» or «mdy» for a column of dates: a first number above 12 can only be a day, a second
+    above 12 only a day too; when nothing tells (all ≤ 12) day first, as written in Egypt."""
+    firsts, seconds = [], []
+    for v in values:
+        m = SHORT_DATE.match((v or "").translate(ARABIC_DIGITS).strip())
+        if m:
+            firsts.append(int(m.group(1)))
+            seconds.append(int(m.group(2)))
+    if any(n > 12 for n in seconds) and not any(n > 12 for n in firsts):
+        return "mdy"
+    return "dmy"
+
+
+def parse_date(text, order="dmy"):
+    """A surgery date from the usual phone / Excel spellings, short dates read in `order`."""
     text = (text or "").translate(ARABIC_DIGITS).strip()
     if not text:
         return None
     if re.fullmatch(r"\d{5}(\.\d+)?", text):  # an Excel serial number kept as text
         return datetime(1899, 12, 30) + timedelta(days=float(text))
+    formats = DATE_FORMATS if order == "dmy" else [
+        f.replace("%d/%m", "%m/%d").replace("%d-%m", "%m-%d").replace("%d.%m", "%m.%d") for f in DATE_FORMATS]
+    first = "%d/%m/%Y %H:%M" if order == "dmy" else "%m/%d/%Y %H:%M"
     for candidate in (text, text.split(" ")[0], text.split("T")[0]):
-        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", "%d/%m/%Y %H:%M", *DATE_FORMATS):
+        for fmt in ("%Y-%m-%d %H:%M", "%Y-%m-%d %H:%M:%S", first, *formats):
             try:
                 return datetime.strptime(candidate, fmt)
             except ValueError:
@@ -150,7 +183,7 @@ def _cell(row, mapping, field):
     return row[i].strip() if i is not None and i < len(row) else ""
 
 
-def build_preview(rows, mapping, choices=None):
+def build_preview(rows, mapping, choices=None, date_order="dmy"):
     """One dict per file row: values, the patient it goes to, surgery type, and why it is skipped.
 
     The patient: candidates from patients.matching (file number, phone, name written differently);
@@ -166,7 +199,7 @@ def build_preview(rows, mapping, choices=None):
     preview, seen = [], set()
     for n, row in enumerate(rows, start=2):  # row 1 = headers, as Excel numbers them
         r = {"line": n, **{f: _cell(row, mapping, f) for f in FIELDS}, "problem": "", "patient_obj": None}
-        when = parse_date(r["date"])
+        when = parse_date(r["date"], date_order)
         if not when:
             r["problem"] = "التاريخ مش مفهوم" if r["date"] else "مفيش تاريخ"
         elif not r["procedure"]:

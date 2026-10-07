@@ -259,3 +259,18 @@ class LogbookImportTests(TestCase):
         self.assertEqual(Patient.objects.filter(full_name="منى محمد حسن").count(), 1)
         self.assertEqual(Patient.objects.filter(full_name="كريم جديد خالص").count(), 1)  # one file for 2 rows
         self.assertEqual(Patient.objects.get(full_name="كريم جديد خالص").surgeries.count(), 2)
+
+
+
+class ImportColumnsAndDatesTests(TestCase):
+    def test_patient_id_is_the_file_number_and_dates_month_first(self):
+        from .importer import detect_date_order, guess_mapping, parse_date
+        m = guess_mapping(["Date", "Patient ID", "Patient Name", "Procedure", "Hospital"])
+        self.assertEqual((m["file_number"], m["patient"], m["hospital"]), (1, 2, 4))
+        m = guess_mapping(["التاريخ", "الاسم", "العملية"])
+        self.assertEqual((m["date"], m["patient"], m["procedure"]), (0, 1, 2))
+        order = detect_date_order(["03/10/2025", "10/25/2025"])
+        self.assertEqual(order, "mdy")
+        self.assertEqual(parse_date("03/10/2025", order).date().isoformat(), "2025-03-10")
+        self.assertEqual(detect_date_order(["25/10/2025", "03/10/2025"]), "dmy")
+        self.assertEqual(parse_date("03/10/2025").date().isoformat(), "2025-10-03")

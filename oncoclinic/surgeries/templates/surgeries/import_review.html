@@ -24,6 +24,13 @@
         </select>
       </div>
       {% endfor %}
+      <div class="field">
+        <label for="date_order">ترتيب التاريخ في الملف</label>
+        <select name="date_order" id="date_order">
+          {% for value, label in date_orders %}<option value="{{ value }}"{% if value == date_order %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <span class="help">البرنامج عرفه من تواريخ الملف · لو التواريخ في الجدول تحت غلط غيّره</span>
+      </div>
     </div>
     <div class="actions" style="margin-top:12px"><button class="btn" type="submit" name="action" value="remap">تحديث المراجعة</button></div>
   </fieldset>

@@ -48,6 +48,8 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
                                                                max_length=20)
             self.fields["new_patient_area"] = forms.ChoiceField(
                 label="التشخيص العام", required=False, choices=[("", EMPTY_LABEL), *ComplaintArea.choices])
+            self.fields["new_patient_confirm"] = forms.BooleanField(
+                label="ده مريض جديد فعلاً (مش واحد من الأسماء القريبة)", required=False)
         if not self.instance.pk and "visit_type" not in self.initial and patient_id:
             seen = (FollowUp.objects.filter(patient_id=patient_id).exists()
                     or ClinicalExam.objects.filter(patient_id=patient_id).exists())
@@ -66,10 +68,18 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if not name:
             self.add_error("patient", "اختار المريض من القايمة، أو اكتب اسم مريض جديد تحت.")
             return cleaned
-        same = Patient.objects.filter(phone=phone).first() if phone else None
-        if same:
-            self.add_error("new_patient_phone", f"التليفون ده متسجّل للمريض {same.full_name} (رقم الملف "
-                                                f"{same.file_number}). اختاره من قايمة المرضى بدل ما تعمله ملف جديد.")
+        from patients.matching import Matcher
+        found = Matcher().find(name, phone)
+        same_phone = [p for p, score, why in found if score >= 90]
+        close_names = [p for p, score, why in found if 65 <= score < 90]
+        if same_phone:
+            p = same_phone[0]
+            self.add_error("new_patient_phone", f"التليفون ده متسجّل للمريض {p.full_name} (رقم الملف "
+                                                f"{p.file_number}). اختاره من قايمة المرضى بدل ما تعمله ملف جديد.")
+        elif close_names and not cleaned.get("new_patient_confirm"):
+            listed = "، ".join(f"{p.full_name} ({p.file_number})" for p in close_names[:3])
+            self.add_error("new_patient_name", f"فيه مريض اسمه قريب: {listed}. لو هو نفسه اختاره من قايمة "
+                                               f"المرضى، ولو ده مريض تاني علّم «ده مريض جديد فعلاً».")
         self.new_patient = {"full_name": name, "phone": phone,
                             "complaint_area": cleaned.get("new_patient_area") or ""}
         return cleaned

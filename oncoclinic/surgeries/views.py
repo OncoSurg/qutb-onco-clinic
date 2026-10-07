@@ -176,7 +176,7 @@ IMPORT_KEY = "surgery_import"  # session: file name, headers, rows, column mappi
 @role_required("surgeries.edit")
 def import_upload(request):
     """Step 1: choose the file. Its rows wait in the session for the review step."""
-    from .importer import FileProblem, guess_mapping, read_table
+    from .importer import FileProblem, detect_date_order, guess_mapping, read_table
     error = ""
     if request.method == "POST":
         upload = request.FILES.get("file")
@@ -188,8 +188,10 @@ def import_upload(request):
             except FileProblem as problem:
                 error = str(problem)
             else:
+                mapping = guess_mapping(headers)
+                dates = [r[mapping["date"]] for r in rows] if mapping["date"] is not None else []
                 request.session[IMPORT_KEY] = {"name": upload.name, "headers": headers, "rows": rows,
-                                               "mapping": guess_mapping(headers)}
+                                               "mapping": mapping, "date_order": detect_date_order(dates)}
                 return redirect("surgeries:import-review")
     return render(request, "surgeries/import.html", {"error": error})
 
@@ -198,12 +200,13 @@ def import_upload(request):
 def import_review(request):
     """Step 2: which column is which (guessed, adjustable), every row checked, then import."""
     from followups.models import default_doctor
-    from .importer import FIELDS, REQUIRED, apply, build_preview
+    from .importer import DATE_ORDERS, FIELDS, REQUIRED, apply, build_preview
     data = request.session.get(IMPORT_KEY)
     if not data:
         messages.error(request, "ارفع الملف الأول.")
         return redirect("surgeries:import")
     headers, rows, mapping = data["headers"], data["rows"], data["mapping"]
+    order = data.get("date_order", "dmy")
 
     choices = {}
     if request.method == "POST":
@@ -221,9 +224,11 @@ def import_review(request):
             value = request.POST.get(f"col_{field}", "")
             new_mapping[field] = int(value) if value.isdigit() and int(value) < len(headers) else None
         mapping = data["mapping"] = new_mapping
+        if request.POST.get("date_order") in dict(DATE_ORDERS):
+            order = data["date_order"] = request.POST["date_order"]
         request.session.modified = True
         if request.POST.get("action") == "import":
-            preview = build_preview(rows, mapping, choices)
+            preview = build_preview(rows, mapping, choices, order)
             chosen = {int(x) for x in request.POST.getlist("row") if x.isdigit()}
             doctor = default_doctor(request.user)
             made, patients, types = apply(preview, chosen, request.user, doctor,
@@ -238,11 +243,11 @@ def import_review(request):
             return redirect(reverse("surgeries:list") + "?period=all")
 
     missing = [FIELDS[f][0] for f in REQUIRED if mapping.get(f) is None]
-    preview = build_preview(rows, mapping, choices) if not missing else []
+    preview = build_preview(rows, mapping, choices, order) if not missing else []
     return render(request, "surgeries/import_review.html", {
         "name": data["name"], "headers": headers, "sample": rows[:3],
         "fields": [(f, label, mapping.get(f)) for f, (label, _) in FIELDS.items()],
-        "missing": missing, "preview": preview,
+        "missing": missing, "preview": preview, "date_orders": DATE_ORDERS, "date_order": order,
         "ok_count": sum(1 for r in preview if not r["problem"]),
         "skip_count": sum(1 for r in preview if r["problem"]),
         "linked_count": sum(1 for r in preview if not r["problem"] and r["patient_obj"]),

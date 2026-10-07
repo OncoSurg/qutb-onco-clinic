@@ -32,15 +32,17 @@ LATE_AFTER = timedelta(minutes=15)
 
 
 def annotate_waiting(followups, now=None):
-    """Set `waited_minutes` on each checked-in visit (minutes since check-in) and `is_late` on
-    booked visits whose time passed by more than LATE_AFTER without the patient arriving."""
+    """Set on each visit: `is_past` (an earlier day), `waited_minutes` (checked in today: minutes
+    since check-in) and `is_late` (booked today, more than LATE_AFTER past its time, not arrived)."""
     now = now or timezone.now()
+    today = timezone.localtime(now).date()
     for f in followups:
+        f.is_past = timezone.localtime(f.scheduled_at).date() < today
         f.waited_minutes = (
             int((now - f.checked_in_at).total_seconds() // 60)
-            if f.status == Status.CHECKED_IN and f.checked_in_at else None
+            if f.status == Status.CHECKED_IN and f.checked_in_at and not f.is_past else None
         )
-        f.is_late = f.status == Status.SCHEDULED and f.scheduled_at < now - LATE_AFTER
+        f.is_late = f.status == Status.SCHEDULED and not f.is_past and f.scheduled_at < now - LATE_AFTER
     return followups
 
 

@@ -25,6 +25,7 @@
       {% include "_field.html" with field=form.new_patient_name %}
       {% include "_field.html" with field=form.new_patient_phone %}
       {% include "_field.html" with field=form.new_patient_area %}
+      {% if form.new_patient_name.errors %}{% include "_field.html" with field=form.new_patient_confirm %}{% endif %}
     </div>
   </fieldset>
   {% endif %}

@@ -20,7 +20,7 @@ from billing.visits import charge_visit
 from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
 from clinical.models import ExamTemplate
-from .forms import AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
+from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
 from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search, next_file_number
 
@@ -91,7 +91,6 @@ def patient_create(request):
             patient = form.save(commit=False)
             patient.registered_by = request.user
             patient.save()
-            form.remember_new_diagnosis()
             files = save_uploads(patient, form.cleaned_data["upload_files"], request.user,
                                  form.cleaned_data["upload_type"], form.cleaned_data["upload_source"])
             visit = record_first_visit(patient, form.cleaned_data.get("first_visit"), request.user,
@@ -131,7 +130,6 @@ def patient_update(request, pk):
     return render(request, "patients/form.html", {"form": form, "patient": patient})
 
 
-ARRIVED_WITHIN = timedelta(minutes=15)  # an appointment time up to this far ahead = the patient is here
 
 
 def record_first_visit(patient, visit_type, user, when=None):
@@ -168,9 +166,14 @@ TABS = [
 @role_required("patients.view")
 def patient_detail(request, pk):
     patient = get_object_or_404(Patient.objects.select_related("registered_by"), pk=pk)
+    return _render_detail(request, patient, request.GET.get("tab"))
+
+
+def _render_detail(request, patient, tab=None, exam_form=None, status=200):
+    """The patient file; `exam_form` is a submitted sheet with errors, shown again as typed."""
     allowed = [(key, label) for key, label, cap in TABS if request.user.can(cap)]
     default = "exam" if request.user.can("patients.clinical") else "overview"
-    tab = request.GET.get("tab", default)
+    tab = tab or default
     if tab == "attachments" and request.user.can("patients.clinical"):
         tab = "exam"  # same list as the exam sheet's step 4 (التحاليل والأشعات)
     if tab not in dict(allowed):
@@ -191,7 +194,7 @@ def patient_detail(request, pk):
         "attachments": attachments.count(), "invoices": invoices.count(),
         "exam": patient.exams.count(),
     }
-    return render(request, "patients/detail.html", {
+    context = {
         "patient": patient,
         "tab": tab,
         "tabs": [
@@ -207,19 +210,8 @@ def patient_detail(request, pk):
         "invoices": invoices,
         "attachments": attachments,
         "attachment_form": AttachmentUploadForm(),
-        "exam_form": ExamSheetForm(patient=patient) if request.user.can("patients.clinical") else None,
-        "exams": patient.exams.select_related("doctor")[:20],
-        "decision": decision if request.user.can("patients.medical") else None,
-        # exam sheet: what today's visit is for, what the last exam asked for, the next booked visit
-        "today_visit": patient.followups.filter(scheduled_at__date=timezone.localdate())
-        .exclude(status__in=["CANCELLED", "NO_SHOW"]).order_by("scheduled_at").first(),
-        "last_requested": patient.exams.exclude(requested_tests="").order_by("-examined_at").first(),
-        "next_booked": patient.followups.filter(scheduled_at__date__gt=timezone.localdate(),
-                                                status="SCHEDULED").order_by("scheduled_at").first(),
-        "decision_surgery_url": _decision_surgery_url(patient, decision),
-        "exam_templates": _exam_templates() if request.user.can("patients.clinical") else [],
         "prescriptions": patient.prescriptions.select_related("doctor").prefetch_related("items")[:10],
-        "tumor_boards": patient.tumor_boards.select_related("recorded_by")[:10],
+        "decision": decision if request.user.can("patients.medical") else None,
         # pathology: one store (patient attachments of type PATHOLOGY), shown beside the pathology data
         "pathology_reports": patient.attachments.filter(attachment_type="PATHOLOGY").order_by("-uploaded_at"),
         "whatsapp_request_url": _whatsapp_request_url(patient),
@@ -227,7 +219,22 @@ def patient_detail(request, pk):
         "outstanding": (
             sum((inv.remaining for inv in invoices), Decimal("0")) if request.user.can("billing.view") else 0
         ),
-    })
+    }
+    if tab == "exam":  # the sheet and what it shows are built only when it is the tab on screen
+        context.update({
+            "exam_form": exam_form or ExamSheetForm(patient=patient),
+            "exams": patient.exams.select_related("doctor")[:20],
+            # what today's visit is for, what the last exam asked for, the next booked visit
+            "today_visit": patient.followups.filter(scheduled_at__date=timezone.localdate())
+            .exclude(status__in=["CANCELLED", "NO_SHOW"]).order_by("scheduled_at").first(),
+            "last_requested": patient.exams.exclude(requested_tests="").order_by("-examined_at").first(),
+            "next_booked": patient.followups.filter(scheduled_at__date__gt=timezone.localdate(),
+                                                    status="SCHEDULED").order_by("scheduled_at").first(),
+            "decision_surgery_url": _decision_surgery_url(patient, decision),
+            "exam_templates": _exam_templates(),
+            "tumor_boards": patient.tumor_boards.select_related("recorded_by")[:10],
+        })
+    return render(request, "patients/detail.html", context, status=status)
 
 
 @role_required("patients.medical")
@@ -269,8 +276,10 @@ def exam_save(request, pk):
         if request.POST.get("then") == "stay":
             return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam#labs")
         return redirect("dashboard-home")
-    messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
-    return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+    # shown again with everything typed and the errors beside their fields (nothing is lost)
+    messages.error(request, "لم يتم الحفظ: صحّح الخانات المعلَّمة واحفظ تاني. "
+                   + " ".join(e for errs in form.errors.values() for e in errs))
+    return _render_detail(request, patient, "exam", exam_form=form, status=400)
 
 
 def _decision_surgery_url(patient, decision):

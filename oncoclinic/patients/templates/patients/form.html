@@ -33,16 +33,6 @@
     <a class="btn" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">إلغاء</a>
   </div>
 </form>
-<script>
-/* Oncology-only parts, hidden for a general-surgery case (see diagnosis_picker.js caseType) */
-(function () {
-  var stage = document.getElementById("id_tumor_stage"), onco = document.getElementById("id_treating_oncologist"),
-      family = document.getElementById("id_family_cancer_history");
-  if (stage) stage.closest(".field").setAttribute("data-onco", "");
-  if (family) family.closest(".field").setAttribute("data-onco", "");
-  if (onco) onco.closest("fieldset").setAttribute("data-onco", "");
-})();
-</script>
 {% if form.visit_fee %}
 <script>
 /* Visit fee: follows the visit type's price until edited by hand; shown only when the patient is
@@ -52,14 +42,16 @@
       at = document.getElementById("id_visit_at");
   if (!fee || !type || !at) return;
   var prices = JSON.parse(fee.dataset.prices), touched = false;
+  var within = Number(at.dataset.arrivedWithin || 15) * 60 * 1000;
+  var skew = Number(at.dataset.serverNow || Date.now()) - Date.now();  // this PC's clock vs the server's
   var boxes = ["id_visit_fee", "id_fee_method", "id_fee_collected"].map(function (id) {
     return document.getElementById(id).closest(".field");
   });
   fee.addEventListener("input", function () { touched = true; });
   function here() {
     if (!at.value) return true;
-    var when = new Date(at.value), now = new Date();
-    return when.toDateString() === now.toDateString() && when - now <= 15 * 60 * 1000;
+    var when = new Date(at.value), now = new Date(Date.now() + skew);
+    return when.toDateString() === now.toDateString() && when - now <= within;
   }
   function sync() {
     if (!touched && prices[type.value] !== undefined) fee.value = Math.round(prices[type.value]);

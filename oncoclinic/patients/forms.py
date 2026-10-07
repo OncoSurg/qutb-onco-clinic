@@ -1,4 +1,4 @@
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 from django import forms
@@ -153,7 +153,12 @@ class AttachmentUploadForm(ArabicEmptyLabelMixin, forms.Form):
 
 # --- patient registration / edit ----------------------------------------------------------------
 
-class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
+# an appointment up to this far ahead (or earlier today) = the patient is here: checked in, fee due
+ARRIVED_WITHIN = timedelta(minutes=15)
+
+class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
+    """Registration (reception and doctor) and edit: the visit, personal data and history. The
+    diagnosis and oncology data are the doctor's, written once on the exam sheet (ExamSheetForm)."""
     # Form sections, in the order they appear on the register/edit screen
     SECTIONS = [
         # registration: visit type, appointment, general diagnosis, fee; edit: file date, general diagnosis
@@ -162,8 +167,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
         ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
-        ("التشخيص", ["tumor_type", "is_general_surgery", "tumor_stage", "tumor_location", "current_status"]),
-        ("العلاج الأورامي", ["treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given"]),
         ("التحاليل والأشعات", ["upload_files", "upload_type", "upload_source"]),  # registration only
     ]
 
@@ -173,8 +176,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             "registered_on", "complaint_area", "full_name", "national_id", "gender", "phone", "email",
             "area", "referring_doctor", "address",
             "chronic_diseases", "allergies", "current_medications", "family_cancer_history",
-            "tumor_type", "is_general_surgery", "tumor_stage", "tumor_location", "current_status",
-            "treating_oncologist", "treating_center", "chemotherapy_given", "radiotherapy_given",
         ]
         widgets = {
             "registered_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
@@ -183,8 +184,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             "allergies": PhraseTextarea("allergies", rows=2),
             "current_medications": PhraseTextarea("current_medications"),
             "family_cancer_history": PhraseTextarea("family_cancer_history", rows=2),
-            "chemotherapy_given": _text(4),
-            "radiotherapy_given": _text(4),
         }
 
     # Age instead of a birth date: stored as 1 January of (file year - age), see save()
@@ -204,15 +203,8 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             else "رقم الملف مش بيتغيّر لو عدّلت التاريخ")
         self.fields["phone"].help_text = "لتذكير المريض بالمواعيد على واتساب"
         self.fields["complaint_area"].help_text = "بشكل عام (الثدي، الشرج، القولون…) · التشخيص الدقيق بيكتبه الطبيب"
-        self.fields["is_general_surgery"].help_text = "علّمها لحالات الجراحة العامة: بيتشال TNM والكيماوي والإشعاعي والـ MDT · بتتعلّم لوحدها لما تختار تشخيص جراحة عامة"
-        self.fields["tumor_location"].label = "الموقع"
         # Suggestions keep spellings consistent so statistics can group them
-        suggest = {
-            "area": BENI_SUEF_AREAS,
-            "referring_doctor": (),
-            "treating_oncologist": (),
-            "treating_center": (),
-        }
+        suggest = {"area": BENI_SUEF_AREAS, "referring_doctor": ()}
         for name, defaults in suggest.items():
             field = self.fields[name]
             field.widget = DatalistInput(
@@ -220,13 +212,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
                 attrs=field.widget.attrs,
             )
             field.widget.is_required = field.required
-        self.setup_diagnosis()
-        # no diagnosis / oncology sections here, for anyone: the doctor writes them once, on the exam
-        # sheet that opens after registration; removed fields are neither shown nor saved
-        for title, names in self.SECTIONS:
-            if title in CLINICAL_SECTIONS:
-                for name in names:
-                    self.fields.pop(name, None)
 
         if with_uploads:
             # registration: the file date follows the visit (an old paper file keeps its date)
@@ -238,7 +223,12 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             self.fields["visit_at"] = forms.DateTimeField(
                 label="موعد الكشف", required=False,
                 initial=timezone.localtime().replace(second=0, microsecond=0),
-                widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"}),
+                widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={
+                    "type": "datetime-local",
+                    # the page decides «here now» (fee fields) with the server's rule and clock
+                    "data-arrived-within": int(ARRIVED_WITHIN.total_seconds() // 60),
+                    "data-server-now": int(timezone.now().timestamp() * 1000),
+                }),
                 help_text="دلوقتي = المريض موجود (حضر) · ساعة أو يوم جاي = حجز موعد · تاريخ قديم = ملف قديم",
             )
             if with_fee:  # reception / admin: the fee goes to today's revenue (billing.visits)
@@ -295,10 +285,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
             raise forms.ValidationError("تاريخ الكشف ماينفعش يكون بعد النهارده.")
         return day
 
-    def remember_new_diagnosis(self):
-        if "tumor_type" in self.fields:
-            super().remember_new_diagnosis()
-
     def clean_visit_at(self):
         return self.cleaned_data.get("visit_at") or timezone.now()
 
@@ -315,10 +301,7 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
         elif not p.birth_date or p.age_at(p.registered_on) != age:
             # only when the age was changed: an exact birth date already on file is kept
             p.birth_date = date(p.registered_on.year - age, 1, 1)
-        patient = super().save(commit=commit)
-        if commit:
-            self.remember_new_diagnosis()
-        return patient
+        return super().save(commit=commit)
 
     def sections(self):
         return [
@@ -333,7 +316,6 @@ class PatientForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.ModelForm):
 # Patient fields the doctor fills on the exam sheet (not on the reception's registration form)
 SHEET_PATIENT_FIELDS = ["tumor_location", "current_status", "treating_oncologist", "treating_center",
                         "chemotherapy_given", "radiotherapy_given"]
-CLINICAL_SECTIONS = {"التشخيص", "العلاج الأورامي"}  # written on the exam sheet, not on registration/edit
 
 ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
                    "er_status", "pr_status", "her2_status", "ki67", "pathology_ref"]

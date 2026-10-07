@@ -800,3 +800,55 @@ class PatientListShowTests(TestCase):
         self.assertEqual(len(names(self.client.get(url, {"show": "all"}))), 3)
         self.assertEqual(names(self.client.get(url, {"show": "date", "date": "2025-03-09"})), ["مريض يوم تاني"])
         self.assertEqual(names(self.client.get(url, {"q": "يوم تاني"})), ["مريض يوم تاني"])   # search: all
+
+
+class CodeReviewFixesTests(TestCase):
+    """Fixes from the code review of 2026-10-07."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def test_invalid_exam_sheet_keeps_what_was_typed(self):
+        p = make_patient(1)
+        friday = timezone.localdate() + timezone.timedelta(days=(4 - timezone.localdate().weekday()) % 7 or 7)
+        self.client.force_login(self.doctor)
+        response = self.client.post(reverse("patients:exam-save", args=[p.pk]), {
+            "findings": "فحص طويل كتبه الطبيب", "decision_notes": "تفاصيل مهمة", "next_visit_on": friday.isoformat()})
+        self.assertEqual(response.status_code, 400)
+        page = response.content.decode()
+        self.assertIn("فحص طويل كتبه الطبيب", page)
+        self.assertIn("تفاصيل مهمة", page)
+        self.assertIn("يوم الجمعة إجازة العيادة", page)
+        self.assertFalse(p.exams.exists())
+
+    def test_new_caller_checked_like_the_import(self):
+        make_patient(5, full_name="سعاد أحمد يوسف", phone="01012345678")
+        self.client.force_login(self.reception)
+        when = (timezone.localtime() + timezone.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+        base = {"doctor": self.doctor.pk, "scheduled_at": when}
+        url = reverse("followups:create")
+        page = self.client.post(url, {**base, "new_patient_name": "x", "new_patient_phone": "+20 101 234 5678"})
+        self.assertIn("متسجّل للمريض سعاد أحمد يوسف", page.content.decode())
+        page = self.client.post(url, {**base, "new_patient_name": "سعاد احمد يوسف محمد"})
+        self.assertIn("فيه مريض اسمه قريب", page.content.decode())
+        self.assertFalse(Patient.objects.filter(full_name="سعاد احمد يوسف محمد").exists())
+        self.client.post(url, {**base, "new_patient_name": "سعاد احمد يوسف محمد", "new_patient_confirm": "on"})
+        self.assertTrue(Patient.objects.filter(full_name="سعاد احمد يوسف محمد").exists())
+
+    def test_past_day_is_history(self):
+        from followups.models import FollowUp
+        p = make_patient(6)
+        past = timezone.now() - timezone.timedelta(days=2)
+        FollowUp.objects.create(patient=p, doctor=self.doctor, scheduled_at=past, status="SCHEDULED")
+        self.client.force_login(self.reception)
+        page = self.client.get("/", {"date": timezone.localtime(past).date().isoformat()}).content.decode()
+        self.assertIn("ما اتسجّلش حضوره", page)
+        self.assertNotIn("متأخر", page)
+
+    def test_registration_page_gets_the_arrival_rule_from_the_server(self):
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:create")).content.decode()
+        self.assertIn('data-arrived-within="15"', page)
+        self.assertIn("data-server-now=", page)
