@@ -778,3 +778,25 @@ class ComplaintAreaTests(TestCase):
         self.assertIn("الشرج (بواسير / شرخ / ناسور)", home)
         sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
         self.assertIn('data-prefer="الشرج والمستقيم"', sheet)
+
+
+class PatientListShowTests(TestCase):
+    """The patient list opens on today's patients; «كل المرضى» / a chosen date; search looks everywhere."""
+
+    def test_today_by_default_then_all_date_and_search(self):
+        from datetime import timedelta
+        from followups.models import FollowUp
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        today_new = make_patient(1, full_name="مريض اتسجل النهارده")
+        old = make_patient(2, full_name="مريض قديم جاي النهارده", registered_on=date(2025, 1, 5))
+        FollowUp.objects.create(patient=old, doctor=doctor, scheduled_at=timezone.now())
+        other = make_patient(3, full_name="مريض يوم تاني", registered_on=date(2025, 3, 9))
+        FollowUp.objects.create(patient=other, doctor=doctor,
+                                scheduled_at=timezone.make_aware(timezone.datetime(2025, 3, 9, 10, 0)))
+        self.client.force_login(doctor)
+        url = reverse("patients:list")
+        names = lambda r: [p.full_name for p in r.context["page"]]
+        self.assertEqual(set(names(self.client.get(url))), {"مريض اتسجل النهارده", "مريض قديم جاي النهارده"})
+        self.assertEqual(len(names(self.client.get(url, {"show": "all"}))), 3)
+        self.assertEqual(names(self.client.get(url, {"show": "date", "date": "2025-03-09"})), ["مريض يوم تاني"])
+        self.assertEqual(names(self.client.get(url, {"q": "يوم تاني"})), ["مريض يوم تاني"])   # search: all

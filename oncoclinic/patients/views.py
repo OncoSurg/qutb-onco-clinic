@@ -31,14 +31,27 @@ UPCOMING_STATUSES = [
 ]
 
 
+SHOW = [("today", "مرضى اليوم"), ("date", "تاريخ معين…"), ("all", "كل المرضى")]
+
+
 @role_required("patients.view")
 def patient_list(request):
-    """Patient list with quick search (name, file number, phone, national ID, oncologist, diagnosis)."""
+    """Today's patients by default (a visit that day, or the file opened that day); the dropdown
+    shows a chosen date or everyone. A search always looks through all patients."""
+    from followups.views import safe_date
     medical = request.user.can("patients.medical")
     q = request.GET.get("q", "").strip()
     status = request.GET.get("status", "") if medical else ""
+    show = request.GET.get("show", "today")
+    show = show if show in dict(SHOW) else "today"
+    today = timezone.localdate()
+    day = (safe_date(request.GET.get("date")) if show == "date" else None) or today
 
     patients = Patient.objects.all()
+    if show != "all" and not q:
+        seen = (FollowUp.objects.filter(scheduled_at__date=day)
+                .exclude(status=FollowUp.VisitStatus.CANCELLED).values("patient_id"))
+        patients = patients.filter(Q(pk__in=seen) | Q(registered_on=day))
     if q:
         match = (Q(full_name__icontains=q) | file_number_search(q) | Q(phone__icontains=q)
                  | Q(national_id__icontains=q))
@@ -56,11 +69,13 @@ def patient_list(request):
     ).order_by("-created_at", "-pk")  # the aggregate drops Meta.ordering: pages need a stable order
 
     page = Paginator(patients, 25).get_page(request.GET.get("page"))
-    filters = urlencode({k: v for k, v in {"q": q, "status": status}.items() if v})
+    filters = urlencode({k: v for k, v in {"q": q, "status": status, "show": show,
+                                           "date": day.isoformat() if show == "date" else ""}.items() if v})
     return render(request, "patients/list.html", {
         "page": page,
         "q": q,
         "status": status,
+        "show": show, "shows": SHOW, "day": day, "today": today,
         "statuses": Patient.Status.choices,
         "filters": filters,
         "total": Patient.objects.count(),
