@@ -14,6 +14,15 @@ THIN = Border(bottom=Side(style="thin", color="DAD8E3"))
 MONEY_FORMAT = "#,##0.00"
 
 
+def _append_text_safe(ws, row):
+    """Append a row; text typed in the clinic that starts with «=» stays text, never a live formula
+    (a name like «=HYPERLINK(...)» would otherwise run when the file is opened in Excel)."""
+    ws.append(row)
+    for cell in ws[ws.max_row]:
+        if cell.data_type == "f":
+            cell.data_type = "s"
+
+
 def add_sheet(wb, title, report, heading, columns, rows, money_cols=(), total_row=None):
     ws = wb.create_sheet(title)
     ws.sheet_view.rightToLeft = True
@@ -27,9 +36,9 @@ def add_sheet(wb, title, report, heading, columns, rows, money_cols=(), total_ro
     for cell in ws[header_row]:
         cell.font, cell.fill, cell.border = BOLD, HEADER_FILL, THIN
     for row in rows:
-        ws.append(row)
+        _append_text_safe(ws, row)
     if total_row:
-        ws.append(total_row)
+        _append_text_safe(ws, total_row)
         for cell in ws[ws.max_row]:
             cell.font, cell.fill = BOLD, TOTAL_FILL
     for col in money_cols:

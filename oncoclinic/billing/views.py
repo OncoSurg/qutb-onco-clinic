@@ -177,8 +177,10 @@ def visit_charge(request, pk):
                                   f"من {visit.patient.full_name} · فاتورة {invoice.invoice_number}")
     else:
         messages.error(request, "الزيارة دي اتحصّلت قبل كده، أو سعر الكشف مش متسجّل (الإدارة ← أسعار الكشوفات).")
+    from django.utils.http import url_has_allowed_host_and_scheme
     back = request.POST.get("next", "")
-    return redirect(back if back.startswith("/") and not back.startswith("//") else reverse("dashboard-home"))
+    ok = url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()})
+    return redirect(back if ok else reverse("dashboard-home"))
 
 
 @role_required("billing.create")

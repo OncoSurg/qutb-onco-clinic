@@ -178,3 +178,17 @@ class AccountsTests(FinancialReportTests):
             "date": "2026-09-10", "category": "OTHER", "description": "خطأ", "amount": "0", "method": "CASH",
         })
         self.assertFalse(Expense.objects.filter(description="خطأ").exists())
+
+
+
+class ExportSafetyTests(TestCase):
+    def test_typed_text_never_becomes_an_excel_formula(self):
+        from openpyxl import Workbook
+        from .excel import add_sheet
+        from .reports import parse_period
+        wb = Workbook()
+        ws = add_sheet(wb, "x", {"period": parse_period({"period": "all"})}, "h", ["الاسم", "المبلغ"],
+                       [['=HYPERLINK("http://x.example","click")', 5]], total_row=["=1+1", 5])
+        cells = [c for row in ws.iter_rows(min_row=5) for c in row if isinstance(c.value, str)]
+        self.assertTrue(cells)
+        self.assertTrue(all(c.data_type == "s" for c in cells))
