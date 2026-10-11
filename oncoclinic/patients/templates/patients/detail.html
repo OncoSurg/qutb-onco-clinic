@@ -99,9 +99,11 @@
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
         {% include "_field.html" with field=exam_form.is_general_surgery %}
-        <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.tumor_stage %}</div>
-        {% include "_field.html" with field=exam_form.tumor_location %}
-        {% include "_field.html" with field=exam_form.current_status %}
+      </div>
+      <div class="fold-group" style="margin-top:12px">
+        <div class="fold" data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.tumor_stage %}</div>
+        <div class="fold">{% include "_field.html" with field=exam_form.tumor_location %}</div>
+        <div class="fold">{% include "_field.html" with field=exam_form.current_status %}</div>
       </div>
       {% if pathology_reports %}
       <div class="msg path-reports">
@@ -147,10 +149,10 @@
       <p class="muted" style="margin:0 0 10px">القرار الحالي {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %} · من كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span>
         {% if decision_surgery_url and can.surgeries_edit %} · <a href="{{ decision_surgery_url }}">تسجيل العملية ←</a>{% endif %}</p>
       {% endif %}
-      <div class="grid">
-        {% include "_field.html" with field=exam_form.surgical_decision %}
-        {% include "_field.html" with field=exam_form.planned_procedure %}
-        {% include "_field.html" with field=exam_form.decision_notes %}
+      <div class="grid">{% include "_field.html" with field=exam_form.surgical_decision %}</div>
+      <div class="fold-group" style="margin-top:12px">
+        <div class="fold">{% include "_field.html" with field=exam_form.planned_procedure %}</div>
+        <div class="fold">{% include "_field.html" with field=exam_form.decision_notes %}</div>
       </div>
       <details class="onco" id="tumor-board" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if tumor_boards %}open{% endif %}>
         <summary>Tumor Board (MDT){% if tumor_boards %} · آخر قرار: {{ tumor_boards.0.get_plan_display }} <span class="num">{{ tumor_boards.0.meeting_date|date:"Y-m-d" }}</span>{% endif %}</summary>
@@ -168,10 +170,10 @@
           {% include "_field.html" with field=exam_form.tb_attendees %}
         </div>
       </details>
-      <div class="grid" style="margin-top:12px">
-        {% include "_field.html" with field=exam_form.requested_tests %}
-        {% include "_field.html" with field=exam_form.next_visit_on %}
-        {% include "_field.html" with field=exam_form.next_visit_at %}
+      <div class="fold-group" style="margin-top:12px">
+        <div class="fold">{% include "_field.html" with field=exam_form.requested_tests %}</div>
+        {# the date decides: the hour has a default, so the pair folds while no date is picked #}
+        <div class="fold"><div class="grid">{% include "_field.html" with field=exam_form.next_visit_on %}{% include "_field.html" with field=exam_form.next_visit_at %}</div></div>
       </div>
       {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
     </fieldset>
