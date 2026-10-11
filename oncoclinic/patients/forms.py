@@ -156,6 +156,52 @@ class AttachmentUploadForm(ArabicEmptyLabelMixin, forms.Form):
 # an appointment up to this far ahead (or earlier today) = the patient is here: checked in, fee due
 ARRIVED_WITHIN = timedelta(minutes=15)
 
+def add_visit_fields(form, with_fee, visit_type):
+    """The visit's time, its fee (users who can bill) and the lab / imaging uploads: on the
+    registration and on an old patient's new visit (VisitForm). Field ids match the fee script."""
+    form.fields["visit_at"] = forms.DateTimeField(
+        label="موعد الكشف", required=False,
+        initial=timezone.localtime().replace(second=0, microsecond=0),
+        widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={
+            "type": "datetime-local",
+            # the page decides «here now» (fee fields) with the server's rule and clock
+            "data-arrived-within": int(ARRIVED_WITHIN.total_seconds() // 60),
+            "data-server-now": int(timezone.now().timestamp() * 1000),
+        }),
+        help_text="دلوقتي = المريض موجود (حضر) · ساعة أو يوم جاي = حجز موعد · تاريخ قديم = ملف قديم",
+    )
+    if with_fee:  # reception / admin: the fee goes to today's revenue (billing.visits)
+        import json
+        from billing.models import Invoice
+        from billing.visits import visit_prices
+        prices = visit_prices()
+        form.fields["visit_fee"] = forms.DecimalField(
+            label="قيمة الكشف (ج.م)", required=False, min_value=0, max_digits=10, decimal_places=2,
+            initial=prices[visit_type],
+            help_text="من أسعار العيادة · اكتب 0 لو مجاني · بيتحصّل لما المريض يكون موجود",
+            widget=forms.NumberInput(attrs={"step": "1", "data-prices": json.dumps(
+                {k: f"{v:.2f}" for k, v in prices.items()})}),
+        )
+        form.fields["fee_method"] = forms.ChoiceField(
+            label="طريقة الدفع", choices=Invoice.PaymentMethod.choices, required=False,
+            initial=Invoice.PaymentMethod.CASH)
+        form.fields["fee_collected"] = forms.BooleanField(
+            label="اتدفع دلوقتي", required=False, initial=True,
+            help_text="لو مش متعلّمة: بتتسجّل فاتورة بمبلغ مستحق على المريض")
+    form.fields["upload_files"] = MultipleFileField(
+        label="ملفات التحاليل والأشعات", required=False,
+        help_text="اختياري · صور أو PDF · يمكن اختيار أكثر من ملف",
+    )
+    form.fields["upload_type"] = forms.ChoiceField(
+        label="النوع", choices=PatientAttachment.AttachmentType.choices, required=False,
+        initial=PatientAttachment.AttachmentType.LAB,
+    )
+    form.fields["upload_source"] = forms.ChoiceField(
+        label="المصدر", choices=PatientAttachment.Source.choices, required=False,
+        initial=PatientAttachment.Source.CLINIC,
+    )
+
+
 class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
     """Registration (reception and doctor) and edit: the visit, personal data and history. The
     diagnosis and oncology data are the doctor's, written once on the exam sheet (ExamSheetForm)."""
@@ -215,47 +261,11 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
                 label="كشف أو إعادة", required=False, initial=VisitType.EXAM,
                 choices=[*VisitType.choices, ("", "بدون زيارة (فتح ملف فقط)")],
             )
-            self.fields["visit_at"] = forms.DateTimeField(
-                label="موعد الكشف", required=False,
-                initial=timezone.localtime().replace(second=0, microsecond=0),
-                widget=forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={
-                    "type": "datetime-local",
-                    # the page decides «here now» (fee fields) with the server's rule and clock
-                    "data-arrived-within": int(ARRIVED_WITHIN.total_seconds() // 60),
-                    "data-server-now": int(timezone.now().timestamp() * 1000),
-                }),
-                help_text="دلوقتي = المريض موجود (حضر) · ساعة أو يوم جاي = حجز موعد · تاريخ قديم = ملف قديم",
-            )
-            if with_fee:  # reception / admin: the fee goes to today's revenue (billing.visits)
-                import json
-                from billing.models import Invoice
-                from billing.visits import visit_prices
-                prices = visit_prices()
-                self.fields["visit_fee"] = forms.DecimalField(
-                    label="قيمة الكشف (ج.م)", required=False, min_value=0, max_digits=10, decimal_places=2,
-                    initial=prices[VisitType.EXAM],
-                    help_text="من أسعار العيادة · اكتب 0 لو مجاني · بيتحصّل لما المريض يكون موجود",
-                    widget=forms.NumberInput(attrs={"step": "1", "data-prices": json.dumps(
-                        {k: f"{v:.2f}" for k, v in prices.items()})}),
-                )
-                self.fields["fee_method"] = forms.ChoiceField(
-                    label="طريقة الدفع", choices=Invoice.PaymentMethod.choices, required=False,
-                    initial=Invoice.PaymentMethod.CASH)
-                self.fields["fee_collected"] = forms.BooleanField(
-                    label="اتدفع دلوقتي", required=False, initial=True,
-                    help_text="لو مش متعلّمة: بتتسجّل فاتورة بمبلغ مستحق على المريض")
-            self.fields["upload_files"] = MultipleFileField(
-                label="ملفات التحاليل والأشعات", required=False,
-                help_text="اختياري · صور أو PDF · يمكن اختيار أكثر من ملف",
-            )
-            self.fields["upload_type"] = forms.ChoiceField(
-                label="النوع", choices=PatientAttachment.AttachmentType.choices, required=False,
-                initial=PatientAttachment.AttachmentType.LAB,
-            )
-            self.fields["upload_source"] = forms.ChoiceField(
-                label="المصدر", choices=PatientAttachment.Source.choices, required=False,
-                initial=PatientAttachment.Source.CLINIC,
-            )
+            add_visit_fields(self, with_fee, VisitType.EXAM)
+            # an old patient registered again by mistake: show the files with that name / phone
+            self.fields["new_patient_confirm"] = forms.BooleanField(
+                label="ده مريض جديد فعلاً (مش صاحب ملف من اللي فوق)", required=False)
+            self.matches = []
 
     def clean_upload_type(self):
         return self.cleaned_data["upload_type"] or PatientAttachment.AttachmentType.LAB
@@ -283,6 +293,17 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
     def clean_visit_at(self):
         return self.cleaned_data.get("visit_at") or timezone.now()
 
+    def clean(self):
+        cleaned = super().clean()
+        if "new_patient_confirm" in self.fields and not cleaned.get("new_patient_confirm"):
+            from .matching import Matcher
+            name = cleaned.get("full_name") or ""
+            self.matches = [p for p, s, why in Matcher().find(name, cleaned.get("phone") or "", limit=5)]
+            if self.matches:
+                self.add_error(None, "فيه ملف قديم بنفس الاسم أو التليفون: لو هو نفس المريض افتح ملفه وسجّل "
+                                     "له زيارة جديدة (كشف أو إعادة) · لو مريض تاني علّم «ده مريض جديد فعلاً».")
+        return cleaned
+
     def save(self, commit=True):
         p = self.instance
         if "visit_at" in self.fields and not p.pk:
@@ -302,6 +323,28 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             for title, names in self.SECTIONS
             if any(name in self.fields for name in names)
         ]
+
+
+class VisitForm(ArabicEmptyLabelMixin, forms.Form):
+    """An old patient comes again: a new visit in the same file (same number and first-visit date),
+    كشف جديد or إعادة, with its fee and the new labs / imaging."""
+    SECTIONS = [
+        ("الزيارة", ["first_visit", "visit_at", "visit_fee", "fee_method", "fee_collected"]),
+        ("التحاليل والأشعات الجديدة", ["upload_files", "upload_type", "upload_source"]),
+    ]
+    first_visit = forms.ChoiceField(label="كشف جديد أو إعادة", choices=VisitType.choices,
+                                    initial=VisitType.REVISIT)
+
+    def __init__(self, *args, with_fee=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_visit_fields(self, with_fee, VisitType.REVISIT)
+        self.fields["visit_at"].label = "موعد الزيارة"
+        self.fields["visit_at"].help_text = "دلوقتي = المريض موجود (حضر) · ساعة أو يوم جاي = حجز موعد · تاريخ قديم = زيارة قديمة"
+
+    clean_upload_type = PatientForm.clean_upload_type
+    clean_upload_source = PatientForm.clean_upload_source
+    clean_visit_at = PatientForm.clean_visit_at
+    sections = PatientForm.sections
 
 
 # --- doctor's exam sheet -------------------------------------------------------------------

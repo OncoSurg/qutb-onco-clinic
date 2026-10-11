@@ -20,7 +20,7 @@ from billing.visits import charge_visit
 from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
 from clinical.models import ExamTemplate
-from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, save_uploads
+from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, VisitForm, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
 from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search, next_file_number
 
@@ -93,30 +93,67 @@ def patient_create(request):
             patient.save()
             files = save_uploads(patient, form.cleaned_data["upload_files"], request.user,
                                  form.cleaned_data["upload_type"], form.cleaned_data["upload_source"])
-            visit = record_first_visit(patient, form.cleaned_data.get("first_visit"), request.user,
-                                       form.cleaned_data.get("visit_at"))
-            invoice = None
-            if visit and with_fee and visit.status == FollowUp.VisitStatus.CHECKED_IN:  # the patient is here
-                d = form.cleaned_data
-                invoice = charge_visit(visit, d.get("visit_fee"), request.user, collected=d.get("fee_collected"),
-                                       method=d.get("fee_method") or Invoice.PaymentMethod.CASH)
+            visit, invoice = _record_visit_with_fee(patient, form.cleaned_data, request.user, with_fee)
         extra = f" · رُفع {len(files)} ملف" if files else ""
-        if visit:
-            local = timezone.localtime(visit.scheduled_at)
-            extra += {
-                FollowUp.VisitStatus.CHECKED_IN: f" · {visit.get_visit_type_display()} · المريض في الانتظار",
-                FollowUp.VisitStatus.SCHEDULED: f" · موعد {visit.get_visit_type_display()} يوم {local:%Y-%m-%d} الساعة {local:%H:%M}",
-            }.get(visit.status, f" · {visit.get_visit_type_display()} بتاريخ {local:%Y-%m-%d}")
-        if invoice:
-            extra += (f" · {'اتحصّل' if invoice.amount_paid else 'فاتورة مستحقة'} {invoice.total_amount:,.0f} ج.م"
-                      f" ({invoice.invoice_number})")
-        messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}{extra}")
-        if request.user.can("patients.clinical") and visit and visit.status == FollowUp.VisitStatus.CHECKED_IN:
-            # the patient is here: the doctor goes on to the exam sheet (diagnosis, exam, decision)
-            messages.info(request, "كمّل الكشف: التشخيص والفحص والقرار في ورقة الكشف")
-            return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
-        return redirect("patients:detail", pk=patient.pk)
+        messages.success(request, f"تم تسجيل المريض {patient.full_name} · رقم الملف {patient.file_number}"
+                                  f"{extra}{_visit_summary(visit, invoice)}")
+        return _after_visit(request, patient, visit)
     return render(request, "patients/form.html", {"form": form, "next_file_number": next_file_number()})
+
+
+@role_required("patients.edit")
+def patient_visit(request, pk):
+    """An old patient comes again: a new visit (كشف جديد / إعادة) in the same file, keeping its
+    number and first-visit date, with the fee and the new labs / imaging."""
+    patient = get_object_or_404(Patient, pk=pk)
+    with_fee = request.user.can("billing.create")
+    form = VisitForm(request.POST or None, request.FILES or None, with_fee=with_fee)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        with transaction.atomic():
+            files = save_uploads(patient, d["upload_files"], request.user, d["upload_type"], d["upload_source"])
+            visit, invoice = _record_visit_with_fee(patient, d, request.user, with_fee)
+        extra = f" · رُفع {len(files)} ملف" if files else ""
+        messages.success(request, f"اتسجّلت زيارة جديدة لـ {patient.full_name} (ملف {patient.file_number})"
+                                  f"{_visit_summary(visit, invoice)}{extra}")
+        return _after_visit(request, patient, visit)
+    today = FollowUp.objects.filter(patient=patient, scheduled_at__date=timezone.localdate()).exclude(
+        status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW]).first()
+    return render(request, "patients/visit_form.html", {
+        "form": form, "patient": patient, "today_visit": today,
+        "visits_count": FollowUp.objects.filter(patient=patient, status=FollowUp.VisitStatus.COMPLETED).count(),
+    })
+
+
+def _record_visit_with_fee(patient, data, user, with_fee):
+    visit = record_visit(patient, data.get("first_visit"), user, data.get("visit_at"))
+    invoice = None
+    if visit and with_fee and visit.status == FollowUp.VisitStatus.CHECKED_IN:  # the patient is here
+        invoice = charge_visit(visit, data.get("visit_fee"), user, collected=data.get("fee_collected"),
+                               method=data.get("fee_method") or Invoice.PaymentMethod.CASH)
+    return visit, invoice
+
+
+def _visit_summary(visit, invoice):
+    if not visit:
+        return ""
+    local = timezone.localtime(visit.scheduled_at)
+    text = {
+        FollowUp.VisitStatus.CHECKED_IN: f" · {visit.get_visit_type_display()} · المريض في الانتظار",
+        FollowUp.VisitStatus.SCHEDULED: f" · موعد {visit.get_visit_type_display()} يوم {local:%Y-%m-%d} الساعة {local:%H:%M}",
+    }.get(visit.status, f" · {visit.get_visit_type_display()} بتاريخ {local:%Y-%m-%d}")
+    if invoice:
+        text += (f" · {'اتحصّل' if invoice.amount_paid else 'فاتورة مستحقة'} {invoice.total_amount:,.0f} ج.م"
+                 f" ({invoice.invoice_number})")
+    return text
+
+
+def _after_visit(request, patient, visit):
+    if request.user.can("patients.clinical") and visit and visit.status == FollowUp.VisitStatus.CHECKED_IN:
+        # the patient is here: the doctor goes on to the exam sheet (diagnosis, exam, decision)
+        messages.info(request, "كمّل الكشف: التشخيص والفحص والقرار في ورقة الكشف")
+        return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam")
+    return redirect("patients:detail", pk=patient.pk)
 
 
 @role_required("patients.edit")
@@ -132,8 +169,8 @@ def patient_update(request, pk):
 
 
 
-def record_first_visit(patient, visit_type, user, when=None):
-    """The registration's visit as an appointment: now (or earlier today) = checked in, the doctor
+def record_visit(patient, visit_type, user, when=None):
+    """A registration's (or an old patient's new) visit as an appointment: now (or earlier today) = checked in, the doctor
     sees the patient waiting · later = booked · an old date = a completed visit (old paper file)."""
     if not visit_type:
         return None

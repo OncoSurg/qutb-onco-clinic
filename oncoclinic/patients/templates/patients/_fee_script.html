@@ -1,0 +1,33 @@
+{% if form.visit_fee %}
+<script>
+/* Visit fee: follows the visit type's price until edited by hand; shown only when the patient is
+   here now (appointment time today and not more than 15 minutes ahead, as the server decides) */
+(function () {
+  var fee = document.getElementById("id_visit_fee"), type = document.getElementById("id_first_visit"),
+      at = document.getElementById("id_visit_at");
+  if (!fee || !type || !at) return;
+  var prices = JSON.parse(fee.dataset.prices), touched = false;
+  var within = Number(at.dataset.arrivedWithin || 15) * 60 * 1000;
+  var skew = Number(at.dataset.serverNow || Date.now()) - Date.now();  // this PC's clock vs the server's
+  var boxes = ["id_visit_fee", "id_fee_method", "id_fee_collected"].map(function (id) {
+    return document.getElementById(id).closest(".field");
+  });
+  fee.addEventListener("input", function () { touched = true; });
+  function here() {
+    if (!at.value) return true;
+    var when = new Date(at.value), now = new Date(Date.now() + skew);
+    return when.toDateString() === now.toDateString() && when - now <= within;
+  }
+  function sync() {
+    if (!touched && prices[type.value] !== undefined) fee.value = Math.round(prices[type.value]);
+    var show = type.value !== "" && here();
+    boxes.forEach(function (b) { b.hidden = !show; });
+    at.closest(".field").hidden = type.value === "";
+  }
+  type.addEventListener("change", sync);
+  at.addEventListener("change", sync);
+  at.addEventListener("input", sync);
+  sync();
+})();
+</script>
+{% endif %}

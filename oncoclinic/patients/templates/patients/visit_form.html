@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}زيارة جديدة · {{ patient.full_name }}{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>زيارة جديدة: {{ patient.full_name }}</h1>
+    <div class="idline">
+      <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ patient.file_number }}</b></span>
+      <span class="idbox"><span class="k">أول كشف</span><b class="num">{{ patient.registered_on|date:"Y-m-d" }}</b></span>
+      <span class="idbox"><span class="k">زيارات سابقة</span><b class="num">{{ visits_count }}</b></span>
+      <span class="muted">نفس الملف ونفس الرقم · الكشف والأشعات الجديدة بتتضاف لملفه</span>
+    </div>
+  </div>
+</div>
+{% if today_visit %}
+<div class="msg">المريض عنده زيارة النهارده بالفعل ({{ today_visit.get_visit_type_display }} · <span class="num">{{ today_visit.scheduled_at|date:"H:i" }}</span> · {{ today_visit.get_status_display }}) · <a href="{% url 'dashboard-home' %}">افتح قايمة اليوم</a> بدل ما تسجّل زيارة تانية.</div>
+{% endif %}
+
+<form method="post" class="stack" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% for title, fields in form.sections %}
+  <fieldset>
+    <legend>{{ title }}</legend>
+    <div class="grid">
+      {% for field in fields %}{% include "_field.html" %}{% endfor %}
+    </div>
+  </fieldset>
+  {% endfor %}
+  <div class="actions">
+    <button class="btn primary" type="submit">تسجيل الزيارة</button>
+    <a class="btn" href="{% url 'patients:detail' patient.pk %}">إلغاء</a>
+  </div>
+</form>
+{% include "patients/_fee_script.html" %}
+{% endblock %}

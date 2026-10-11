@@ -207,7 +207,7 @@ class QuickRegistrationTests(TestCase):
         return self.client.post(reverse("patients:create"), data)
 
     def test_name_only_is_enough_and_many_patients_without_national_id(self):
-        for name in ("مريض بدون بيانات", "مريض تاني بدون بيانات"):
+        for name in ("مريض بدون بيانات", "شخص تاني"):
             response = self.register(full_name=name, first_visit="")
             self.assertEqual(response.status_code, 302, response.content.decode()[:300])
         p = Patient.objects.get(full_name="مريض بدون بيانات")
@@ -862,3 +862,49 @@ class CodeReviewFixesTests(TestCase):
         page = self.client.get(reverse("patients:create")).content.decode()
         self.assertIn('data-arrived-within="15"', page)
         self.assertIn("data-server-now=", page)
+
+
+class OldPatientNewVisitTests(TestCase):
+    """An old patient comes again: a new visit in the same file (same number and first-visit date),
+    and registering them again shows their file instead of opening a second one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from decimal import Decimal
+        from billing.models import ConsultationPrice
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        ConsultationPrice.objects.create(consultation_type="INITIAL", price=Decimal("200"))
+        ConsultationPrice.objects.create(consultation_type="FOLLOWUP", price=Decimal("30"))
+        cls.old = Patient.objects.create(full_name="محمد أحمد علي", phone="01011112222",
+                                         registered_on=date(2025, 3, 1))
+
+    def test_new_visit_keeps_the_file_and_charges_the_fee(self):
+        from followups.models import FollowUp
+        number = self.old.file_number
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:visit", args=[self.old.pk])).content.decode()
+        self.assertIn(number, page)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), {
+            "first_visit": "REVISIT", "visit_fee": "30", "fee_method": "CASH", "fee_collected": "on"})
+        self.old.refresh_from_db()
+        self.assertEqual((self.old.file_number, self.old.registered_on), (number, date(2025, 3, 1)))
+        visit = FollowUp.objects.get(patient=self.old)
+        self.assertEqual((visit.visit_type, visit.status), ("REVISIT", FollowUp.VisitStatus.CHECKED_IN))
+        self.assertEqual(self.old.invoices.get().total_amount, 30)
+        self.assertEqual(Patient.objects.count(), 1)
+
+    def test_doctor_goes_on_to_the_exam_sheet(self):
+        self.client.force_login(self.doctor)
+        response = self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "EXAM"})
+        self.assertRedirects(response, reverse("patients:detail", args=[self.old.pk]) + "?tab=exam",
+                             fetch_redirect_response=False)
+
+    def test_registering_an_old_patient_again_shows_their_file(self):
+        self.client.force_login(self.reception)
+        data = {"full_name": "محمد احمد على", "first_visit": "EXAM"}
+        page = self.client.post(reverse("patients:create"), data).content.decode()
+        self.assertEqual(Patient.objects.count(), 1)
+        self.assertIn(reverse("patients:visit", args=[self.old.pk]), page)
+        self.client.post(reverse("patients:create"), {**data, "new_patient_confirm": "on"})
+        self.assertEqual(Patient.objects.count(), 2)  # really another patient
