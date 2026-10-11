@@ -168,7 +168,8 @@ class ExamSheetAndLabsTests(TestCase):
             "upload_type": "LAB", "upload_source": "CLINIC",
         })
         self.assertEqual(response.status_code, 302)
-        created = Patient.objects.get(national_id="29505051234567")
+        created = Patient.objects.get(full_name="مريضة جديدة")
+        self.assertIsNone(created.national_id)     # no ID card at reception's registration (edit form only)
         self.assertEqual(created.attachments.count(), 2)
         self.assertEqual(created.tumor_type, "")  # the diagnosis is the doctor's (exam sheet), not reception's
 
@@ -473,16 +474,21 @@ class HistoryPhraseTests(TestCase):
         from .phrases import fragments
         self.assertEqual(fragments("سكر، ضغط\n- ربو. x"), {"سكر", "ضغط", "ربو"})
 
-    def test_dropdowns_on_the_forms(self):
+    def test_history_boxes_are_on_the_exam_sheet_only(self):
         self.client.force_login(self.reception)
         page = self.client.get(reverse("patients:create")).content.decode()
-        self.assertEqual(page.count('class="phrase-pick"'), 4)
-        self.assertIn('<option value="بنسلين">', page)
+        self.assertEqual(page.count('class="phrase-pick"'), 0)
+        for gone in ('name="national_id"', 'name="address"', 'name="email"', 'name="allergies"'):
+            self.assertNotIn(gone, page)
         self.client.force_login(self.doctor)
         p = make_patient(1)
         sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
+        self.assertEqual(sheet.count('class="phrase-pick"'), 5)  # complaint + 4 history boxes
         self.assertIn('data-for="id_present_history"', sheet)
         self.assertIn('<option value="كتلة بالثدي">', sheet)
+        self.assertIn('<option value="بنسلين">', sheet)
+        edit = self.client.get(reverse("patients:update", args=[p.pk])).content.decode()
+        self.assertIn('name="national_id"', edit)                # still editable later
 
     def test_typed_phrase_joins_the_list_after_two_patients_and_rises(self):
         from .models import HistoryPhrase
@@ -502,11 +508,14 @@ class HistoryPhraseTests(TestCase):
         HistoryPhrase.objects.filter(text="ألم بالكتف الأيمن").update(is_hidden=True)
         self.assertNotIn("ألم بالكتف الأيمن", suggestions("present_history"))
 
-    def test_registration_learns_the_history_boxes(self):
+    def test_exam_sheet_saves_and_learns_the_history_boxes(self):
         from .models import HistoryPhrase
-        self.client.force_login(self.reception)
-        self.client.post(reverse("patients:create"), {"full_name": "مريض 1", "current_status": "UNDER_EVALUATION",
-                                                     "chronic_diseases": "سكر، نقرس"})
+        p = make_patient(1)
+        self.client.force_login(self.doctor)
+        self.client.post(reverse("patients:exam-save", args=[p.pk]),
+                         {"chronic_diseases": "سكر، نقرس", "allergies": "بنسلين"})
+        p.refresh_from_db()
+        self.assertEqual((p.chronic_diseases, p.allergies), ("سكر، نقرس", "بنسلين"))
         self.assertEqual(HistoryPhrase.objects.get(field="chronic_diseases", text="نقرس").uses, 1)
 
 
@@ -742,7 +751,8 @@ class NoRepeatAndOwnListsTests(TestCase):
         self.assertEqual(response.json(), {"text": "حساسية من الفول"})
         self.assertIn("حساسية من الفول", suggestions("allergies"))
         self.assertEqual(self.client.post(reverse("patients:phrase-add"), {"field": "x", "text": "y"}).status_code, 400)
-        page = self.client.get(reverse("patients:create")).content.decode()
+        self.client.force_login(self.doctor)
+        page = self.client.get(reverse("patients:detail", args=[make_patient(2).pk]), {"tab": "exam"}).content.decode()
         self.assertIn('value="__new__"', page)
 
     def test_lists_page(self):

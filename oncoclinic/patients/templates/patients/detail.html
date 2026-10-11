@@ -58,14 +58,15 @@
     {% endif %}
     <fieldset>
       <legend><span class="step">1</span> التاريخ المرضي</legend>
-      {% if patient.allergies or patient.chronic_diseases or patient.current_medications %}
-      <div class="alerts">
-        {% if patient.allergies %}<span class="chip bad">حساسية: {{ patient.allergies }}</span>{% endif %}
-        {% if patient.chronic_diseases %}<span class="chip">أمراض مزمنة: {{ patient.chronic_diseases }}</span>{% endif %}
-        {% if patient.current_medications %}<span class="chip">أدوية: {{ patient.current_medications }}</span>{% endif %}
-      </div>
-      {% endif %}
+      {% if patient.allergies %}<div class="alerts"><span class="chip bad">حساسية: {{ patient.allergies }}</span></div>{% endif %}
       {% include "_field.html" with field=exam_form.present_history %}
+      <div class="grid">
+        {# each box in its own cell: two per row (a textarea field alone would span the row) #}
+        <div>{% include "_field.html" with field=exam_form.chronic_diseases %}</div>
+        <div>{% include "_field.html" with field=exam_form.allergies %}</div>
+        <div>{% include "_field.html" with field=exam_form.current_medications %}</div>
+        <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.family_cancer_history %}</div>
+      </div>
     </fieldset>
 
     <fieldset>

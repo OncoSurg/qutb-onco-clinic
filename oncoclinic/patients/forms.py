@@ -166,7 +166,6 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
                             "visit_fee", "fee_method", "fee_collected"]),
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
-        ("التاريخ المرضي", ["chronic_diseases", "allergies", "current_medications", "family_cancer_history"]),
         ("التحاليل والأشعات", ["upload_files", "upload_type", "upload_source"]),  # registration only
     ]
 
@@ -175,15 +174,10 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         fields = [
             "registered_on", "complaint_area", "full_name", "national_id", "gender", "phone", "email",
             "area", "referring_doctor", "address",
-            "chronic_diseases", "allergies", "current_medications", "family_cancer_history",
         ]
         widgets = {
             "registered_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "address": _text(2),
-            "chronic_diseases": PhraseTextarea("chronic_diseases"),
-            "allergies": PhraseTextarea("allergies", rows=2),
-            "current_medications": PhraseTextarea("current_medications"),
-            "family_cancer_history": PhraseTextarea("family_cancer_history", rows=2),
         }
 
     # Age instead of a birth date: stored as 1 January of (file year - age), see save()
@@ -193,7 +187,6 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
     def __init__(self, *args, with_uploads=False, with_fee=False, **kwargs):
         super().__init__(*args, **kwargs)
         p = self.instance
-        self._history_before = {name: getattr(p, name) for name in HISTORY_FIELDS}  # for phrase learning
         if p.pk and p.birth_date:
             self.initial["age"] = p.age_at(p.registered_on)
         self.fields["registered_on"].required = False  # empty = today (clean_registered_on)
@@ -214,8 +207,10 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             field.widget.is_required = field.required
 
         if with_uploads:
-            # registration: the file date follows the visit (an old paper file keeps its date)
-            self.fields.pop("registered_on")
+            # registration: the file date follows the visit (an old paper file keeps its date); the
+            # national ID, detailed address and email can be added later from «تعديل البيانات»
+            for name in ("registered_on", "national_id", "address", "email"):
+                self.fields.pop(name)
             self.fields["first_visit"] = forms.ChoiceField(
                 label="كشف أو إعادة", required=False, initial=VisitType.EXAM,
                 choices=[*VisitType.choices, ("", "بدون زيارة (فتح ملف فقط)")],
@@ -293,8 +288,6 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if "visit_at" in self.fields and not p.pk:
             # the file opens with the visit: an old visit dates the file, a future booking opens it today
             p.registered_on = min(timezone.localtime(self.cleaned_data["visit_at"]).date(), timezone.localdate())
-        for name in HISTORY_FIELDS:
-            learn(name, self._history_before.get(name, ""), self.cleaned_data.get(name, ""))
         age = self.cleaned_data.get("age")
         if age is None:
             p.birth_date = None
@@ -373,7 +366,8 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             # the first exam on file is a كشف, later ones إعادة
             "visit_type": VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM,
         }
-        initial.update({name: getattr(patient, name) for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS})
+        initial.update({name: getattr(patient, name)
+                        for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS + HISTORY_FIELDS})
         current = patient.current_decision  # carried forward until the doctor changes it
         if current:
             initial.update(surgical_decision=current.surgical_decision,
@@ -383,6 +377,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.patient = patient
         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             self.fields[name] = Patient._meta.get_field(name).formfield(required=False)
+        for name in HISTORY_FIELDS:  # step 1 with the complaint: free text + learning dropdown
+            self.fields[name] = forms.CharField(
+                label=Patient._meta.get_field(name).verbose_name, required=False,
+                widget=PhraseTextarea(name, rows=2))
         self.fields["tumor_location"].label = "الموقع"
         for name in ("chemotherapy_given", "radiotherapy_given"):
             self.fields[name].widget = _text(3)
@@ -439,15 +437,16 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     def save(self, doctor):
         d = self.cleaned_data
         p = self.patient
-        learn("present_history", p.present_history, d["present_history"])
-        p.present_history = d["present_history"]
+        for name in ["present_history", *HISTORY_FIELDS]:
+            learn(name, getattr(p, name), d[name])
+            setattr(p, name, d[name])
         p.tumor_type = d["tumor_type"]
         p.tumor_stage = d["tumor_stage"]
         p.is_general_surgery = d["is_general_surgery"]
         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             value = d.get(name)
             setattr(p, name, "" if value is None and name != "ki67" else value)
-        p.save(update_fields=["present_history", "tumor_type", "tumor_stage", "is_general_surgery",
+        p.save(update_fields=["present_history", *HISTORY_FIELDS, "tumor_type", "tumor_stage", "is_general_surgery",
                               *ONCOLOGY_FIELDS, *SHEET_PATIENT_FIELDS, "updated_at"])
         self.remember_new_diagnosis()
         exam = None
