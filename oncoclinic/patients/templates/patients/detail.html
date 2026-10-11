@@ -60,12 +60,12 @@
       <legend><span class="step">1</span> التاريخ المرضي</legend>
       {% if patient.allergies %}<div class="alerts"><span class="chip bad">حساسية: {{ patient.allergies }}</span></div>{% endif %}
       {% include "_field.html" with field=exam_form.present_history %}
-      <div class="grid">
-        {# each box in its own cell: two per row (a textarea field alone would span the row) #}
-        <div>{% include "_field.html" with field=exam_form.chronic_diseases %}</div>
-        <div>{% include "_field.html" with field=exam_form.allergies %}</div>
-        <div>{% include "_field.html" with field=exam_form.current_medications %}</div>
-        <div data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.family_cancer_history %}</div>
+      {# an empty box folds into a small button (static patients/fold.js); one with text stays open #}
+      <div class="fold-group">
+        <div class="fold">{% include "_field.html" with field=exam_form.chronic_diseases %}</div>
+        <div class="fold">{% include "_field.html" with field=exam_form.allergies %}</div>
+        <div class="fold">{% include "_field.html" with field=exam_form.current_medications %}</div>
+        <div class="fold" data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.family_cancer_history %}</div>
       </div>
     </fieldset>
 
