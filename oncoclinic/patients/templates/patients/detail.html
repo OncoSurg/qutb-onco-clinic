@@ -86,10 +86,10 @@
       {% include "_field.html" with field=exam_form.findings %}
       {% if exams %}
       <details class="history" {% if not patient.present_history %}open{% endif %}>
-        <summary>الكشوفات السابقة ({{ exams|length }})</summary>
+        <summary>الكشوفات السابقة ({{ exams|length }}){% if first_exam %} · الكشف الأول <span class="num">{{ first_exam.examined_at|date:"Y-m-d" }}</span>{% endif %}</summary>
         {% for e in exams %}
           <div class="exam">
-            <div class="muted"><span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
+            <div class="muted">{% if e.pk == first_exam.pk %}<span class="chip accent">الكشف الأول</span> {% endif %}<span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
             {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
             {% if e.surgical_decision or e.planned_procedure %}<p class="decision">القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
             {% if e.requested_tests %}<p class="decision">الفحوصات المطلوبة: {{ e.requested_tests }}</p>{% endif %}

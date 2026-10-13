@@ -261,6 +261,8 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
         context.update({
             "exam_form": exam_form or ExamSheetForm(patient=patient),
             "exams": patient.exams.select_related("doctor")[:20],
+            # every save is a new entry: the first exam stays as written, later ones are added
+            "first_exam": patient.exams.order_by("examined_at").first(),
             # what today's visit is for, what the last exam asked for, the next booked visit
             "today_visit": patient.followups.filter(scheduled_at__date=timezone.localdate())
             .exclude(status__in=["CANCELLED", "NO_SHOW"]).order_by("scheduled_at").first(),

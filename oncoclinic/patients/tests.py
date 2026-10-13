@@ -924,3 +924,28 @@ class OldPatientNewVisitTests(TestCase):
         self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "POSTOP"})
         from .forms import ExamSheetForm
         self.assertEqual(ExamSheetForm(patient=self.old).initial["visit_type"], "POSTOP")
+
+    def test_revisit_is_added_and_the_first_exam_stays(self):
+        """Full path: first exam on an old date → the patient comes again (إعادة) → the doctor's
+        sheet adds a second entry; the first exam, the file number and the file date are unchanged."""
+        number = self.old.file_number
+        self.client.force_login(self.doctor)
+        sheet = {"examined_on": "2025-03-01", "visit_type": "EXAM", "findings": "الكشف الأول: كتلة بالثدي",
+                 "current_status": "UNDER_EVALUATION"}
+        self.client.post(reverse("patients:exam-save", args=[self.old.pk]), sheet)
+        first = self.old.exams.get()
+        self.client.force_login(self.reception)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "REVISIT"})
+        self.client.force_login(self.doctor)
+        page = self.client.get(reverse("patients:detail", args=[self.old.pk]) + "?tab=exam").content.decode()
+        self.assertIn('value="REVISIT" selected', page)
+        self.assertIn("الكشف الأول", page)
+        self.client.post(reverse("patients:exam-save", args=[self.old.pk]), {
+            **sheet, "examined_on": timezone.localdate().isoformat(), "visit_type": "REVISIT",
+            "findings": "إعادة: نتيجة الأشعة"})
+        self.old.refresh_from_db()
+        self.assertEqual((self.old.file_number, self.old.registered_on), (number, date(2025, 3, 1)))
+        latest, kept = self.old.exams.all()
+        self.assertEqual((kept.pk, kept.findings, kept.examined_at.date()),
+                         (first.pk, "الكشف الأول: كتلة بالثدي", date(2025, 3, 1)))
+        self.assertEqual((latest.visit_type, latest.findings), ("REVISIT", "إعادة: نتيجة الأشعة"))
