@@ -14,9 +14,10 @@ PRICE_FOR = {
 
 
 def visit_prices():
-    """{visit type: price} from the clinic's price list (admin → أسعار الكشوفات); 0 when not set."""
+    """{visit type: price} from the clinic's price list (admin → أسعار الكشوفات); 0 when not set and
+    for the free visit types (فتح ملف, متابعة عملية)."""
     prices = dict(ConsultationPrice.objects.values_list("consultation_type", "price"))
-    return {vt: prices.get(ct, Decimal("0")) for vt, ct in PRICE_FOR.items()}
+    return {vt: prices.get(PRICE_FOR.get(vt), Decimal("0")) for vt in VisitType}
 
 
 def visit_invoice(visit):

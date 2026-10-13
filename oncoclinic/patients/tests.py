@@ -908,3 +908,19 @@ class OldPatientNewVisitTests(TestCase):
         self.assertIn(reverse("patients:visit", args=[self.old.pk]), page)
         self.client.post(reverse("patients:create"), {**data, "new_patient_confirm": "on"})
         self.assertEqual(Patient.objects.count(), 2)  # really another patient
+
+    def test_file_opening_and_postop_visits_are_free(self):
+        from billing.visits import visit_prices
+        prices = visit_prices()
+        self.assertEqual((prices["FILE"], prices["POSTOP"], prices["EXAM"], prices["REVISIT"]), (0, 0, 200, 30))
+        self.client.force_login(self.reception)
+        for kind in ("FILE", "POSTOP"):
+            self.client.post(reverse("patients:visit", args=[self.old.pk]), {
+                "first_visit": kind, "visit_fee": "0", "fee_method": "CASH", "fee_collected": "on"})
+        self.assertFalse(self.old.invoices.exists())
+
+    def test_exam_sheet_keeps_todays_visit_type(self):
+        self.client.force_login(self.reception)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "POSTOP"})
+        from .forms import ExamSheetForm
+        self.assertEqual(ExamSheetForm(patient=self.old).initial["visit_type"], "POSTOP")

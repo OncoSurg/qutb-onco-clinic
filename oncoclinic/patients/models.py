@@ -46,6 +46,8 @@ class VisitType(models.TextChoices):
     """First examination or a return visit, recorded by reception (appointments) and the doctor (exam sheet)."""
     EXAM = "EXAM", "كشف"
     REVISIT = "REVISIT", "إعادة"
+    FILE_OPEN = "FILE", "فتح ملف"  # no fee
+    POSTOP = "POSTOP", "متابعة عملية"  # after an operation: no fee
 
 
 class ComplaintArea(models.TextChoices):

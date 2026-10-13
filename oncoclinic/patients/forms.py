@@ -258,8 +258,8 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             for name in ("registered_on", "national_id", "address", "email"):
                 self.fields.pop(name)
             self.fields["first_visit"] = forms.ChoiceField(
-                label="كشف أو إعادة", required=False, initial=VisitType.EXAM,
-                choices=[*VisitType.choices, ("", "بدون زيارة (فتح ملف فقط)")],
+                label="نوع الزيارة", required=False, initial=VisitType.EXAM,
+                choices=[*VisitType.choices, ("", "بدون زيارة (تسجيل بيانات فقط)")],
             )
             add_visit_fields(self, with_fee, VisitType.EXAM)
             # an old patient registered again by mistake: show the files with that name / phone
@@ -332,7 +332,7 @@ class VisitForm(ArabicEmptyLabelMixin, forms.Form):
         ("الزيارة", ["first_visit", "visit_at", "visit_fee", "fee_method", "fee_collected"]),
         ("التحاليل والأشعات الجديدة", ["upload_files", "upload_type", "upload_source"]),
     ]
-    first_visit = forms.ChoiceField(label="كشف جديد أو إعادة", choices=VisitType.choices,
+    first_visit = forms.ChoiceField(label="نوع الزيارة", choices=VisitType.choices,
                                     initial=VisitType.REVISIT)
 
     def __init__(self, *args, with_fee=False, **kwargs):
@@ -400,14 +400,19 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                                     widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}))
 
     def __init__(self, *args, patient, **kwargs):
+        from followups.models import FollowUp
+        today_visit = (patient.followups.filter(scheduled_at__date=timezone.localdate())
+                       .exclude(status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW])
+                       .order_by("scheduled_at").first())
         initial = {
             "present_history": patient.present_history,
             "tumor_type": patient.tumor_type,
             "tumor_stage": patient.tumor_stage,
             "is_general_surgery": patient.is_general_surgery,
             "examined_on": timezone.localdate(),
-            # the first exam on file is a كشف, later ones إعادة
-            "visit_type": VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM,
+            # today's visit type as reception recorded it; else the first exam on file is a كشف, later ones إعادة
+            "visit_type": today_visit.visit_type if today_visit else (
+                VisitType.REVISIT if patient.exams.exists() else VisitType.EXAM),
         }
         initial.update({name: getattr(patient, name)
                         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS + HISTORY_FIELDS})
