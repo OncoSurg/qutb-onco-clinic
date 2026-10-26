@@ -967,8 +967,7 @@ class OldPatientNewVisitTests(TestCase):
         for text in ("كتلة 3 سم · تعديل بعد مراجعة الأشعة", "تعديل تاني"):  # opened and saved twice
             response = self.client.post(reverse("patients:exam-save", args=[self.old.pk]),
                                         {**sheet, "findings": text, "edit": first.pk})
-            self.assertRedirects(response, reverse("patients:detail", args=[self.old.pk]),
-                                 fetch_redirect_response=False)
+            self.assertRedirects(response, reverse("dashboard-home"), fetch_redirect_response=False)
         exam = self.old.exams.get()
         self.assertEqual((exam.pk, exam.findings, exam.visit_type, exam.examined_at.date()),
                          (first.pk, "تعديل تاني", "EXAM", date(2025, 3, 1)))

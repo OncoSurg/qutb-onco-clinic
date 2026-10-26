@@ -328,9 +328,7 @@ def exam_save(request, pk):
         if request.POST.get("then") == "stay":
             again = f"&edit={exam.pk}" if editing else ""
             return redirect(reverse("patients:detail", args=[patient.pk]) + f"?tab=exam{again}#labs")
-        if editing:  # a correction (the patient may not be here): back to the file
-            return redirect("patients:detail", pk=patient.pk)
-        return redirect("dashboard-home")
+        return redirect("dashboard-home")  # «حفظ وخروج»: leaves the sheet (the file would open on it again)
     # shown again with everything typed and the errors beside their fields (nothing is lost)
     messages.error(request, "لم يتم الحفظ: صحّح الخانات المعلَّمة واحفظ تاني. "
                    + " ".join(e for errs in form.errors.values() for e in errs))
