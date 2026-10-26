@@ -85,7 +85,7 @@
       </div>
       {% include "_field.html" with field=exam_form.findings %}
       {% if exams %}
-      <details class="history" {% if not patient.present_history %}open{% endif %}>
+      <details class="history" open>{# a revisit: the earlier sheets stay in view (the first one is marked) #}
         <summary>الكشوفات السابقة ({{ exams|length }}){% if first_exam %} · الكشف الأول <span class="num">{{ first_exam.examined_at|date:"Y-m-d" }}</span>{% endif %}</summary>
         {% for e in exams %}
           <div class="exam">
