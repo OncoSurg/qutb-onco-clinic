@@ -950,3 +950,44 @@ class OldPatientNewVisitTests(TestCase):
         self.assertEqual((kept.pk, kept.findings, kept.examined_at.date()),
                          (first.pk, "الكشف الأول: كتلة بالثدي", date(2025, 3, 1)))
         self.assertEqual((latest.visit_type, latest.findings), ("REVISIT", "إعادة: نتيجة الأشعة"))
+
+    def test_opening_the_file_again_edits_without_a_new_visit(self):
+        """No visit today: the sheet corrects the latest exam in place (same entry, same date, no
+        new visit); «كشف جديد» is still there when the patient is actually here."""
+        from followups.models import FollowUp
+        self.client.force_login(self.doctor)
+        sheet = {"examined_on": "2025-03-01", "visit_type": "EXAM", "findings": "كتلة 3 سم",
+                 "current_status": "UNDER_EVALUATION"}
+        self.client.post(reverse("patients:exam-save", args=[self.old.pk]), sheet)
+        first = self.old.exams.get()
+        visits = FollowUp.objects.filter(patient=self.old).count()
+        page = self.client.get(reverse("patients:detail", args=[self.old.pk]) + "?tab=exam").content.decode()
+        self.assertIn(f'name="edit" value="{first.pk}"', page)
+        self.assertIn("بتعدّل كشف", page)
+        for text in ("كتلة 3 سم · تعديل بعد مراجعة الأشعة", "تعديل تاني"):  # opened and saved twice
+            response = self.client.post(reverse("patients:exam-save", args=[self.old.pk]),
+                                        {**sheet, "findings": text, "edit": first.pk})
+            self.assertRedirects(response, reverse("patients:detail", args=[self.old.pk]),
+                                 fetch_redirect_response=False)
+        exam = self.old.exams.get()
+        self.assertEqual((exam.pk, exam.findings, exam.visit_type, exam.examined_at.date()),
+                         (first.pk, "تعديل تاني", "EXAM", date(2025, 3, 1)))
+        self.assertEqual(FollowUp.objects.filter(patient=self.old).count(), visits)
+        self.old.refresh_from_db()
+        self.assertEqual(self.old.registered_on, date(2025, 3, 1))
+        new = self.client.get(reverse("patients:detail", args=[self.old.pk]) + "?tab=exam&new=1").content.decode()
+        self.assertIn('name="edit" value=""', new)
+
+    def test_saving_twice_on_the_visit_day_keeps_one_exam(self):
+        self.client.force_login(self.reception)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "REVISIT"})
+        self.client.force_login(self.doctor)
+        url = reverse("patients:exam-save", args=[self.old.pk])
+        sheet = {"examined_on": timezone.localdate().isoformat(), "visit_type": "REVISIT",
+                 "findings": "إعادة", "current_status": "UNDER_EVALUATION"}
+        self.client.post(url, {**sheet, "edit": ""})
+        exam = self.old.exams.get()
+        page = self.client.get(reverse("patients:detail", args=[self.old.pk]) + "?tab=exam").content.decode()
+        self.assertIn(f'name="edit" value="{exam.pk}"', page)  # opened again: that same exam
+        self.client.post(url, {**sheet, "findings": "إعادة · بعد التحاليل", "edit": exam.pk})
+        self.assertEqual(list(self.old.exams.values_list("findings", flat=True)), ["إعادة · بعد التحاليل"])

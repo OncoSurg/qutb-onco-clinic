@@ -47,6 +47,14 @@
   </nav>
   <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet" id="exam-sheet">
     {% csrf_token %}
+    <input type="hidden" name="edit" value="{{ editing.pk|default:'' }}">
+    {% if editing %}
+    <div class="msg edit-mode">✎ بتعدّل كشف <b class="num">{{ editing.examined_at|date:"Y-m-d" }}</b> ({{ editing.get_visit_type_display }}) · الحفظ بيعدّل نفس الكشف: مش بيسجّل زيارة جديدة ولا بيغيّر تاريخه
+      · <a href="?tab=exam&amp;new=1">المريض حاضر؟ كشف جديد بتاريخ النهارده</a></div>
+    {% elif exams %}
+    <div class="msg">كشف جديد بتاريخ <b class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</b> · الحفظ بيسجّل زيارة «تمت»
+      {% if not today_visit %} · <a href="?tab=exam">مش زيارة؟ عدّل آخر كشف بس</a>{% endif %}</div>
+    {% endif %}
     {% if exam_templates %}
     <div class="toolbar tpl-bar">
       <label for="tpl-pick" class="muted">قالب الكشف</label>
@@ -96,7 +104,7 @@
         <summary>الكشوفات السابقة ({{ exams|length }}){% if first_exam %} · الكشف الأول <span class="num">{{ first_exam.examined_at|date:"Y-m-d" }}</span>{% endif %}</summary>
         {% for e in exams %}
           <div class="exam">
-            <div class="muted">{% if e.pk == first_exam.pk %}<span class="chip accent">الكشف الأول</span> {% endif %}<span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
+            <div class="muted">{% if e.pk == editing.pk %}<span class="chip warn">✎ بيتعدّل دلوقتي</span> {% else %}<a class="exam-edit" href="?tab=exam&amp;edit={{ e.pk }}#step-exam">✎ تعديل</a> {% endif %}{% if e.pk == first_exam.pk %}<span class="chip accent">الكشف الأول</span> {% endif %}<span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
             {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
             {% if e.surgical_decision or e.planned_procedure %}<p class="decision">القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
             {% if e.requested_tests %}<p class="decision">الفحوصات المطلوبة: {{ e.requested_tests }}</p>{% endif %}
@@ -189,7 +197,7 @@
     <div class="actions save-bar">
       <button class="btn primary" type="submit" name="then" value="out">حفظ وخروج</button>
       <button class="btn" type="submit" name="then" value="stay">حفظ وكمّل (تحاليل / روشتة)</button>
-      <span class="muted" style="font-size:12.5px">«حفظ وخروج» بيرجّعك لمرضى اليوم</span>
+      <span class="muted" style="font-size:12.5px">{% if editing %}«حفظ وخروج» بيرجّعك لملف المريض{% else %}«حفظ وخروج» بيرجّعك لمرضى اليوم{% endif %}</span>
     </div>
   </form>
 

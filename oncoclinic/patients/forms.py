@@ -401,7 +401,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     next_visit_at = forms.TimeField(label="الساعة", required=False, initial="10:00",
                                     widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}))
 
-    def __init__(self, *args, patient, **kwargs):
+    def __init__(self, *args, patient, editing=None, **kwargs):
+        """`editing`: an exam corrected in place (no new exam, no new visit, its date kept);
+        None: a new exam for today's visit."""
         from followups.models import FollowUp
         today_visit = (patient.followups.filter(scheduled_at__date=timezone.localdate())
                        .exclude(status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW])
@@ -422,9 +424,17 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         if current:
             initial.update(surgical_decision=current.surgical_decision,
                            planned_procedure=current.planned_procedure, decision_notes=current.decision_notes)
+        if editing:  # the exam as it was written
+            initial.update(
+                examined_on=timezone.localtime(editing.examined_at).date(), visit_type=editing.visit_type,
+                findings=editing.findings, surgical_decision=editing.surgical_decision,
+                planned_procedure=editing.planned_procedure, decision_notes=editing.decision_notes,
+                requested_tests=editing.requested_tests,
+            )
         kwargs.setdefault("initial", initial)
         super().__init__(*args, **kwargs)
         self.patient = patient
+        self.editing = editing
         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             self.fields[name] = Patient._meta.get_field(name).formfield(required=False)
         for name in HISTORY_FIELDS:  # step 1 with the complaint: free text + learning dropdown
@@ -503,7 +513,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]
                     for k in ("surgical_decision", "planned_procedure", "decision_notes", "requested_tests")}
         self.tumor_board = self._record_tumor_board(d, doctor, decision)
-        if d["findings"].strip() or any(decision.values()):
+        if self.editing:
+            exam = self._update_exam(self.editing, d, decision)
+        elif d["findings"].strip() or any(decision.values()):
             day = d["examined_on"]
             when = timezone.now() if day == timezone.localdate() else timezone.make_aware(
                 datetime.combine(day, time(12, 0)))
@@ -537,6 +549,24 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             decision["surgical_decision"] = self.TB_TO_DECISION.get(tb.plan, "")
             decision["decision_notes"] = decision["decision_notes"] or f"Tumor Board: {tb.decision}"
         return tb
+
+    @staticmethod
+    def _update_exam(exam, d, decision):
+        """A correction: the same exam entry and its visit; the date changes only if the doctor
+        changed it on the sheet."""
+        day = d["examined_on"]
+        if day != timezone.localtime(exam.examined_at).date():
+            exam.examined_at = timezone.make_aware(datetime.combine(day, time(12, 0)))
+        exam.visit_type = d["visit_type"]
+        exam.findings = d["findings"].strip()
+        exam.diagnosis = d["tumor_type"]
+        for name, value in decision.items():
+            setattr(exam, name, value)
+        exam.save()
+        if exam.visit and exam.visit.visit_type != exam.visit_type:
+            exam.visit.visit_type = exam.visit_type
+            exam.visit.save(update_fields=["visit_type"])
+        return exam
 
     def _close_visit(self, day, when, doctor, visit_type):
         """The exam is the visit record: that day's visit (booked or walk-in) becomes «تمت»,

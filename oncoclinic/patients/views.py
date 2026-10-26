@@ -258,8 +258,10 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
         ),
     }
     if tab == "exam":  # the sheet and what it shows are built only when it is the tab on screen
+        exam_form = exam_form or ExamSheetForm(patient=patient, editing=_exam_to_edit(patient, request.GET))
         context.update({
-            "exam_form": exam_form or ExamSheetForm(patient=patient),
+            "exam_form": exam_form,
+            "editing": exam_form.editing,
             "exams": patient.exams.select_related("doctor")[:20],
             # every save is a new entry: the first exam stays as written, later ones are added
             "first_exam": patient.exams.order_by("examined_at").first(),
@@ -298,11 +300,15 @@ def attachment_upload(request, pk):
 @require_POST
 def exam_save(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
-    form = ExamSheetForm(request.POST, patient=patient)
+    wanted = request.POST.get("edit", "")
+    editing = get_object_or_404(patient.exams, pk=wanted) if wanted.isdigit() else None
+    form = ExamSheetForm(request.POST, patient=patient, editing=editing)
     if form.is_valid():
         exam = form.save(request.user)
         text = "تم حفظ ورقة الكشف"
-        if exam:
+        if editing:
+            text = f"تم تعديل كشف {timezone.localtime(exam.examined_at):%Y-%m-%d} · من غير زيارة جديدة"
+        elif exam:
             text += " وتسجيل الكشف · الزيارة اتسجّلت «تمت»"
         if form.tumor_board:
             text += f" · قرار Tumor Board: {form.tumor_board.get_plan_display()}"
@@ -313,12 +319,31 @@ def exam_save(request, pk):
             text += " · المريض عنده موعد محجوز في يوم المتابعة اللي اخترته"
         messages.success(request, text)
         if request.POST.get("then") == "stay":
-            return redirect(reverse("patients:detail", args=[patient.pk]) + "?tab=exam#labs")
+            again = f"&edit={exam.pk}" if editing else ""
+            return redirect(reverse("patients:detail", args=[patient.pk]) + f"?tab=exam{again}#labs")
+        if editing:  # a correction (the patient may not be here): back to the file
+            return redirect("patients:detail", pk=patient.pk)
         return redirect("dashboard-home")
     # shown again with everything typed and the errors beside their fields (nothing is lost)
     messages.error(request, "لم يتم الحفظ: صحّح الخانات المعلَّمة واحفظ تاني. "
                    + " ".join(e for errs in form.errors.values() for e in errs))
     return _render_detail(request, patient, "exam", exam_form=form, status=400)
+
+
+def _exam_to_edit(patient, params):
+    """Which exam the sheet opens on. A new exam only for a visit today that has none yet (or a file
+    with no exam, or «كشف جديد» asked for); otherwise opening the file again corrects an exam in
+    place (today's, or the latest), so editing never counts as a new visit or moves a date."""
+    wanted = params.get("edit", "")
+    if wanted.isdigit():
+        return patient.exams.filter(pk=wanted).first()
+    if params.get("new") == "1":
+        return None
+    today = patient.followups.filter(scheduled_at__date=timezone.localdate()).exclude(
+        status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW]).order_by("scheduled_at").first()
+    if today:
+        return patient.exams.filter(visit=today).first()
+    return patient.exams.order_by("-examined_at").first()
 
 
 def _decision_surgery_url(patient, decision):
