@@ -61,7 +61,8 @@ class DiagnosisInput(forms.TextInput):
 
     def render(self, name, value, attrs=None, renderer=None):
         html = super().render(name, value, attrs, renderer)
-        data = [{"group": g[0], "items": g[1], "gs": g[2] if len(g) > 2 else None} for g in self.groups]
+        data = [{"group": g[0], "items": g[1], "gs": g[2] if len(g) > 2 else None,
+                 "code": g[3] if len(g) > 3 else ""} for g in self.groups]
         # like json_script, but Arabic stays readable (and smaller) instead of \uXXXX escapes
         payload = json.dumps(data, ensure_ascii=False)
         for char, escaped in (("&", "\\u0026"), ("<", "\\u003C"), (">", "\\u003E")):

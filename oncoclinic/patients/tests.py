@@ -749,7 +749,7 @@ class NoRepeatAndOwnListsTests(TestCase):
         from .phrases import suggestions
         self.client.force_login(self.reception)          # reception writes history at registration too
         response = self.client.post(reverse("patients:phrase-add"), {"field": "allergies", "text": "  حساسية  من الفول "})
-        self.assertEqual(response.json(), {"text": "حساسية من الفول"})
+        self.assertEqual(response.json(), {"text": "حساسية من الفول", "category": ""})
         self.assertIn("حساسية من الفول", suggestions("allergies"))
         self.assertEqual(self.client.post(reverse("patients:phrase-add"), {"field": "x", "text": "y"}).status_code, 400)
         self.client.force_login(self.doctor)
@@ -767,7 +767,7 @@ class NoRepeatAndOwnListsTests(TestCase):
         dx = Diagnosis.objects.get(name="ورم بالغدة اللعابية")
         self.assertEqual((dx.category, dx.is_active), ("ENDOCRINE", True))
         self.client.post(url, {"action": "toggle_dx", "pk": dx.pk})
-        self.assertNotIn("ورم بالغدة اللعابية", [n for _, names, _ in diagnosis_groups() for n in names])
+        self.assertNotIn("ورم بالغدة اللعابية", [n for _, names, *_ in diagnosis_groups() for n in names])
         self.client.post(url, {"action": "add_phrase", "text": "ألم بالكتف", "field": "present_history"})
         phrase = HistoryPhrase.objects.get(text="ألم بالكتف")
         self.client.post(url, {"action": "toggle_phrase", "pk": phrase.pk})
@@ -991,3 +991,47 @@ class OldPatientNewVisitTests(TestCase):
         self.assertIn(f'name="edit" value="{exam.pk}"', page)  # opened again: that same exam
         self.client.post(url, {**sheet, "findings": "إعادة · بعد التحاليل", "edit": exam.pk})
         self.assertEqual(list(self.old.exams.values_list("findings", flat=True)), ["إعادة · بعد التحاليل"])
+
+
+class HistoryFollowsDiagnosisTests(TestCase):
+    """The complaint list is grouped by diagnosis: the sheet starts from the patient's group, new
+    phrases join the group of the diagnosis, templates carry their group."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+
+    def test_phrases_have_groups_and_the_sheet_starts_from_the_diagnosis(self):
+        import json
+        from .models import HistoryPhrase
+        self.assertEqual(HistoryPhrase.objects.get(field="present_history", text="كتلة بالثدي").category, "BREAST")
+        self.assertEqual(HistoryPhrase.objects.get(field="present_history", text="نزيف شرجي").category, "ANORECTAL")
+        p = Patient.objects.create(full_name="مريضة ثدي", complaint_area="BREAST")
+        self.client.force_login(self.doctor)
+        page = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
+        self.assertIn('data-category="BREAST"', page)
+        self.assertIn(json.dumps(["كتلة بالثدي", "BREAST"]), page)
+        self.assertIn('id="phrase-related"', page)
+
+    def test_learned_and_added_phrases_take_the_diagnosis_group(self):
+        from .models import Diagnosis, HistoryPhrase
+        Diagnosis.objects.get_or_create(name="ناسور شرجي", defaults={"category": "ANORECTAL"})
+        p = Patient.objects.create(full_name="مريض شرج")
+        self.client.force_login(self.doctor)
+        self.client.post(reverse("patients:exam-save", args=[p.pk]), {
+            "present_history": "ألم وإفرازات من فتحة جنب الشرج", "tumor_type": "ناسور شرجي",
+            "examined_on": timezone.localdate().isoformat(), "visit_type": "EXAM", "current_status": "UNDER_EVALUATION"})
+        self.assertEqual(HistoryPhrase.objects.get(text="ألم وإفرازات من فتحة جنب الشرج").category, "ANORECTAL")
+        r = self.client.post(reverse("patients:phrase-add"),
+                             {"field": "present_history", "text": "حكة حول الشرج", "category": "ANORECTAL"})
+        self.assertEqual(r.json(), {"text": "حكة حول الشرج", "category": "ANORECTAL"})
+        r = self.client.post(reverse("patients:phrase-add"),
+                             {"field": "allergies", "text": "حساسية جديدة", "category": "ANORECTAL"})
+        self.assertEqual(r.json()["category"], "")  # only complaints are grouped
+
+    def test_a_short_typed_diagnosis_still_finds_its_group(self):
+        from .forms import ExamSheetForm
+        from .models import Diagnosis
+        Diagnosis.objects.create(name="سرطان الثدي", category="OTHER")  # typed once, landed in «أخرى»
+        self.assertEqual(ExamSheetForm.diagnosis_category("سرطان الثدي"), "BREAST")
+        self.assertEqual(ExamSheetForm.diagnosis_category("حاجة مش في القائمة"), "")

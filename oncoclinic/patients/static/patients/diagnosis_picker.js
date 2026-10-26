@@ -23,7 +23,7 @@
     if (prefer) groups.sort(function (a, b) { return (b.group === prefer) - (a.group === prefer); });
     var all = [];
     groups.forEach(function (g) {
-      g.items.forEach(function (name) { all.push({ name: name, group: g.group, gs: g.gs, key: " " + norm(name) }); });
+      g.items.forEach(function (name) { all.push({ name: name, group: g.group, gs: g.gs, code: g.code, key: " " + norm(name) }); });
     });
 
     var list = document.createElement("div");
@@ -121,6 +121,8 @@
       input.value = item.name;
       close();
       input.dispatchEvent(new Event("change", { bubbles: true }));
+      // the history lists and the template follow the diagnosis group (phrase_picker.js, the sheet)
+      if (item.code) document.dispatchEvent(new CustomEvent("sheet:category", { detail: { code: item.code, from: "diagnosis" } }));
       // a general-surgery group ticks «حالة جراحة عامة», an oncology group unticks it
       var gs = input.form && input.form.querySelector("input[name=is_general_surgery]");
       if (gs && item.gs !== null && item.gs !== undefined && gs.checked !== item.gs) {

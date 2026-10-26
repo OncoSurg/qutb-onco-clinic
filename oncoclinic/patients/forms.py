@@ -44,7 +44,7 @@ class PhraseTextarea(forms.Textarea):
     def render(self, name, value, attrs=None, renderer=None):
         from django.urls import reverse
         from django.utils.html import json_script
-        from .phrases import suggestions
+        from .phrases import suggestions_with_groups
         box = super().render(name, value, attrs, renderer)
         box_id = (attrs or {}).get("id") or f"id_{name}"
         # a search box over the list (most used first; the top ones also as one-tap buttons) and
@@ -53,7 +53,7 @@ class PhraseTextarea(forms.Textarea):
             '<div class="phrase-search"><input type="search" class="phrase-pick" data-for="{}" data-field="{}" '
             'data-add-url="{}" autocomplete="off" aria-label="البحث في القائمة" '
             'placeholder="＋ اختر من القائمة أو اكتب عبارة جديدة…">{}</div>',
-            box_id, self.field_key, reverse("patients:phrase-add"), json_script(suggestions(self.field_key)))
+            box_id, self.field_key, reverse("patients:phrase-add"), json_script(suggestions_with_groups(self.field_key)))
         return format_html('<div class="phrase-box">{}{}</div>', pick, box)
 
 
@@ -70,7 +70,8 @@ def diagnosis_groups():
     groups = {c.label: ([], case_flag(c.value)) for c in Diagnosis.Category}
     for d in Diagnosis.objects.filter(is_active=True):  # ordered by category, sort_order, name
         groups[d.get_category_display()][0].append(d.name)
-    return [(label, names, gs) for label, (names, gs) in groups.items() if names]
+    codes = {c.label: c.value for c in Diagnosis.Category}
+    return [(label, names, gs, codes[label]) for label, (names, gs) in groups.items() if names]
 
 
 class DiagnosisChoiceMixin:
@@ -401,6 +402,18 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     next_visit_at = forms.TimeField(label="الساعة", required=False, initial="10:00",
                                     widget=forms.TimeInput(format="%H:%M", attrs={"type": "time"}))
 
+    @staticmethod
+    def diagnosis_category(name):
+        """The list group of a diagnosis ("" when typed freely / unknown)."""
+        if not name:
+            return ""
+        # «أخرى» says nothing about the organ (typed diagnoses land there): look further
+        listed = Diagnosis.objects.exclude(category=Diagnosis.Category.OTHER)
+        found = listed.filter(name=name).values_list("category", flat=True).first()
+        if not found and len(name) >= 4:  # a short entry ("سرطان الثدي" for "سرطان الثدي - Breast carcinoma")
+            found = listed.filter(name__startswith=name).values_list("category", flat=True).first()
+        return found or ""
+
     def __init__(self, *args, patient, editing=None, **kwargs):
         """`editing`: an exam corrected in place (no new exam, no new visit, its date kept);
         None: a new exam for today's visit."""
@@ -498,7 +511,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         d = self.cleaned_data
         p = self.patient
         for name in ["present_history", *HISTORY_FIELDS]:
-            learn(name, getattr(p, name), d[name])
+            learn(name, getattr(p, name), d[name], category=self.diagnosis_category(d["tumor_type"]))
             setattr(p, name, d[name])
         p.tumor_type = d["tumor_type"]
         p.tumor_stage = d["tumor_stage"]

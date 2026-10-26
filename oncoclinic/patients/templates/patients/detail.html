@@ -45,7 +45,7 @@
     <a href="#labs"><span class="step">4</span>التحاليل والأشعات</a>
     <a href="#rx"><span class="step">5</span>الروشتة</a>
   </nav>
-  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet" id="exam-sheet">
+  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet" id="exam-sheet" data-category="{{ sheet_category }}">
     {% csrf_token %}
     <input type="hidden" name="edit" value="{{ editing.pk|default:'' }}">
     {% if editing %}
@@ -209,6 +209,8 @@
 
 
   {{ exam_templates|json_script:"exam-templates" }}
+  {{ related_categories|json_script:"phrase-related" }}
+  {{ category_labels|json_script:"category-labels" }}
   <script>
   // Enter in a one-line box doesn't save the sheet half-written (only the save buttons do)
   document.getElementById("exam-sheet").addEventListener("keydown", function (e) {
@@ -227,6 +229,21 @@
       const box = sheet.querySelector("[name=" + name + "]");
       box.value = box.value.trim() ? box.value.trim() + "\n\n" + text : text;
     };
+    // the template follows the diagnosis group (suggested, written only with «اكتب القالب»), and a
+    // chosen template leads the history lists (phrase_picker.js)
+    const suggest = (code) => {
+      if (pick.value || !code) return;
+      const tpl = templates.find(item => item.category === code);
+      if (tpl) pick.value = String(tpl.id);
+    };
+    suggest(sheet.dataset.category);
+    document.addEventListener("sheet:category", (e) => {
+      if (e.detail.from === "diagnosis") { pick.value = ""; suggest(e.detail.code); }
+    });
+    pick.addEventListener("change", () => {
+      const tpl = templates.find(item => String(item.id) === pick.value);
+      if (tpl && tpl.category) document.dispatchEvent(new CustomEvent("sheet:category", { detail: { code: tpl.category, from: "template" } }));
+    });
     document.getElementById("tpl-apply").addEventListener("click", () => {
       const tpl = templates.find(item => String(item.id) === pick.value);
       if (!tpl) return;

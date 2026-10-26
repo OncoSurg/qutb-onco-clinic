@@ -3,13 +3,37 @@
    buttons. A phrase that isn't on the list: type it and press Enter («＋ إضافة») — it joins the list.
    A picked phrase waits as a strip: swipe it RIGHT (or ✓) to write it into the box at the cursor,
    LEFT (or ✕) to drop it; strips still waiting when the form is saved are written in too.
-   The box itself stays free text. */
+   The box itself stays free text.
+   On the exam sheet the lists follow the diagnosis group (#exam-sheet data-category, then the
+   «sheet:category» event when a diagnosis or a template is chosen): that group's phrases first,
+   then related groups, then phrases for any diagnosis, then the rest. */
 (function () {
   "use strict";
   var ENDS = /[\s،,؛;:.\-]$/;
   var SWIPE = 70;      // px of horizontal travel that decides
   var QUICK = 6;       // one-tap buttons per box
   var MAX_RESULTS = 40;
+
+  // the diagnosis group the sheet follows, and which groups are related (patients.phrases)
+  var sheet = document.getElementById("exam-sheet");
+  var current = sheet ? sheet.dataset.category || "" : "";
+  function readJSON(id) {
+    var el = document.getElementById(id);
+    return el ? JSON.parse(el.textContent) : {};
+  }
+  var related = readJSON("phrase-related"), labels = readJSON("category-labels");
+
+  function rank(item) {
+    if (!current) return 0;
+    if (item.c === current) return 0;
+    if ((related[current] || []).indexOf(item.c) !== -1) return 1;
+    return item.c ? 3 : 2;
+  }
+  function ordered(phrases) {  // stable: most used first inside each rank
+    return phrases.map(function (p, i) { return { p: p, r: rank(p), i: i }; })
+      .sort(function (a, b) { return a.r - b.r || a.i - b.i; })
+      .map(function (x) { return x.p; });
+  }
 
   // Arabic spelling variants and diacritics should not stop a match
   function norm(s) {
@@ -106,8 +130,9 @@
 
   function setup(pick) {
     var wrap = pick.parentNode;
-    var phrases = JSON.parse(wrap.querySelector("script[type='application/json']").textContent);
-    pick._phrases = phrases;
+    var raw = JSON.parse(wrap.querySelector("script[type='application/json']").textContent);
+    pick._phrases = raw.map(function (x) { return Array.isArray(x) ? { t: x[0], c: x[1] || "" } : { t: x, c: "" }; });
+    var grouped = pick.dataset.field === "present_history";
 
     // the most used phrases as one-tap buttons
     var quick = document.createElement("div");
@@ -115,16 +140,24 @@
     wrap.insertAdjacentElement("afterend", quick);
     function drawQuick() {
       quick.textContent = "";
-      pick._phrases.slice(0, QUICK).forEach(function (text) {
+      var top = ordered(pick._phrases).slice(0, QUICK);
+      if (grouped && current && labels[current] && top.length && top[0].c === current) {
+        var cap = document.createElement("span");
+        cap.className = "phrase-for";
+        cap.textContent = "مقترح لـ" + labels[current] + ":";
+        quick.appendChild(cap);
+      }
+      top.forEach(function (item) {
         var b = document.createElement("button");
         b.type = "button";
-        b.textContent = "+ " + text;
-        b.addEventListener("click", function () { addChip(pick, text); });
+        b.textContent = "+ " + item.t;
+        b.addEventListener("click", function () { addChip(pick, item.t); });
         quick.appendChild(b);
       });
-      quick.hidden = !quick.childElementCount;
+      quick.hidden = !top.length;
     }
     drawQuick();
+    document.addEventListener("sheet:category", drawQuick);
 
     var list = document.createElement("div");
     list.className = "dx-list";
@@ -149,7 +182,7 @@
       list.textContent = "";
       options = []; active = -1;
       var typed = pick.value.trim(), q = norm(typed), words = q ? q.split(" ") : [];
-      var found = pick._phrases.filter(function (t) {
+      var found = ordered(pick._phrases).map(function (item) { return item.t; }).filter(function (t) {
         var key = norm(t);
         return words.every(function (w) { return key.indexOf(w) !== -1; });
       });
@@ -187,7 +220,7 @@
     // a new phrase: saved to the list now (patients:phrase-add), then waits as a strip
     function addNew(text) {
       var token = pick.form && pick.form.querySelector("input[name=csrfmiddlewaretoken]");
-      var body = new URLSearchParams({ field: pick.dataset.field, text: text });
+      var body = new URLSearchParams({ field: pick.dataset.field, text: text, category: grouped ? current : "" });
       pick.value = "";
       close();
       fetch(pick.dataset.addUrl, {
@@ -196,7 +229,9 @@
       }).then(function (r) { return r.json(); }).then(function (data) {
         if (!data.text) { window.alert(data.error || "ماتحفظتش العبارة"); return; }
         document.querySelectorAll('input.phrase-pick[data-field="' + pick.dataset.field + '"]').forEach(function (other) {
-          if (other._phrases && other._phrases.indexOf(data.text) === -1) other._phrases.push(data.text);
+          if (other._phrases && !other._phrases.some(function (p) { return p.t === data.text; })) {
+            other._phrases.push({ t: data.text, c: data.category || "" });
+          }
         });
         addChip(pick, data.text);
       }).catch(function () { window.alert("ماتحفظتش العبارة، جرّب تاني"); });
@@ -228,6 +263,11 @@
       if (box) insert(box, chip.dataset.text);
       chip.remove();
     });
+  }, true);
+
+  // a diagnosis or a template chosen on the sheet: its group leads the lists from now on
+  document.addEventListener("sheet:category", function (e) {
+    if (e.detail && e.detail.code) current = e.detail.code;
   }, true);
 
   function init() { document.querySelectorAll("input.phrase-pick").forEach(setup); }

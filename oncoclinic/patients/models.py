@@ -379,6 +379,10 @@ class HistoryPhrase(models.Model):
     uses = models.PositiveIntegerField(default=0, verbose_name="مرات الاستخدام")
     is_seed = models.BooleanField(default=False, verbose_name="من القائمة الأساسية")
     is_hidden = models.BooleanField(default=False, verbose_name="مخفية من القائمة")
+    # the diagnosis group it belongs to ("" = any): the sheet puts that group's phrases first once a
+    # diagnosis or a template of the group is chosen (static patients/phrase_picker.js)
+    category = models.CharField(max_length=20, choices=Diagnosis.Category.choices, blank=True,
+                                verbose_name="المجموعة")
 
     class Meta:
         verbose_name = "عبارة تاريخ مرضي"

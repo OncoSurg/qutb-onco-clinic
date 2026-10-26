@@ -22,7 +22,9 @@ from followups.reminders import whatsapp_number
 from clinical.models import ExamTemplate
 from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, VisitForm, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
-from .models import ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search, next_file_number
+from .models import (AREA_TO_CATEGORY, ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search,
+                     next_file_number)
+from .phrases import RELATED_CATEGORIES
 
 UPCOMING_STATUSES = [
     FollowUp.VisitStatus.SCHEDULED,
@@ -262,6 +264,11 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
         context.update({
             "exam_form": exam_form,
             "editing": exam_form.editing,
+            # the history lists follow this diagnosis group (then a chosen diagnosis / template)
+            "sheet_category": ExamSheetForm.diagnosis_category(patient.tumor_type)
+            or AREA_TO_CATEGORY.get(patient.complaint_area, ""),
+            "related_categories": RELATED_CATEGORIES,
+            "category_labels": dict(Diagnosis.Category.choices),
             "exams": patient.exams.select_related("doctor")[:20],
             # every save is a new entry: the first exam stays as written, later ones are added
             "first_exam": patient.exams.order_by("examined_at").first(),
@@ -364,6 +371,7 @@ def _exam_templates():
     (clinical migration 0004), the oncology ones come first."""
     return [
         {"id": tpl.pk, "name": tpl.name, "history": tpl.history_text, "findings": tpl.findings_text,
+         "category": tpl.category,
          "gs": tpl.category in Diagnosis.GENERAL_SURGERY_CATEGORIES
          or (tpl.category == Diagnosis.Category.SKIN_SOFT and tpl.sort_order >= 100)}
         for tpl in ExamTemplate.objects.filter(is_active=True)
@@ -436,11 +444,15 @@ def phrase_add(request):
     text = " ".join(request.POST.get("text", "").split())[:120]
     if field not in HistoryPhrase.Field.values or len(text) < 2:
         return JsonResponse({"error": "اكتب العبارة"}, status=400)
-    phrase, _ = HistoryPhrase.objects.get_or_create(field=field, text=text, defaults={"is_seed": True})
+    category = request.POST.get("category", "")  # the sheet's diagnosis group (complaints only)
+    if field != HistoryPhrase.Field.PRESENT_HISTORY or category not in Diagnosis.Category.values:
+        category = ""
+    phrase, _ = HistoryPhrase.objects.get_or_create(field=field, text=text,
+                                                    defaults={"is_seed": True, "category": category})
     if phrase.is_hidden or not phrase.is_seed:
         phrase.is_hidden, phrase.is_seed = False, True  # shown in the list from now on
         phrase.save(update_fields=["is_hidden", "is_seed"])
-    return JsonResponse({"text": phrase.text})
+    return JsonResponse({"text": phrase.text, "category": phrase.category})
 
 
 @role_required("patients.clinical")

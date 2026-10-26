@@ -27,19 +27,37 @@ def fragments(text):
     return found
 
 
-def learn(field, old_text, new_text):
-    """Count the phrases added to one patient's box (re-saving the same text counts nothing)."""
+# groups whose phrases also fit (colon cancer: anorectal complaints too, etc.); the sheet orders
+# the list: the chosen group, then these, then phrases for any diagnosis, then the rest
+RELATED_CATEGORIES = {
+    "BREAST": ["SKIN_SOFT"], "ENDOCRINE": [], "GI": ["ANORECTAL", "ABDOMEN"],
+    "SKIN_SOFT": ["BREAST", "VASCULAR"], "ABDOMEN": ["GI", "HERNIA"], "HERNIA": ["ABDOMEN"],
+    "ANORECTAL": ["GI"], "VASCULAR": ["SKIN_SOFT"], "EMERGENCY": ["ABDOMEN"], "OTHER": [],
+}
+
+
+def learn(field, old_text, new_text, category=""):
+    """Count the phrases added to one patient's box (re-saving the same text counts nothing); a
+    new complaint phrase joins the group of the patient's diagnosis."""
     added = fragments(new_text) - fragments(old_text)
     for text in added:
-        phrase, created = HistoryPhrase.objects.get_or_create(field=field, text=text, defaults={"uses": 1})
+        phrase, created = HistoryPhrase.objects.get_or_create(
+            field=field, text=text,
+            defaults={"uses": 1, "category": category if field == HistoryPhrase.Field.PRESENT_HISTORY else ""})
         if not created:
             HistoryPhrase.objects.filter(pk=phrase.pk).update(uses=F("uses") + 1)
 
 
+def _listed(field):
+    return (HistoryPhrase.objects.filter(field=field, is_hidden=False)
+            .filter(Q(is_seed=True) | Q(uses__gte=LEARN_AFTER)).order_by("-uses", "text"))
+
+
 def suggestions(field):
     """The dropdown list for a box: most used first."""
-    return list(
-        HistoryPhrase.objects.filter(field=field, is_hidden=False)
-        .filter(Q(is_seed=True) | Q(uses__gte=LEARN_AFTER))
-        .order_by("-uses", "text").values_list("text", flat=True)[:MAX_SUGGESTIONS]
-    )
+    return list(_listed(field).values_list("text", flat=True)[:MAX_SUGGESTIONS])
+
+
+def suggestions_with_groups(field):
+    """[[text, group code or ""], ...] most used first, for the sheet's search box."""
+    return [list(row) for row in _listed(field).values_list("text", "category")[:MAX_SUGGESTIONS * 2]]
