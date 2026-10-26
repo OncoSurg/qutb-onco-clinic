@@ -485,8 +485,9 @@ class HistoryPhraseTests(TestCase):
         sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
         self.assertEqual(sheet.count('class="phrase-pick"'), 5)  # complaint + 4 history boxes
         self.assertIn('data-for="id_present_history"', sheet)
-        self.assertIn('<option value="كتلة بالثدي">', sheet)
-        self.assertIn('<option value="بنسلين">', sheet)
+        import json
+        self.assertIn(json.dumps("كتلة بالثدي"), sheet)  # the list each search box offers
+        self.assertIn(json.dumps("بنسلين"), sheet)
         edit = self.client.get(reverse("patients:update", args=[p.pk])).content.decode()
         self.assertIn('name="national_id"', edit)                # still editable later
 
@@ -753,7 +754,7 @@ class NoRepeatAndOwnListsTests(TestCase):
         self.assertEqual(self.client.post(reverse("patients:phrase-add"), {"field": "x", "text": "y"}).status_code, 400)
         self.client.force_login(self.doctor)
         page = self.client.get(reverse("patients:detail", args=[make_patient(2).pk]), {"tab": "exam"}).content.decode()
-        self.assertIn('value="__new__"', page)
+        self.assertIn('data-add-url="' + reverse("patients:phrase-add") + '"', page)
 
     def test_lists_page(self):
         from .models import Diagnosis, HistoryPhrase

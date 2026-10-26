@@ -42,16 +42,18 @@ class PhraseTextarea(forms.Textarea):
         self.field_key = field_key
 
     def render(self, name, value, attrs=None, renderer=None):
+        from django.urls import reverse
+        from django.utils.html import json_script
         from .phrases import suggestions
         box = super().render(name, value, attrs, renderer)
         box_id = (attrs or {}).get("id") or f"id_{name}"
-        options = format_html_join("", '<option value="{}">{}</option>', ((s, s) for s in suggestions(self.field_key)))
-        from django.urls import reverse
+        # a search box over the list (most used first; the top ones also as one-tap buttons) and
+        # «＋ إضافة» for a new phrase: static patients/phrase_picker.js
         pick = format_html(
-            '<select class="phrase-pick" data-for="{}" data-field="{}" data-add-url="{}" aria-label="اختيار من القائمة">'
-            '<option value="">＋ اختر من القائمة لإضافته…</option>{}'
-            '<option value="__new__">＋ عبارة جديدة للقائمة…</option></select>',
-            box_id, self.field_key, reverse("patients:phrase-add"), options)
+            '<div class="phrase-search"><input type="search" class="phrase-pick" data-for="{}" data-field="{}" '
+            'data-add-url="{}" autocomplete="off" aria-label="البحث في القائمة" '
+            'placeholder="＋ اختر من القائمة أو اكتب عبارة جديدة…">{}</div>',
+            box_id, self.field_key, reverse("patients:phrase-add"), json_script(suggestions(self.field_key)))
         return format_html('<div class="phrase-box">{}{}</div>', pick, box)
 
 

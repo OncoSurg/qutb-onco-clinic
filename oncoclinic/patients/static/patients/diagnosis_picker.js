@@ -1,7 +1,8 @@
 /* Searchable diagnosis list for oncoclinic_core.forms.DiagnosisInput.
    - Focus an empty box: the whole list, grouped by organ.
    - Type two letters or more (Arabic or English, any word, any order): matching diagnoses.
-   - Arrow keys + Enter, or click, to pick. Free text stays allowed (a new diagnosis). */
+   - Arrow keys + Enter, or click, to pick. A new diagnosis: «＋ إضافة» at the end of the list (it is
+     kept as written and joins the list on save). Enter never submits the form. */
 (function () {
   "use strict";
   var MIN_CHARS = 2, MAX_RESULTS = 40;
@@ -50,7 +51,7 @@
       div.className = "dx-opt";
       div.id = list.id + "-" + options.length;
       div.setAttribute("role", "option");
-      div.textContent = item.name;
+      div.textContent = item.label || item.name;
       if (showGroup) {
         var tag = document.createElement("small");
         tag.textContent = item.group;
@@ -90,8 +91,12 @@
           return { o: o, score: score, i: i };
         }).sort(function (a, b) { return a.score - b.score || a.i - b.i; });
         found.slice(0, MAX_RESULTS).forEach(function (f) { addOption(f.o, true); });
-        if (!found.length) note("مش موجود في القائمة · هيتحفظ زي ما كتبته ويتضاف للقائمة");
-        else if (found.length > MAX_RESULTS) note("اكتب حروف أكتر لتضييق النتائج (" + found.length + ")");
+        if (found.length > MAX_RESULTS) note("اكتب حروف أكتر لتضييق النتائج (" + found.length + ")");
+        var typed = input.value.trim();
+        if (!found.some(function (f) { return norm(f.o.name) === q; })) {
+          addOption({ name: typed, group: "", gs: null, label: "＋ إضافة «" + typed + "» كتشخيص جديد" }, false);
+          options[options.length - 1].el.classList.add("add");
+        }
         // nothing pre-selected: Enter must not replace a new diagnosis the user is typing
       }
       open();
@@ -135,9 +140,10 @@
         if (!options.length) return;
         var step = e.key === "ArrowDown" ? 1 : -1;
         setActive((active + step + options.length) % options.length);
-      } else if (e.key === "Enter" && !list.hidden && active >= 0) {
-        e.preventDefault();  // pick, don't submit the form
-        pick(options[active].item);
+      } else if (e.key === "Enter") {
+        e.preventDefault();  // pick (or keep what was typed), never submit the form
+        if (!list.hidden && active >= 0) pick(options[active].item);
+        else close();
       } else if (e.key === "Escape" && !list.hidden) {
         e.preventDefault();
         close();

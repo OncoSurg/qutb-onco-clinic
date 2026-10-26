@@ -132,6 +132,10 @@ class ConsentAndPlanTests(ClinicalBase):
         )
 
     def test_consent_print_and_signature(self):
+        from datetime import timedelta
+        # the unsigned-consent warning is for an upcoming operation (the fixed date above is past now)
+        self.surgery.date = timezone.now() + timedelta(days=7)
+        self.surgery.save(update_fields=["date"])
         self.login(self.reception)
         detail = self.client.get(reverse("surgeries:detail", args=[self.surgery.pk])).content.decode()
         self.assertIn("لم يُسجَّل توقيع المريض على إقرار الموافقة", detail)

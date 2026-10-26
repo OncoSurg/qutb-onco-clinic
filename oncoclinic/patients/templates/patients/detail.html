@@ -38,6 +38,13 @@
 </nav>
 
 {% if tab == "exam" %}
+  <nav class="step-nav" aria-label="أجزاء ورقة الكشف">
+    <a href="#step-history"><span class="step">1</span>التاريخ المرضي</a>
+    <a href="#step-exam"><span class="step">2</span>الفحص والتشخيص</a>
+    <a href="#decision"><span class="step">3</span>القرار والخطة</a>
+    <a href="#labs"><span class="step">4</span>التحاليل والأشعات</a>
+    <a href="#rx"><span class="step">5</span>الروشتة</a>
+  </nav>
   <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet" id="exam-sheet">
     {% csrf_token %}
     {% if exam_templates %}
@@ -57,7 +64,7 @@
       <span class="muted" style="font-size:12.5px">يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)</span>
     </div>
     {% endif %}
-    <fieldset>
+    <fieldset id="step-history">
       <legend><span class="step">1</span> التاريخ المرضي</legend>
       {% if patient.allergies %}<div class="alerts"><span class="chip bad">حساسية: {{ patient.allergies }}</span></div>{% endif %}
       {% include "_field.html" with field=exam_form.present_history %}
@@ -70,7 +77,7 @@
       </div>
     </fieldset>
 
-    <fieldset>
+    <fieldset id="step-exam">
       <legend><span class="step">2</span> الفحص السريري والتشخيص</legend>
       {% if today_visit.visit_notes or today_visit.requested_tests or last_requested %}
       <div class="msg">
@@ -178,7 +185,8 @@
       </div>
       {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
     </fieldset>
-    <div class="actions">
+    {# stays at the bottom of the screen while the sheet is in view #}
+    <div class="actions save-bar">
       <button class="btn primary" type="submit" name="then" value="out">حفظ وخروج</button>
       <button class="btn" type="submit" name="then" value="stay">حفظ وكمّل (تحاليل / روشتة)</button>
       <span class="muted" style="font-size:12.5px">«حفظ وخروج» بيرجّعك لمرضى اليوم</span>
@@ -193,6 +201,12 @@
 
 
   {{ exam_templates|json_script:"exam-templates" }}
+  <script>
+  // Enter in a one-line box doesn't save the sheet half-written (only the save buttons do)
+  document.getElementById("exam-sheet").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.matches("input:not([type=submit]):not([type=button])")) e.preventDefault();
+  });
+  </script>
   <script>
   (function () {
     const data = document.getElementById("exam-templates");

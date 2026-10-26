@@ -1,11 +1,24 @@
-/* History boxes (patients.forms.PhraseTextarea): a phrase picked from the dropdown waits as a strip
-   under it: swipe it RIGHT (or ✓) to write it into the box at the cursor, LEFT (or ✕) to drop it;
-   strips still waiting when the form is saved are written in too.
+/* History boxes (patients.forms.PhraseTextarea): above each box a search over its list (focus = the
+   whole list, most used first; type two letters = matches, any word) and the top phrases as one-tap
+   buttons. A phrase that isn't on the list: type it and press Enter («＋ إضافة») — it joins the list.
+   A picked phrase waits as a strip: swipe it RIGHT (or ✓) to write it into the box at the cursor,
+   LEFT (or ✕) to drop it; strips still waiting when the form is saved are written in too.
    The box itself stays free text. */
 (function () {
   "use strict";
   var ENDS = /[\s،,؛;:.\-]$/;
-  var SWIPE = 70;  // px of horizontal travel that decides
+  var SWIPE = 70;      // px of horizontal travel that decides
+  var QUICK = 6;       // one-tap buttons per box
+  var MAX_RESULTS = 40;
+
+  // Arabic spelling variants and diacritics should not stop a match
+  function norm(s) {
+    return (s || "").toLowerCase()
+      .replace(/[ً-ْٰـ]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+      .replace(/ؤ/g, "و").replace(/ئ/g, "ي")
+      .replace(/\s+/g, " ").trim();
+  }
 
   function insert(box, phrase) {
     var start = box.selectionStart, end = box.selectionEnd;
@@ -19,12 +32,13 @@
   }
 
   function trayFor(pick) {
-    var tray = pick.parentNode.querySelector(".phrase-tray");
+    var holder = pick.closest(".phrase-box");
+    var tray = holder.querySelector(".phrase-tray");
     if (!tray) {
       tray = document.createElement("div");
       tray.className = "phrase-tray";
-      tray.innerHTML = '<div class="phrase-hint">العبارة بتتحفظ مع الحفظ · اسحبها يمين → تتكتب دلوقتي · شمال ← تتمسح</div>';
-      pick.insertAdjacentElement("afterend", tray);
+      tray.innerHTML = '<div class="phrase-hint">اسحبها يمين → تتكتب · شمال ← تتمسح · أو سيبها وهتتكتب مع الحفظ</div>';
+      holder.insertBefore(tray, holder.querySelector("textarea"));
     }
     return tray;
   }
@@ -90,35 +104,122 @@
     chip.addEventListener("pointercancel", end);
   }
 
-  // «＋ عبارة جديدة للقائمة…»: saved to the list now (patients:phrase-add), then waits as a strip
-  function addNew(pick) {
-    pick.value = "";
-    var text = (window.prompt("اكتب العبارة الجديدة: هتتضاف للقائمة وتقدر تختارها بعد كده") || "").trim();
-    if (!text) return;
-    var token = pick.form && pick.form.querySelector("input[name=csrfmiddlewaretoken]");
-    var body = new URLSearchParams({ field: pick.dataset.field, text: text });
-    fetch(pick.dataset.addUrl, {
-      method: "POST", body: body, credentials: "same-origin",
-      headers: { "X-CSRFToken": token ? token.value : "" },
-    }).then(function (r) { return r.json(); }).then(function (data) {
-      if (!data.text) { window.alert(data.error || "ماتحفظتش العبارة"); return; }
-      document.querySelectorAll('select.phrase-pick[data-field="' + pick.dataset.field + '"]').forEach(function (s) {
-        if (![].some.call(s.options, function (o) { return o.value === data.text; })) {
-          var opt = new Option(data.text, data.text);
-          s.insertBefore(opt, s.querySelector('option[value="__new__"]'));
-        }
-      });
-      addChip(pick, data.text);
-    }).catch(function () { window.alert("ماتحفظتش العبارة، جرّب تاني"); });
-  }
+  function setup(pick) {
+    var wrap = pick.parentNode;
+    var phrases = JSON.parse(wrap.querySelector("script[type='application/json']").textContent);
+    pick._phrases = phrases;
 
-  document.addEventListener("change", function (e) {
-    var pick = e.target.closest && e.target.closest("select.phrase-pick");
-    if (!pick || !pick.value) return;
-    if (pick.value === "__new__") { addNew(pick); return; }
-    addChip(pick, pick.value);
-    pick.value = "";
-  });
+    // the most used phrases as one-tap buttons
+    var quick = document.createElement("div");
+    quick.className = "phrase-quick";
+    wrap.insertAdjacentElement("afterend", quick);
+    function drawQuick() {
+      quick.textContent = "";
+      pick._phrases.slice(0, QUICK).forEach(function (text) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "+ " + text;
+        b.addEventListener("click", function () { addChip(pick, text); });
+        quick.appendChild(b);
+      });
+      quick.hidden = !quick.childElementCount;
+    }
+    drawQuick();
+
+    var list = document.createElement("div");
+    list.className = "dx-list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    wrap.appendChild(list);
+    pick.setAttribute("role", "combobox");
+    pick.setAttribute("aria-expanded", "false");
+    var options = [], active = -1;
+
+    function option(text, cls, onPick) {
+      var div = document.createElement("div");
+      div.className = "dx-opt" + (cls ? " " + cls : "");
+      div.setAttribute("role", "option");
+      div.textContent = text;
+      div.addEventListener("mousedown", function (e) { e.preventDefault(); onPick(); });
+      list.appendChild(div);
+      options.push({ el: div, pick: onPick });
+    }
+
+    function render() {
+      list.textContent = "";
+      options = []; active = -1;
+      var typed = pick.value.trim(), q = norm(typed), words = q ? q.split(" ") : [];
+      var found = pick._phrases.filter(function (t) {
+        var key = norm(t);
+        return words.every(function (w) { return key.indexOf(w) !== -1; });
+      });
+      var exact = found.some(function (t) { return norm(t) === q; });
+      found.slice(0, MAX_RESULTS).forEach(function (t) { option(t, "", function () { choose(t); }); });
+      if (typed.length >= 2 && !exact) option("＋ إضافة «" + typed + "» للقائمة", "add", function () { addNew(typed); });
+      if (!options.length) {
+        var note = document.createElement("div");
+        note.className = "dx-note";
+        note.textContent = "القائمة فاضية · اكتب العبارة ودوس Enter تتضاف";
+        list.appendChild(note);
+      }
+      if (typed && options.length) setActive(0);
+      list.hidden = false;
+      pick.setAttribute("aria-expanded", "true");
+    }
+
+    function setActive(i) {
+      if (active >= 0 && options[active]) options[active].el.classList.remove("on");
+      active = i;
+      if (active >= 0 && options[active]) {
+        options[active].el.classList.add("on");
+        options[active].el.scrollIntoView({ block: "nearest" });
+      }
+    }
+
+    function close() { list.hidden = true; pick.setAttribute("aria-expanded", "false"); setActive(-1); }
+
+    function choose(text) {
+      addChip(pick, text);
+      pick.value = "";
+      close();
+    }
+
+    // a new phrase: saved to the list now (patients:phrase-add), then waits as a strip
+    function addNew(text) {
+      var token = pick.form && pick.form.querySelector("input[name=csrfmiddlewaretoken]");
+      var body = new URLSearchParams({ field: pick.dataset.field, text: text });
+      pick.value = "";
+      close();
+      fetch(pick.dataset.addUrl, {
+        method: "POST", body: body, credentials: "same-origin",
+        headers: { "X-CSRFToken": token ? token.value : "" },
+      }).then(function (r) { return r.json(); }).then(function (data) {
+        if (!data.text) { window.alert(data.error || "ماتحفظتش العبارة"); return; }
+        document.querySelectorAll('input.phrase-pick[data-field="' + pick.dataset.field + '"]').forEach(function (other) {
+          if (other._phrases && other._phrases.indexOf(data.text) === -1) other._phrases.push(data.text);
+        });
+        addChip(pick, data.text);
+      }).catch(function () { window.alert("ماتحفظتش العبارة، جرّب تاني"); });
+    }
+
+    pick.addEventListener("focus", render);
+    pick.addEventListener("input", render);
+    pick.addEventListener("blur", function () { setTimeout(close, 120); });
+    pick.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (list.hidden) { render(); return; }
+        if (options.length) setActive((active + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length);
+      } else if (e.key === "Enter") {
+        e.preventDefault();  // never submits the sheet
+        if (active >= 0 && options[active]) options[active].pick();
+        else if (pick.value.trim().length >= 2) addNew(pick.value.trim());
+      } else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault();
+        close();
+      }
+    });
+  }
 
   // saving keeps the phrases still waiting (picking one is enough; only a left swipe / ✕ drops it)
   document.addEventListener("submit", function (e) {
@@ -128,4 +229,8 @@
       chip.remove();
     });
   }, true);
+
+  function init() { document.querySelectorAll("input.phrase-pick").forEach(setup); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 })();
