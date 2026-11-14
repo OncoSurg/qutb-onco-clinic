@@ -1148,3 +1148,8 @@ class RevisitSheetTests(TestCase):
         summary = summary[:summary.index("</section>")]
         self.assertNotIn("TNM", summary)  # the rest of the sheet keeps its hidden oncology block
         self.assertIn("كتلة بالثدي", summary)
+
+    def test_full_link_of_a_new_exam_keeps_new(self):
+        r = self.client.get(self.url + "&new=1")
+        self.assertTrue(r.context["revisit"])
+        self.assertContains(r, "?tab=exam&amp;full=1&amp;new=1")

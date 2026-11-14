@@ -55,7 +55,7 @@
     {% elif exams %}
     <div class="msg">كشف جديد بتاريخ <b class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</b> · الحفظ بيسجّل زيارة «تمت»
       {% if not today_visit %} · <a href="?tab=exam">مش زيارة؟ عدّل آخر كشف بس</a>{% endif %}
-      {% if revisit %} · <a href="?tab=exam&amp;full=1">الورقة الكاملة</a>{% endif %}</div>
+      {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;new=1">الورقة الكاملة</a>{% endif %}</div>
     {% endif %}
     {% if revisit %}{% include "patients/_revisit_summary.html" %}{% endif %}
     {% if exam_templates %}
