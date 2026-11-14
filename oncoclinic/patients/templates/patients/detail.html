@@ -45,7 +45,7 @@
     <a href="#labs"><span class="step">4</span>التحاليل والأشعات</a>
     <a href="#rx"><span class="step">5</span>الروشتة</a>
   </nav>
-  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet" id="exam-sheet" data-category="{{ sheet_category }}">
+  <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet{% if revisit %} revisit-grid{% endif %}" id="exam-sheet" data-category="{{ sheet_category }}">
     {% csrf_token %}
     <input type="hidden" name="edit" value="{{ editing.pk|default:'' }}">
     {% if editing %}
@@ -86,6 +86,7 @@
       <span class="muted" style="font-size:12.5px">يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)</span>
     </div>
     {% endif %}
+    {% if revisit %}{% include "patients/_previous_exams.html" %}{% endif %}
     <fieldset id="step-history">
       <legend><span class="step">1</span> التاريخ المرضي</legend>
       {% if patient.allergies %}<div class="alerts"><span class="chip bad">حساسية: {{ patient.allergies }}</span></div>{% endif %}
@@ -117,19 +118,7 @@
       </div>
       {% if revisit %}</details>{% endif %}
       {% if not revisit %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
-      {% if exams %}
-      <details class="history" open>{# a revisit: the earlier sheets stay in view (the first one is marked) #}
-        <summary>الكشوفات السابقة ({{ exams|length }}){% if first_exam %} · الكشف الأول <span class="num">{{ first_exam.examined_at|date:"Y-m-d" }}</span>{% endif %}</summary>
-        {% for e in exams %}
-          <div class="exam">
-            <div class="muted">{% if e.pk == editing.pk %}<span class="chip warn">✎ بيتعدّل دلوقتي</span> {% else %}<a class="exam-edit" href="?tab=exam&amp;edit={{ e.pk }}#step-exam">✎ تعديل</a> {% endif %}{% if e.pk == first_exam.pk %}<span class="chip accent">الكشف الأول</span> {% endif %}<span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
-            {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
-            {% if e.surgical_decision or e.planned_procedure %}<p class="decision">القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
-            {% if e.requested_tests %}<p class="decision">الفحوصات المطلوبة: {{ e.requested_tests }}</p>{% endif %}
-          </div>
-        {% endfor %}
-      </details>
-      {% endif %}
+      {% if not revisit %}{% include "patients/_previous_exams.html" %}{% endif %}
       {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التشخيص والمرحلة وعلاج الأورام</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}

@@ -213,6 +213,14 @@ tr.quiet td{color:var(--muted)}
 .alerts .chip{white-space:normal}
 details.history{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 details.history summary{cursor:pointer;color:var(--accent);font-weight:500}
+details.older-exams{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+details.older-exams summary{cursor:pointer;color:var(--accent);font-weight:500}
+@media (min-width:1100px){
+  /* revisit sheet: the earlier exams sit beside the form; the DOM keeps one copy */
+  form.revisit-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:20px;row-gap:0;align-items:start}
+  form.revisit-grid>*{grid-column:1;margin-bottom:16px}
+  form.revisit-grid>.prev-exams{grid-column:2;grid-row:1 / span 12;margin-bottom:0;position:sticky;top:56px;max-height:calc(100vh - 72px);overflow-y:auto}
+}
 details.edit-block,details.when-line{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 details.edit-block summary,details.when-line summary{cursor:pointer;color:var(--accent);font-weight:500}
 details.edit-block[open],details.when-line[open]{display:flex;flex-direction:column;gap:12px}

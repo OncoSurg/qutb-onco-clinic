@@ -1193,3 +1193,15 @@ class RevisitSheetTests(TestCase):
     def test_no_result_button_without_requested_tests(self):
         ClinicalExam.objects.update(requested_tests="")
         self.assertNotContains(self.client.get(self.url), "نتايج الفحوصات")
+
+    def test_only_the_latest_previous_exam_is_open(self):
+        for i in range(3):
+            ClinicalExam.objects.create(patient=self.p, doctor=self.doc, findings=f"old {i}",
+                                        examined_at=timezone.now() - timedelta(days=10 + i))
+        html = self.client.get(self.url).content.decode()
+        self.assertIn('<details class="older-exams">', html)          # closed
+        before, older = html.split('<details class="older-exams">', 1)
+        newest = self.p.exams.order_by("-examined_at").first()
+        self.assertIn(f"edit={newest.pk}", before)                    # newest stays open
+        for e in self.p.exams.exclude(pk=newest.pk):
+            self.assertIn(f"edit={e.pk}", older)

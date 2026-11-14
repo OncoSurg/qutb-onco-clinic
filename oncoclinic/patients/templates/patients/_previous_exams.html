@@ -1,0 +1,24 @@
+{# one element in the DOM: in a revisit it sits beside the form on wide screens (CSS grid), older ones folded #}
+{% if exams %}
+{% if revisit %}<aside class="prev-exams">{% endif %}
+<details class="history" open>
+  <summary>الكشوفات السابقة ({{ exams|length }}){% if first_exam %} · الكشف الأول <span class="num">{{ first_exam.examined_at|date:"Y-m-d" }}</span>{% endif %}</summary>
+  {% if revisit %}
+    {% for e in exams|slice:":1" %}
+    {% include "patients/_previous_exam.html" %}
+    {% endfor %}
+    {% if exams|length > 1 %}
+    <details class="older-exams"><summary>كشوفات أقدم ({{ exams|length|add:"-1" }})</summary>
+      {% for e in exams|slice:"1:" %}
+      {% include "patients/_previous_exam.html" %}
+      {% endfor %}
+    </details>
+    {% endif %}
+  {% else %}
+    {% for e in exams %}
+    {% include "patients/_previous_exam.html" %}
+    {% endfor %}
+  {% endif %}
+</details>
+{% if revisit %}</aside>{% endif %}
+{% endif %}
