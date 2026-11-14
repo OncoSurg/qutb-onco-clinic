@@ -483,7 +483,7 @@ class HistoryPhraseTests(TestCase):
         self.client.force_login(self.doctor)
         p = make_patient(1)
         sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
-        self.assertEqual(sheet.count('class="phrase-pick"'), 5)  # complaint + 4 history boxes
+        self.assertEqual(sheet.count('class="phrase-pick"'), 6)  # complaint + 4 history boxes + requested tests
         self.assertIn('data-for="id_present_history"', sheet)
         import json
         self.assertIn(json.dumps("كتلة بالثدي"), sheet)  # the list each search box offers
@@ -1205,3 +1205,16 @@ class RevisitSheetTests(TestCase):
         self.assertIn(f"edit={newest.pk}", before)                    # newest stays open
         for e in self.p.exams.exclude(pk=newest.pk):
             self.assertIn(f"edit={e.pk}", older)
+
+    def test_requested_tests_list_is_seeded_and_shown(self):
+        from .models import HistoryPhrase
+        seeded = set(HistoryPhrase.objects.filter(field="requested_tests").values_list("text", flat=True))
+        self.assertTrue({"CBC", "CEA", "CA 15-3", "CA 19-9", "وظايف كبد", "وظايف كلى", "US", "CT", "MRI",
+                         "Mammogram", "PET-CT"} <= seeded)
+        self.assertContains(self.client.get(self.url), 'data-field="requested_tests"')
+
+    def test_requested_tests_are_learned(self):
+        from .models import HistoryPhrase
+        save = reverse("patients:exam-save", args=[self.p.pk])
+        self.client.post(save, {"findings": "تحسّن", "present_history": "كتلة بالثدي", "requested_tests": "CBC، Bone scan"})
+        self.assertEqual(HistoryPhrase.objects.get(field="requested_tests", text="CBC").uses, 1)

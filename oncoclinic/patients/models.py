@@ -373,6 +373,7 @@ class HistoryPhrase(models.Model):
         ALLERGIES = "allergies", "الحساسية"
         CURRENT_MEDICATIONS = "current_medications", "الأدوية الحالية"
         FAMILY_CANCER_HISTORY = "family_cancer_history", "التاريخ العائلي"
+        REQUESTED_TESTS = "requested_tests", "الفحوصات المطلوبة"
 
     field = models.CharField(max_length=30, choices=Field.choices, verbose_name="الخانة")
     text = models.CharField(max_length=120, verbose_name="العبارة")

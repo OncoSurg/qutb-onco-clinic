@@ -195,8 +195,9 @@
           {% include "_field.html" with field=exam_form.tb_attendees %}
         </div>
       </details>
+      {% if revisit %}<div style="margin-top:12px">{% include "_field.html" with field=exam_form.requested_tests %}</div>{% endif %}
       <div class="fold-group" style="margin-top:12px">
-        <div class="fold">{% include "_field.html" with field=exam_form.requested_tests %}</div>
+        {% if not revisit %}<div class="fold">{% include "_field.html" with field=exam_form.requested_tests %}</div>{% endif %}
         {# the date decides: the hour has a default, so the pair folds while no date is picked #}
         <div class="fold"><div class="grid">{% include "_field.html" with field=exam_form.next_visit_on %}{% include "_field.html" with field=exam_form.next_visit_at %}</div></div>
       </div>

@@ -472,6 +472,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
             self.fields[name] = forms.CharField(
                 label=Patient._meta.get_field(name).verbose_name, required=False,
                 widget=PhraseTextarea(name, rows=2))
+        self.fields["requested_tests"].widget = PhraseTextarea("requested_tests", rows=2)
         self.fields["tumor_location"].label = "الموقع"
         for name in ("chemotherapy_given", "radiotherapy_given"):
             self.fields[name].widget = _text(3)
@@ -545,6 +546,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         exam = None
         decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]
                     for k in ("surgical_decision", "planned_procedure", "decision_notes", "requested_tests")}
+        learn("requested_tests", self.editing.requested_tests if self.editing else "", decision["requested_tests"])
         self.tumor_board = self._record_tumor_board(d, doctor, decision)
         if self.editing:
             exam = self._update_exam(self.editing, d, decision)
