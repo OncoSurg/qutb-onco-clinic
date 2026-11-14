@@ -360,6 +360,15 @@ ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
                    "er_status", "pr_status", "her2_status", "ki67", "pathology_ref"]
 
 
+def append_dated(history, text, day):
+    """Add new symptoms to the history as a dated line (nothing added when the text is empty)."""
+    text = (text or "").strip()
+    if not text:
+        return history
+    history = (history or "").rstrip()
+    return history + ("\n" if history else "") + f"{day:%Y-%m-%d}: {text}"
+
+
 class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     """The doctor's one page and the visit record: 1) history (kept on the patient) 2) the clinical
     exam (a new dated entry, linked to that day's visit, which is marked done), diagnosis, stage,
@@ -372,6 +381,8 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         label="الفحص السريري", required=False, widget=_text(6),
         help_text="يُحفظ ككشف جديد بتاريخ الكشف اللي فوق واسمك · الكشوفات السابقة تظهر تحت",
     )
+    new_symptoms = forms.CharField(label="أعراض جديدة", required=False, widget=_text(2),
+                                   help_text="بتتضاف للتاريخ المرضي بتاريخ الكشف")
     tumor_stage = forms.CharField(label="المرحلة (Stage)", required=False, max_length=50)
     is_general_surgery = forms.BooleanField(label="حالة جراحة عامة", required=False, help_text="علّمها لحالات الجراحة العامة: بيتشال TNM والكيماوي والإشعاعي والـ MDT · بتتعلّم لوحدها لما تختار تشخيص جراحة عامة")
     examined_on = forms.DateField(label="تاريخ الكشف", required=False,
@@ -499,6 +510,8 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                 self.add_error("next_visit_on", "المتابعة القادمة لازم تكون بعد النهارده.")
             elif day.weekday() == 4:  # Friday: the clinic is closed (as in followups.plans)
                 self.add_error("next_visit_on", "يوم الجمعة إجازة العيادة، اختار يوم تاني.")
+        cleaned["present_history"] = append_dated(cleaned.get("present_history") or "", cleaned.get("new_symptoms") or "",
+                                                  cleaned.get("examined_on") or timezone.localdate())
         return cleaned
 
     def clean_examined_on(self):

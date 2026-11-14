@@ -1153,3 +1153,27 @@ class RevisitSheetTests(TestCase):
         r = self.client.get(self.url + "&new=1")
         self.assertTrue(r.context["revisit"])
         self.assertContains(r, "?tab=exam&amp;full=1&amp;new=1")
+
+    def test_append_dated(self):
+        from .forms import append_dated
+        self.assertEqual(append_dated("كتلة بالثدي", " ألم بالعظام ", date(2026, 11, 14)),
+                         "كتلة بالثدي\n2026-11-14: ألم بالعظام")
+        self.assertEqual(append_dated("", "ألم", date(2026, 11, 14)), "2026-11-14: ألم")
+        self.assertEqual(append_dated("كتلة", "  ", date(2026, 11, 14)), "كتلة")
+
+    def test_new_symptoms_join_the_history_and_trend_only_saves_one_exam(self):
+        save = reverse("patients:exam-save", args=[self.p.pk])
+        self.client.post(save, {"findings": "تحسّن", "present_history": "كتلة بالثدي", "new_symptoms": "ألم بالعظام"})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.present_history, f"كتلة بالثدي\n{timezone.localdate():%Y-%m-%d}: ألم بالعظام")
+        self.assertEqual(self.p.exams.filter(findings="تحسّن").count(), 1)
+
+    def test_no_new_symptoms_leaves_the_history(self):
+        self.client.post(reverse("patients:exam-save", args=[self.p.pk]),
+                         {"findings": "زي ما هو", "present_history": "كتلة بالثدي"})
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.present_history, "كتلة بالثدي")
+
+    def test_new_symptoms_field_only_in_revisit_mode(self):
+        self.assertContains(self.client.get(self.url), 'name="new_symptoms"')
+        self.assertNotContains(self.client.get(self.url + "&full=1"), 'name="new_symptoms"')
