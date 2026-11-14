@@ -299,9 +299,13 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
     }
     if tab == "exam":  # the sheet and what it shows are built only when it is the tab on screen
         exam_form = exam_form or ExamSheetForm(patient=patient, editing=_exam_to_edit(patient, request.GET))
+        # a revisit (the file already has an exam, also when reopening it to edit) opens the short sheet;
+        # «الورقة الكاملة» (?full=1) shows everything
+        revisit = not request.GET.get("full") and patient.exams.exists()
         context.update({
             "exam_form": exam_form,
             "editing": exam_form.editing,
+            "revisit": revisit,
             # the history lists follow this diagnosis group (then a chosen diagnosis / template)
             "sheet_category": ExamSheetForm.diagnosis_category(patient.tumor_type)
             or AREA_TO_CATEGORY.get(patient.complaint_area, ""),

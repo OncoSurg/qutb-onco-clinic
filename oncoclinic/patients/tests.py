@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from billing.models import Invoice, InvoiceItem
-from .models import Patient, next_file_number
+from .models import ClinicalExam, Patient, next_file_number
 
 
 def make_patient(n, **extra):
@@ -1087,3 +1087,64 @@ class HistoryFollowsDiagnosisTests(TestCase):
         Diagnosis.objects.create(name="سرطان الثدي", category="OTHER")  # typed once, landed in «أخرى»
         self.assertEqual(ExamSheetForm.diagnosis_category("سرطان الثدي"), "BREAST")
         self.assertEqual(ExamSheetForm.diagnosis_category("حاجة مش في القائمة"), "")
+
+
+class RevisitSheetTests(TestCase):
+    """A revisit opens a short sheet: a summary card and the stable blocks folded."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doc = User.objects.create_user("revdoc", password="x", role=User.Role.DOCTOR)
+        cls.p = Patient.objects.create(full_name="مريضة متابعة", tumor_type="سرطان الثدي",
+                                       present_history="كتلة بالثدي", tnm_t="2")
+        ClinicalExam.objects.create(patient=cls.p, doctor=cls.doc, findings="فحص سابق",
+                                    requested_tests="CBC، CEA",
+                                    examined_at=timezone.now() - timedelta(days=1))
+        cls.url = reverse("patients:detail", args=[cls.p.pk]) + "?tab=exam"
+
+    def setUp(self):
+        self.client.force_login(self.doc)
+
+    def test_first_exam_keeps_the_full_sheet(self):
+        ClinicalExam.objects.all().delete()
+        r = self.client.get(self.url)
+        self.assertFalse(r.context["revisit"])
+        self.assertNotContains(r, 'id="revisit-summary"')
+
+    def test_revisit_opens_short_with_a_summary(self):
+        r = self.client.get(self.url)
+        self.assertTrue(r.context["revisit"])
+        self.assertContains(r, 'id="revisit-summary"')
+        self.assertContains(r, "سرطان الثدي")
+        self.assertContains(r, "كتلة بالثدي")
+        self.assertContains(r, '<details class="edit-block"', count=2)  # closed: no "open"
+        self.assertNotContains(r, 'class="edit-block" open')
+        self.assertContains(r, 'name="present_history"')  # still posted
+
+    def test_full_link_shows_todays_sheet(self):
+        r = self.client.get(self.url + "&full=1")
+        self.assertFalse(r.context["revisit"])
+
+    def test_editing_an_old_exam_is_a_revisit_and_stays_an_edit(self):
+        newer = ClinicalExam.objects.create(patient=self.p, doctor=self.doc, findings="x")
+        r = self.client.get(self.url + f"&edit={newer.pk}")
+        self.assertTrue(r.context["revisit"])
+        self.assertContains(r, f'name="edit" value="{newer.pk}"')
+
+    def test_error_opens_the_folded_blocks(self):
+        friday = next(timezone.localdate() + timedelta(days=i) for i in range(1, 8)
+                      if (timezone.localdate() + timedelta(days=i)).weekday() == 4)
+        r = self.client.post(reverse("patients:exam-save", args=[self.p.pk]),
+                             {"findings": "تحسّن", "next_visit_on": friday.isoformat(),
+                              "present_history": "كتلة بالثدي"})
+        self.assertEqual(r.status_code, 400)
+        self.assertContains(r, '<details class="edit-block" open', count=2, status_code=400)
+
+    def test_general_surgery_summary_has_no_oncology_lines(self):
+        Patient.objects.filter(pk=self.p.pk).update(is_general_surgery=True)
+        r = self.client.get(self.url)
+        html = r.content.decode()
+        summary = html[html.index('id="revisit-summary"'):]
+        summary = summary[:summary.index("</section>")]
+        self.assertNotIn("TNM", summary)  # the rest of the sheet keeps its hidden oncology block
+        self.assertIn("كتلة بالثدي", summary)

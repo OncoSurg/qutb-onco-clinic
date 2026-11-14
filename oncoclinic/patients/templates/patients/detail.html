@@ -50,11 +50,14 @@
     <input type="hidden" name="edit" value="{{ editing.pk|default:'' }}">
     {% if editing %}
     <div class="msg edit-mode">✎ بتعدّل كشف <b class="num">{{ editing.examined_at|date:"Y-m-d" }}</b> ({{ editing.get_visit_type_display }}) · الحفظ بيعدّل نفس الكشف: مش بيسجّل زيارة جديدة ولا بيغيّر تاريخه
-      · <a href="?tab=exam&amp;new=1">المريض حاضر؟ كشف جديد بتاريخ النهارده</a></div>
+      · <a href="?tab=exam&amp;new=1">المريض حاضر؟ كشف جديد بتاريخ النهارده</a>
+      {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;edit={{ editing.pk }}">الورقة الكاملة</a>{% endif %}</div>
     {% elif exams %}
     <div class="msg">كشف جديد بتاريخ <b class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</b> · الحفظ بيسجّل زيارة «تمت»
-      {% if not today_visit %} · <a href="?tab=exam">مش زيارة؟ عدّل آخر كشف بس</a>{% endif %}</div>
+      {% if not today_visit %} · <a href="?tab=exam">مش زيارة؟ عدّل آخر كشف بس</a>{% endif %}
+      {% if revisit %} · <a href="?tab=exam&amp;full=1">الورقة الكاملة</a>{% endif %}</div>
     {% endif %}
+    {% if revisit %}{% include "patients/_revisit_summary.html" %}{% endif %}
     {% if exam_templates %}
     <div class="toolbar tpl-bar">
       <label for="tpl-pick" class="muted">قالب الكشف</label>
@@ -75,6 +78,7 @@
     <fieldset id="step-history">
       <legend><span class="step">1</span> التاريخ المرضي</legend>
       {% if patient.allergies %}<div class="alerts"><span class="chip bad">حساسية: {{ patient.allergies }}</span></div>{% endif %}
+      {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التاريخ المرضي</summary>{% endif %}
       {% include "_field.html" with field=exam_form.present_history %}
       {# an empty box folds into a small button (static patients/fold.js); one with text stays open #}
       <div class="fold-group">
@@ -83,6 +87,7 @@
         <div class="fold">{% include "_field.html" with field=exam_form.current_medications %}</div>
         <div class="fold" data-onco{% if patient.is_general_surgery %} hidden{% endif %}>{% include "_field.html" with field=exam_form.family_cancer_history %}</div>
       </div>
+      {% if revisit %}</details>{% endif %}
     </fieldset>
 
     <fieldset id="step-exam">
@@ -94,10 +99,12 @@
         {% if last_requested %}<div>الفحوصات المطلوبة في الكشف السابق (<span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span>): {{ last_requested.requested_tests }}</div>{% endif %}
       </div>
       {% endif %}
+      {% if revisit %}<details class="when-line"{% if exam_form.errors %} open{% endif %}><summary>{% for v, l in exam_form.fields.visit_type.choices %}{% if v == exam_form.visit_type.value %}{{ l }}{% endif %}{% endfor %} · <span class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</span> ✎</summary>{% endif %}
       <div class="grid" style="margin-bottom:12px">
         {% include "_field.html" with field=exam_form.examined_on %}
         {% include "_field.html" with field=exam_form.visit_type %}
       </div>
+      {% if revisit %}</details>{% endif %}
       {% include "_field.html" with field=exam_form.findings %}
       {% if exams %}
       <details class="history" open>{# a revisit: the earlier sheets stay in view (the first one is marked) #}
@@ -112,6 +119,7 @@
         {% endfor %}
       </details>
       {% endif %}
+      {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التشخيص والمرحلة وعلاج الأورام</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
         {% include "_field.html" with field=exam_form.is_general_surgery %}
@@ -157,6 +165,7 @@
           {% include "_field.html" with field=exam_form.radiotherapy_given %}
         </div>
       </details>
+      {% if revisit %}</details>{% endif %}
     </fieldset>
 
     <fieldset id="decision">

@@ -213,6 +213,13 @@ tr.quiet td{color:var(--muted)}
 .alerts .chip{white-space:normal}
 details.history{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
 details.history summary{cursor:pointer;color:var(--accent);font-weight:500}
+details.edit-block,details.when-line{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+details.edit-block summary,details.when-line summary{cursor:pointer;color:var(--accent);font-weight:500}
+details.edit-block[open],details.when-line[open]{display:flex;flex-direction:column;gap:12px}
+details.when-line{margin-bottom:12px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px 20px;padding:12px 16px}
+.summary .fact{margin:0}.summary .fact b{color:var(--muted);font-weight:500}
+.summary .wide{grid-column:1/-1;white-space:pre-wrap;unicode-bidi:plaintext}
 .exam{border-top:1px solid var(--line);padding:8px 0}
 .exam:first-of-type{border-top:0}
 .exam p{margin:4px 0 0;white-space:pre-wrap;unicode-bidi:plaintext}
