@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from unittest import mock
 
 from django.db import IntegrityError
@@ -894,6 +894,59 @@ class OldPatientNewVisitTests(TestCase):
         self.assertEqual((visit.visit_type, visit.status), ("REVISIT", FollowUp.VisitStatus.CHECKED_IN))
         self.assertEqual(self.old.invoices.get().total_amount, 30)
         self.assertEqual(Patient.objects.count(), 1)
+
+    def _book_today(self, minutes_from_now=-30, status="SCHEDULED"):
+        from followups.models import FollowUp
+        return FollowUp.objects.create(
+            patient=self.old, doctor=self.doctor, visit_type="REVISIT", status=status,
+            scheduled_at=timezone.now() + timedelta(minutes=minutes_from_now))
+
+    def test_booked_patient_arrives_on_the_same_visit(self):
+        """A patient booked for today who comes: the visit page checks them in on that booking
+        (type, fee, uploads) instead of adding a second visit that day."""
+        from followups.models import FollowUp
+        booked = self._book_today()
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:visit", args=[self.old.pk])).content.decode()
+        self.assertIn("سجّل حضوره على الموعد", page)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), {
+            "first_visit": "EXAM", "visit_fee": "200", "fee_method": "CASH", "fee_collected": "on"})
+        self.assertEqual(FollowUp.objects.filter(patient=self.old).count(), 1)
+        booked.refresh_from_db()
+        self.assertEqual((booked.status, booked.visit_type), (FollowUp.VisitStatus.CHECKED_IN, "EXAM"))
+        self.assertIsNotNone(booked.checked_in_at)
+        self.assertEqual(booked.invoice_set.get().total_amount, 200)
+
+    def test_patient_already_here_is_not_registered_or_charged_twice(self):
+        from followups.models import FollowUp
+        here = self._book_today(status="CHECKED_IN")
+        self.client.force_login(self.reception)
+        data = {"first_visit": "REVISIT", "visit_fee": "30", "fee_method": "CASH", "fee_collected": "on"}
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), data)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), data)
+        self.assertEqual(FollowUp.objects.filter(patient=self.old).count(), 1)
+        self.assertEqual(here.invoice_set.count(), 1)
+        here.refresh_from_db()
+        self.assertEqual(here.status, FollowUp.VisitStatus.CHECKED_IN)
+
+    def test_second_booking_on_a_booked_day_is_refused(self):
+        from followups.models import FollowUp
+        day = timezone.localtime(timezone.now() + timedelta(days=3)).replace(hour=11, minute=0)
+        FollowUp.objects.create(patient=self.old, doctor=self.doctor, visit_type="REVISIT",
+                                status="SCHEDULED", scheduled_at=day)
+        self.client.force_login(self.reception)
+        response = self.client.post(reverse("patients:visit", args=[self.old.pk]), {
+            "first_visit": "REVISIT", "visit_at": day.replace(hour=13).strftime("%Y-%m-%dT%H:%M")})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("عنده موعد يوم", response.content.decode())
+        self.assertEqual(FollowUp.objects.filter(patient=self.old).count(), 1)
+
+    def test_cancelled_booking_does_not_block_a_new_visit(self):
+        from followups.models import FollowUp
+        self._book_today(status="CANCELLED")
+        self.client.force_login(self.reception)
+        self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "REVISIT"})
+        self.assertEqual(FollowUp.objects.filter(patient=self.old, status="CHECKED_IN").count(), 1)
 
     def test_doctor_goes_on_to_the_exam_sheet(self):
         self.client.force_login(self.doctor)

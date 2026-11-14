@@ -13,7 +13,9 @@
   </div>
 </div>
 {% if today_visit %}
-<div class="msg">المريض عنده زيارة النهارده بالفعل ({{ today_visit.get_visit_type_display }} · <span class="num">{{ today_visit.scheduled_at|date:"H:i" }}</span> · {{ today_visit.get_status_display }}) · <a href="{% url 'dashboard-home' %}">افتح قايمة اليوم</a> بدل ما تسجّل زيارة تانية.</div>
+<div class="msg">المريض عنده زيارة النهارده بالفعل ({{ today_visit.get_visit_type_display }} · <span class="num">{{ today_visit.scheduled_at|date:"H:i" }}</span> · {{ today_visit.get_status_display }}) ·
+  {% if today_visit.status == "SCHEDULED" %}الحفظ هيسجّل حضوره على الموعد ده (مش زيارة تانية){% if form.visit_fee %} ويحصّل الكشف{% endif %}.
+  {% else %}المريض متسجّل حضوره النهارده: الحفظ بيضيف{% if form.visit_fee %} الكشف (لو ما اتحصّلش){% endif %} والتحاليل والأشعات على نفس الزيارة بس.{% endif %}</div>
 {% endif %}
 
 <form method="post" class="stack" enctype="multipart/form-data" novalidate>
@@ -28,7 +30,7 @@
   </fieldset>
   {% endfor %}
   <div class="actions">
-    <button class="btn primary" type="submit">تسجيل الزيارة</button>
+    <button class="btn primary" type="submit">{% if today_visit.status == "SCHEDULED" %}سجّل حضوره على الموعد{% elif today_visit %}حفظ على زيارة النهارده{% else %}تسجيل الزيارة{% endif %}</button>
     <a class="btn" href="{% url 'patients:detail' patient.pk %}">إلغاء</a>
   </div>
 </form>

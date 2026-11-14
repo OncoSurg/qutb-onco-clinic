@@ -110,21 +110,59 @@ def patient_visit(request, pk):
     patient = get_object_or_404(Patient, pk=pk)
     with_fee = request.user.can("billing.create")
     form = VisitForm(request.POST or None, request.FILES or None, with_fee=with_fee)
+    today = _active_visit_on(patient, timezone.localdate())
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        with transaction.atomic():
-            files = save_uploads(patient, d["upload_files"], request.user, d["upload_type"], d["upload_source"])
-            visit, invoice = _record_visit_with_fee(patient, d, request.user, with_fee)
-        extra = f" · رُفع {len(files)} ملف" if files else ""
-        messages.success(request, f"اتسجّلت زيارة جديدة لـ {patient.full_name} (ملف {patient.file_number})"
-                                  f"{_visit_summary(visit, invoice)}{extra}")
-        return _after_visit(request, patient, visit)
-    today = FollowUp.objects.filter(patient=patient, scheduled_at__date=timezone.localdate()).exclude(
-        status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW]).first()
+        day = timezone.localtime(d["visit_at"]).date()
+        existing = today if day == timezone.localdate() else _active_visit_on(patient, day)
+        if existing and existing != today:
+            # one visit per patient per day: another booking that day is refused, not added
+            local = timezone.localtime(existing.scheduled_at)
+            form.add_error("visit_at", f"المريض عنده موعد يوم {local:%Y-%m-%d} الساعة {local:%H:%M} بالفعل · "
+                                       "عدّل الموعد ده من قايمة المواعيد أو اختار يوم تاني.")
+        else:
+            with transaction.atomic():
+                files = save_uploads(patient, d["upload_files"], request.user, d["upload_type"], d["upload_source"])
+                if existing:  # today's booking / today's visit: record on it, never a second one
+                    visit, invoice = _arrive_on_visit(existing, d, request.user, with_fee)
+                else:
+                    visit, invoice = _record_visit_with_fee(patient, d, request.user, with_fee)
+            extra = f" · رُفع {len(files)} ملف" if files else ""
+            what = "اتسجّلت على زيارة النهارده" if existing else "اتسجّلت زيارة جديدة"
+            messages.success(request, f"{what} لـ {patient.full_name} (ملف {patient.file_number})"
+                                      f"{_visit_summary(visit, invoice)}{extra}")
+            return _after_visit(request, patient, visit)
     return render(request, "patients/visit_form.html", {
         "form": form, "patient": patient, "today_visit": today,
         "visits_count": FollowUp.objects.filter(patient=patient, status=FollowUp.VisitStatus.COMPLETED).count(),
     })
+
+
+def _active_visit_on(patient, day):
+    """The patient's visit that day that still counts (cancelled / no-show ones don't)."""
+    return (FollowUp.objects.filter(patient=patient, scheduled_at__date=day)
+            .exclude(status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW])
+            .order_by("scheduled_at").first())
+
+
+def _arrive_on_visit(visit, data, user, with_fee):
+    """The new-visit page used for a patient who already has a visit today: a booking becomes
+    «حضر» (checked in now) with the chosen visit type; the fee goes on that visit (once)."""
+    Status = FollowUp.VisitStatus
+    fields = []
+    if visit.status == Status.SCHEDULED and data["visit_at"] <= timezone.now() + ARRIVED_WITHIN:
+        visit.status, visit.checked_in_at = Status.CHECKED_IN, timezone.now()
+        fields += ["status", "checked_in_at"]
+    if data.get("first_visit") and visit.status != Status.COMPLETED and data["first_visit"] != visit.visit_type:
+        visit.visit_type = data["first_visit"]
+        fields.append("visit_type")
+    if fields:
+        visit.save(update_fields=fields)
+    invoice = None
+    if with_fee and visit.status != Status.SCHEDULED:  # the patient is here
+        invoice = charge_visit(visit, data.get("visit_fee"), user, collected=data.get("fee_collected"),
+                               method=data.get("fee_method") or Invoice.PaymentMethod.CASH)
+    return visit, invoice
 
 
 def _record_visit_with_fee(patient, data, user, with_fee):
