@@ -1177,3 +1177,19 @@ class RevisitSheetTests(TestCase):
     def test_new_symptoms_field_only_in_revisit_mode(self):
         self.assertContains(self.client.get(self.url), 'name="new_symptoms"')
         self.assertNotContains(self.client.get(self.url + "&full=1"), 'name="new_symptoms"')
+
+    def test_result_lines(self):
+        from .forms import result_lines
+        self.assertEqual(result_lines("CBC، CEA\nCT chest; Vit. D"), "CBC: \nCEA: \nCT chest: \nVit. D: ")
+        self.assertEqual(result_lines(" ،\n"), "")
+
+    def test_revisit_has_trend_and_result_buttons_above_the_diagnosis(self):
+        html = self.client.get(self.url).content.decode()
+        for word in ("تحسّن", "زي ما هو", "أسوأ"):
+            self.assertIn(f'data-text="{word}"', html)
+        self.assertIn('data-text="CBC: \nCEA: "', html)
+        self.assertLess(html.index('name="findings"'), html.index('name="tumor_type"'))
+
+    def test_no_result_button_without_requested_tests(self):
+        ClinicalExam.objects.update(requested_tests="")
+        self.assertNotContains(self.client.get(self.url), "نتايج الفحوصات")

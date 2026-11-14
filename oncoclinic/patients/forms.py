@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -367,6 +368,12 @@ def append_dated(history, text, day):
         return history
     history = (history or "").rstrip()
     return history + ("\n" if history else "") + f"{day:%Y-%m-%d}: {text}"
+
+
+def result_lines(requested_tests):
+    """One 'test: ' line per requested test, ready to be filled with the results."""
+    names = [t.strip() for t in re.split(r"[\n\r،,؛;]+", requested_tests or "")]
+    return "\n".join(f"{t}: " for t in names if t)
 
 
 class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):

@@ -57,7 +57,18 @@
       {% if not today_visit %} · <a href="?tab=exam">مش زيارة؟ عدّل آخر كشف بس</a>{% endif %}
       {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;new=1">الورقة الكاملة</a>{% endif %}</div>
     {% endif %}
-    {% if revisit %}{% include "patients/_revisit_summary.html" %}{% endif %}
+    {% if revisit %}{% include "patients/_revisit_summary.html" %}
+    <div class="revisit-findings">
+      <div class="toolbar">
+        <button class="btn sm insert" type="button" data-target="id_findings" data-text="تحسّن">تحسّن</button>
+        <button class="btn sm insert" type="button" data-target="id_findings" data-text="زي ما هو">زي ما هو</button>
+        <button class="btn sm insert" type="button" data-target="id_findings" data-text="أسوأ">أسوأ</button>
+        {% if result_lines %}<button class="btn sm insert" type="button" data-target="id_findings" data-text="{{ result_lines|escape }}">نتايج الفحوصات اللي اتطلبت في <span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span></button>{% endif %}
+      </div>
+      {% include "_field.html" with field=exam_form.findings %}
+      <div class="fold-group"><div class="fold">{% include "_field.html" with field=exam_form.new_symptoms %}</div></div>
+    </div>
+    {% endif %}
     {% if exam_templates %}
     <div class="toolbar tpl-bar">
       <label for="tpl-pick" class="muted">قالب الكشف</label>
@@ -105,8 +116,7 @@
         {% include "_field.html" with field=exam_form.visit_type %}
       </div>
       {% if revisit %}</details>{% endif %}
-      {% include "_field.html" with field=exam_form.findings %}
-      {% if revisit %}<div class="fold-group"><div class="fold">{% include "_field.html" with field=exam_form.new_symptoms %}</div></div>{% endif %}
+      {% if not revisit %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
       {% if exams %}
       <details class="history" open>{# a revisit: the earlier sheets stay in view (the first one is marked) #}
         <summary>الكشوفات السابقة ({{ exams|length }}){% if first_exam %} · الكشف الأول <span class="num">{{ first_exam.examined_at|date:"Y-m-d" }}</span>{% endif %}</summary>

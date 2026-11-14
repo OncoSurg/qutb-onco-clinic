@@ -20,7 +20,7 @@ from billing.visits import charge_visit
 from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
 from clinical.models import ExamTemplate
-from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, VisitForm, save_uploads
+from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, VisitForm, result_lines, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
 from .models import (AREA_TO_CATEGORY, ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search,
                      next_file_number)
@@ -302,6 +302,7 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
         # a revisit (the file already has an exam, also when reopening it to edit) opens the short sheet;
         # «الورقة الكاملة» (?full=1) shows everything
         revisit = not request.GET.get("full") and patient.exams.exists()
+        last_requested = patient.exams.exclude(requested_tests="").order_by("-examined_at").first()
         context.update({
             "exam_form": exam_form,
             "editing": exam_form.editing,
@@ -317,7 +318,8 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
             # what today's visit is for, what the last exam asked for, the next booked visit
             "today_visit": patient.followups.filter(scheduled_at__date=timezone.localdate())
             .exclude(status__in=["CANCELLED", "NO_SHOW"]).order_by("scheduled_at").first(),
-            "last_requested": patient.exams.exclude(requested_tests="").order_by("-examined_at").first(),
+            "last_requested": last_requested,
+            "result_lines": result_lines(last_requested.requested_tests) if last_requested else "",
             "next_booked": patient.followups.filter(scheduled_at__date__gt=timezone.localdate(),
                                                     status="SCHEDULED").order_by("scheduled_at").first(),
             "decision_surgery_url": _decision_surgery_url(patient, decision),
