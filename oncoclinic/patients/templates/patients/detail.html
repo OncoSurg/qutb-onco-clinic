@@ -238,6 +238,8 @@
       if (!text) return;
       const box = sheet.querySelector("[name=" + name + "]");
       box.value = box.value.trim() ? box.value.trim() + "\n\n" + text : text;
+      const folded = box.closest("details");  // a folded box (revisit sheet): show what went in
+      if (folded) folded.open = true;
     };
     // the template follows the diagnosis group (suggested, written only with «اكتب القالب»), and a
     // chosen template leads the history lists (phrase_picker.js)

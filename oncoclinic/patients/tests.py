@@ -1112,7 +1112,7 @@ class RevisitSheetTests(TestCase):
         self.assertNotContains(r, 'id="revisit-summary"')
 
     def test_revisit_opens_short_with_a_summary(self):
-        r = self.client.get(self.url)
+        r = self.client.get(self.url + "&new=1")
         self.assertTrue(r.context["revisit"])
         self.assertContains(r, 'id="revisit-summary"')
         self.assertContains(r, "سرطان الثدي")
@@ -1142,7 +1142,7 @@ class RevisitSheetTests(TestCase):
 
     def test_general_surgery_summary_has_no_oncology_lines(self):
         Patient.objects.filter(pk=self.p.pk).update(is_general_surgery=True)
-        r = self.client.get(self.url)
+        r = self.client.get(self.url + "&new=1")
         html = r.content.decode()
         summary = html[html.index('id="revisit-summary"'):]
         summary = summary[:summary.index("</section>")]
@@ -1175,7 +1175,7 @@ class RevisitSheetTests(TestCase):
         self.assertEqual(self.p.present_history, "كتلة بالثدي")
 
     def test_new_symptoms_field_only_in_revisit_mode(self):
-        self.assertContains(self.client.get(self.url), 'name="new_symptoms"')
+        self.assertContains(self.client.get(self.url + "&new=1"), 'name="new_symptoms"')
         self.assertNotContains(self.client.get(self.url + "&full=1"), 'name="new_symptoms"')
 
     def test_result_lines(self):
@@ -1184,7 +1184,7 @@ class RevisitSheetTests(TestCase):
         self.assertEqual(result_lines(" ،\n"), "")
 
     def test_revisit_has_trend_and_result_buttons_above_the_diagnosis(self):
-        html = self.client.get(self.url).content.decode()
+        html = self.client.get(self.url + "&new=1").content.decode()
         for word in ("تحسّن", "زي ما هو", "أسوأ"):
             self.assertIn(f'data-text="{word}"', html)
         self.assertIn('data-text="CBC: \nCEA: "', html)
@@ -1192,7 +1192,7 @@ class RevisitSheetTests(TestCase):
 
     def test_no_result_button_without_requested_tests(self):
         ClinicalExam.objects.update(requested_tests="")
-        self.assertNotContains(self.client.get(self.url), "نتايج الفحوصات")
+        self.assertNotContains(self.client.get(self.url + "&new=1"), "نتايج الفحوصات")
 
     def test_only_the_latest_previous_exam_is_open(self):
         for i in range(3):
@@ -1211,10 +1211,42 @@ class RevisitSheetTests(TestCase):
         seeded = set(HistoryPhrase.objects.filter(field="requested_tests").values_list("text", flat=True))
         self.assertTrue({"CBC", "CEA", "CA 15-3", "CA 19-9", "وظايف كبد", "وظايف كلى", "US", "CT", "MRI",
                          "Mammogram", "PET-CT"} <= seeded)
-        self.assertContains(self.client.get(self.url), 'data-field="requested_tests"')
+        self.assertContains(self.client.get(self.url + "&new=1"), 'data-field="requested_tests"')
 
     def test_requested_tests_are_learned(self):
         from .models import HistoryPhrase
         save = reverse("patients:exam-save", args=[self.p.pk])
         self.client.post(save, {"findings": "تحسّن", "present_history": "كتلة بالثدي", "requested_tests": "CBC، Bone scan"})
         self.assertEqual(HistoryPhrase.objects.get(field="requested_tests", text="CBC").uses, 1)
+
+    def test_template_picker_opens_a_folded_box_it_writes_into(self):
+        html = self.client.get(self.url + "&new=1").content.decode()
+        self.assertIn('box.closest("details")', html)
+
+    def test_result_button_never_offers_the_exams_own_tests(self):
+        save = reverse("patients:exam-save", args=[self.p.pk])
+        r = self.client.post(save, {"findings": "تحسّن", "present_history": "كتلة بالثدي",
+                                    "requested_tests": "MRI، Bone scan", "then": "stay"}, follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertIsNotNone(r.context["editing"])
+        # the exam just saved is being edited: the previous exam's tests (CBC، CEA) drive the button
+        self.assertContains(r, 'data-text="CBC: \nCEA: "')
+        self.assertNotContains(r, "MRI: ")
+        self.assertNotContains(r, "Bone scan: ")
+
+    def test_no_result_button_when_only_the_edited_exam_has_tests(self):
+        ClinicalExam.objects.all().delete()
+        e = ClinicalExam.objects.create(patient=self.p, doctor=self.doc, findings="a", requested_tests="MRI")
+        ClinicalExam.objects.create(patient=self.p, doctor=self.doc, findings="b",
+                                    examined_at=timezone.now() + timedelta(minutes=1))
+        r = self.client.get(self.url + f"&edit={e.pk}")  # older exam: nothing older asked for tests
+        self.assertIsNone(r.context["last_requested"])
+        self.assertNotContains(r, "نتايج الفحوصات")
+
+    def test_first_visit_saved_and_continued_reopens_the_full_sheet(self):
+        ClinicalExam.objects.all().delete()
+        save = reverse("patients:exam-save", args=[self.p.pk])
+        r = self.client.post(save, {"findings": "أول كشف", "present_history": "كتلة", "then": "stay"}, follow=True)
+        self.assertEqual(self.p.exams.count(), 1)
+        self.assertFalse(r.context["revisit"])
+        self.assertNotContains(r, 'id="revisit-summary"')

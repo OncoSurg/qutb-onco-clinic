@@ -299,10 +299,14 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
     }
     if tab == "exam":  # the sheet and what it shows are built only when it is the tab on screen
         exam_form = exam_form or ExamSheetForm(patient=patient, editing=_exam_to_edit(patient, request.GET))
-        # a revisit (the file already has an exam, also when reopening it to edit) opens the short sheet;
-        # «الورقة الكاملة» (?full=1) shows everything
-        revisit = not request.GET.get("full") and patient.exams.exists()
-        last_requested = patient.exams.exclude(requested_tests="").order_by("-examined_at").first()
+        # a revisit (the file has an exam other than the one on the sheet) opens the short sheet, so the
+        # first exam, new or reopened, is always the full sheet; «الورقة الكاملة» (?full=1) shows everything
+        editing = exam_form.editing
+        others = patient.exams.exclude(pk=editing.pk) if editing else patient.exams.all()
+        revisit = not request.GET.get("full") and others.exists()
+        # the tests the previous exam asked for: never the exam being edited, only older ones
+        earlier = others.filter(examined_at__lt=editing.examined_at) if editing else others
+        last_requested = earlier.exclude(requested_tests="").order_by("-examined_at").first()
         context.update({
             "exam_form": exam_form,
             "editing": exam_form.editing,
