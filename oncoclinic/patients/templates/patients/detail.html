@@ -119,14 +119,14 @@
         {% if last_requested %}<div>الفحوصات المطلوبة في الكشف السابق (<span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span>): {{ last_requested.requested_tests }}</div>{% endif %}
       </div>
       {% endif %}
-      {% if revisit %}<details class="when-line"{% if exam_form.errors %} open{% endif %}><summary>{% for v, l in exam_form.fields.visit_type.choices %}{% if v == exam_form.visit_type.value %}{{ l }}{% endif %}{% endfor %} · <span class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</span> ✎</summary>{% endif %}
+      {# date/type are rarely changed (today + the visit's type): one line on every sheet #}
+      <details class="when-line"{% if exam_form.errors %} open{% endif %}><summary>{% for v, l in exam_form.fields.visit_type.choices %}{% if v == exam_form.visit_type.value %}{{ l }}{% endif %}{% endfor %} · <span class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</span> ✎</summary>
       <div class="grid" style="margin-bottom:12px">
         {% include "_field.html" with field=exam_form.examined_on %}
         {% include "_field.html" with field=exam_form.visit_type %}
       </div>
-      {% if revisit %}</details>{% endif %}
+      </details>
       {% if not revisit %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
-      {% if not revisit %}{% include "patients/_previous_exams.html" %}{% endif %}
       {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التشخيص والمرحلة وعلاج الأورام</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
@@ -174,6 +174,8 @@
         </div>
       </details>
       {% if revisit %}</details>{% endif %}
+      {# full sheet: the diagnosis comes right after the findings, older exams below it #}
+      {% if not revisit %}<div style="margin-top:14px">{% include "patients/_previous_exams.html" %}</div>{% endif %}
     </fieldset>
 
     <fieldset id="decision">
@@ -187,7 +189,14 @@
         <div class="fold">{% include "_field.html" with field=exam_form.planned_procedure %}</div>
         <div class="fold">{% include "_field.html" with field=exam_form.decision_notes %}</div>
       </div>
-      <details class="onco" id="tumor-board" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if tumor_boards %}open{% endif %}>
+      {% if revisit %}<div style="margin-top:12px">{% include "_field.html" with field=exam_form.requested_tests %}</div>{% endif %}
+      <div class="fold-group" style="margin-top:12px">
+        {% if not revisit %}<div class="fold">{% include "_field.html" with field=exam_form.requested_tests %}</div>{% endif %}
+        {# the date decides: the hour has a default, so the pair folds while no date is picked #}
+        <div class="fold"><div class="grid">{% include "_field.html" with field=exam_form.next_visit_on %}{% include "_field.html" with field=exam_form.next_visit_at %}</div></div>
+      </div>
+      {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
+      <details class="onco" id="tumor-board" style="margin-top:12px" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if tumor_boards %}open{% endif %}>
         <summary>Tumor Board (MDT){% if tumor_boards %} · آخر قرار: {{ tumor_boards.0.get_plan_display }} <span class="num">{{ tumor_boards.0.meeting_date|date:"Y-m-d" }}</span>{% endif %}</summary>
         {% for tb in tumor_boards %}
           <div class="exam">
@@ -203,13 +212,6 @@
           {% include "_field.html" with field=exam_form.tb_attendees %}
         </div>
       </details>
-      {% if revisit %}<div style="margin-top:12px">{% include "_field.html" with field=exam_form.requested_tests %}</div>{% endif %}
-      <div class="fold-group" style="margin-top:12px">
-        {% if not revisit %}<div class="fold">{% include "_field.html" with field=exam_form.requested_tests %}</div>{% endif %}
-        {# the date decides: the hour has a default, so the pair folds while no date is picked #}
-        <div class="fold"><div class="grid">{% include "_field.html" with field=exam_form.next_visit_on %}{% include "_field.html" with field=exam_form.next_visit_at %}</div></div>
-      </div>
-      {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
     </fieldset>
     {# stays at the bottom of the screen while the sheet is in view #}
     <div class="actions save-bar">
