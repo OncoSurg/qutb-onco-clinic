@@ -1,4 +1,4 @@
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from urllib.parse import quote
 from urllib.parse import urlencode
@@ -33,27 +33,41 @@ UPCOMING_STATUSES = [
 ]
 
 
-SHOW = [("today", "مرضى اليوم"), ("date", "تاريخ معين…"), ("all", "كل المرضى")]
+SHOW = [("today", "مرضى اليوم"), ("date", "يوم معين…"), ("month", "شهر معين…"), ("all", "كل المرضى")]
+
+
+def parse_month(value, default):
+    """'2026-11' -> date(2026, 11, 1); anything else -> default."""
+    try:
+        year, month = (int(x) for x in (value or "").split("-"))
+        return date(year, month, 1)
+    except (TypeError, ValueError):
+        return default
 
 
 @role_required("patients.view")
 def patient_list(request):
     """Today's patients by default (a visit that day, or the file opened that day); the dropdown
-    shows a chosen date or everyone. A search always looks through all patients."""
+    shows a chosen day, a chosen month or everyone. A search always looks through all patients."""
     from followups.views import safe_date
     medical = request.user.can("patients.medical")
     q = request.GET.get("q", "").strip()
-    status = request.GET.get("status", "") if medical else ""
     show = request.GET.get("show", "today")
     show = show if show in dict(SHOW) else "today"
     today = timezone.localdate()
     day = (safe_date(request.GET.get("date")) if show == "date" else None) or today
+    month = parse_month(request.GET.get("month"), today.replace(day=1)) if show == "month" else today.replace(day=1)
 
     patients = Patient.objects.all()
     if show != "all" and not q:
-        seen = (FollowUp.objects.filter(scheduled_at__date=day)
+        if show == "month":  # a visit in that month, or the file opened in it
+            visits = Q(scheduled_at__year=month.year, scheduled_at__month=month.month)
+            opened = Q(registered_on__year=month.year, registered_on__month=month.month)
+        else:
+            visits, opened = Q(scheduled_at__date=day), Q(registered_on=day)
+        seen = (FollowUp.objects.filter(visits)
                 .exclude(status=FollowUp.VisitStatus.CANCELLED).values("patient_id"))
-        patients = patients.filter(Q(pk__in=seen) | Q(registered_on=day))
+        patients = patients.filter(Q(pk__in=seen) | opened)
     if q:
         match = (Q(full_name__icontains=q) | file_number_search(q) | Q(phone__icontains=q)
                  | Q(national_id__icontains=q))
@@ -61,8 +75,6 @@ def patient_list(request):
             match |= (Q(treating_oncologist__icontains=q) | Q(tumor_type__icontains=q)
                       | Q(tumor_location__icontains=q))
         patients = patients.filter(match)
-    if status:
-        patients = patients.filter(current_status=status)
     patients = patients.annotate(
         next_visit=Min(
             "followups__scheduled_at",
@@ -72,8 +84,9 @@ def patient_list(request):
 
     page = Paginator(patients, 25).get_page(request.GET.get("page"))
     rows = list(page)
-    filters = urlencode({k: v for k, v in {"q": q, "status": status, "show": show,
-                                           "date": day.isoformat() if show == "date" else ""}.items() if v})
+    filters = urlencode({k: v for k, v in {"q": q, "show": show,
+                                           "date": day.isoformat() if show == "date" else "",
+                                           "month": month.strftime("%Y-%m") if show == "month" else ""}.items() if v})
     return render(request, "patients/list.html", {
         "page": page,
         # rarely filled columns appear only when a patient on this page has something in them
@@ -81,9 +94,7 @@ def patient_list(request):
                          or p.radiotherapy_given for p in rows),
         "show_next": any(p.next_visit for p in rows),
         "q": q,
-        "status": status,
-        "show": show, "shows": SHOW, "day": day, "today": today,
-        "statuses": Patient.Status.choices,
+        "show": show, "shows": SHOW, "day": day, "today": today, "month": month,
         "filters": filters,
         "total": Patient.objects.count(),
     })

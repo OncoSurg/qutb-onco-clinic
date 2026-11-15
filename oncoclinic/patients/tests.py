@@ -811,6 +811,15 @@ class PatientListShowTests(TestCase):
         self.assertEqual(len(names(self.client.get(url, {"show": "all"}))), 3)
         self.assertEqual(names(self.client.get(url, {"show": "date", "date": "2025-03-09"})), ["مريض يوم تاني"])
         self.assertEqual(names(self.client.get(url, {"q": "يوم تاني"})), ["مريض يوم تاني"])   # search: all
+        # a chosen month: a visit in it, or the file opened in it
+        self.assertEqual(names(self.client.get(url, {"show": "month", "month": "2025-03"})), ["مريض يوم تاني"])
+        self.assertEqual(names(self.client.get(url, {"show": "month", "month": "2025-01"})), ["مريض قديم جاي النهارده"])
+        this_month = timezone.localdate().strftime("%Y-%m")
+        self.assertEqual(set(names(self.client.get(url, {"show": "month", "month": this_month}))),
+                         {"مريض اتسجل النهارده", "مريض قديم جاي النهارده"})
+        bad = self.client.get(url, {"show": "month", "month": "junk"})     # falls back to this month
+        self.assertEqual(bad.context["month"], timezone.localdate().replace(day=1))
+        self.assertNotContains(self.client.get(url), 'name="status"')       # no status filter any more
 
 
 class CodeReviewFixesTests(TestCase):

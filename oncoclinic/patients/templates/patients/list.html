@@ -6,6 +6,7 @@
     <h1>المرضى</h1>
     <p>{% if q %}البحث في كل المرضى · {{ page.paginator.count }} نتيجة
        {% elif show == "all" %}كل المرضى · {{ page.paginator.count }} مريض
+       {% elif show == "month" %}مرضى شهر {{ month|date:"F Y" }} · {{ page.paginator.count }} مريض
        {% elif day == today %}مرضى اليوم ({{ today|date:"l j F" }}) · {{ page.paginator.count }} مريض
        {% else %}مرضى يوم {{ day|date:"l j F Y" }} · {{ page.paginator.count }} مريض{% endif %}
        <span class="muted">· {{ total }} ملف في العيادة</span>
@@ -21,24 +22,20 @@
   </select>
   <input type="date" name="date" id="show-date" value="{{ day|date:'Y-m-d' }}" aria-label="التاريخ" style="width:auto"
          {% if show != "date" %}hidden disabled{% endif %} onchange="this.form.submit()">
-  {% if can.patients_medical %}
-  <select name="status" aria-label="الحالة" onchange="this.form.submit()">
-    <option value="">كل الحالات</option>
-    {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  {% endif %}
+  <input type="month" name="month" id="show-month" value="{{ month|date:'Y-m' }}" aria-label="الشهر" style="width:auto"
+         {% if show != "month" %}hidden disabled{% endif %} onchange="this.form.submit()">
   <button class="btn" type="submit">بحث</button>
-  {% if q or status or show != "today" %}<a href="{% url 'patients:list' %}">مرضى اليوم</a>{% endif %}
+  {% if q or show != "today" %}<a href="{% url 'patients:list' %}">مرضى اليوم</a>{% endif %}
 </form>
 <script>
-/* «تاريخ معين…» shows the calendar (choosing a day loads it); the other choices load at once */
+/* «يوم معين…» / «شهر معين…» show their picker (choosing a day / month loads it); the other choices load at once */
 function pickShow(select) {
-  var day = document.getElementById("show-date");
-  if (select.value === "date") {
-    day.hidden = day.disabled = false;
-    if (day.showPicker) { try { day.showPicker(); } catch (e) { day.focus(); } } else { day.focus(); }
+  var pickers = {date: document.getElementById("show-date"), month: document.getElementById("show-month")};
+  var picker = pickers[select.value];
+  for (var key in pickers) { pickers[key].hidden = pickers[key].disabled = pickers[key] !== picker; }
+  if (picker) {
+    if (picker.showPicker) { try { picker.showPicker(); } catch (e) { picker.focus(); } } else { picker.focus(); }
   } else {
-    day.hidden = day.disabled = true;
     select.form.submit();
   }
 }
@@ -74,7 +71,7 @@ function pickShow(select) {
           {% if can.followups_view and show_next %}<td>{% if p.next_visit %}<span class="num">{{ p.next_visit|date:"Y-m-d H:i" }}</span>{% else %}<span class="muted">لا يوجد</span>{% endif %}</td>{% endif %}
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="empty">{% if q or status %}لا يوجد مريض مطابق للبحث.{% elif show == "all" %}لم يُسجَّل أي مريض بعد.{% else %}مفيش مرضى {% if day == today %}النهارده{% else %}في اليوم ده{% endif %}. <a href="?show=all">عرض كل المرضى</a>{% endif %}</td></tr>
+        <tr><td colspan="9" class="empty">{% if q %}لا يوجد مريض مطابق للبحث.{% elif show == "all" %}لم يُسجَّل أي مريض بعد.{% else %}مفيش مرضى {% if show == "month" %}في الشهر ده{% elif day == today %}النهارده{% else %}في اليوم ده{% endif %}. <a href="?show=all">عرض كل المرضى</a>{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
