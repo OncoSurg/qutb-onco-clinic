@@ -1283,3 +1283,32 @@ class RevisitSheetTests(TestCase):
         self.assertEqual(self.p.exams.count(), 1)
         self.assertFalse(r.context["revisit"])
         self.assertNotContains(r, 'id="revisit-summary"')
+
+
+class NewExamTemplateTests(TestCase):
+    """«＋ أخرى: قالب جديد…» on the exam sheet saves a template the doctor can pick at once."""
+
+    def test_doctor_adds_a_template_reception_cannot(self):
+        from clinical.models import ExamTemplate
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        p = make_patient(1)
+        url = reverse("patients:template-add")
+        self.client.force_login(doctor)
+        sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"})
+        self.assertContains(sheet, "＋ أخرى: قالب جديد…")
+        data = {"name": "  كشف  دوالي الخصية ", "category": "HERNIA", "history": "تورم بالخصية …",
+                "findings": "دوالي درجة …"}
+        made = self.client.post(url, data).json()
+        tpl = ExamTemplate.objects.get(pk=made["id"])
+        self.assertEqual((tpl.name, tpl.category, tpl.findings_text, tpl.is_active),
+                         ("كشف دوالي الخصية", "HERNIA", "دوالي درجة …", True))
+        self.assertTrue(made["gs"])
+        self.assertContains(self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}),
+                            "كشف دوالي الخصية")
+        self.assertEqual(self.client.post(url, data).status_code, 400)               # same name
+        self.assertEqual(self.client.post(url, {"name": "فاضي"}).status_code, 400)   # no text
+        bad = self.client.post(url, {**data, "name": "قالب تاني", "category": "junk"}).json()
+        self.assertEqual(bad["category"], "OTHER")
+        self.client.force_login(reception)
+        self.assertEqual(self.client.post(url, {**data, "name": "من الاستقبال"}).status_code, 403)

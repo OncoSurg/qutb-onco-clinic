@@ -90,9 +90,24 @@
         <optgroup label="أورام ومتابعة">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
         <optgroup label="جراحة عامة">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
         {% endif %}
+        <option value="new">＋ أخرى: قالب جديد…</option>
       </select>
       <button class="btn sm" type="button" id="tpl-apply">اكتب القالب</button>
       <span class="muted" style="font-size:12.5px">يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)</span>
+    </div>
+    {# «أخرى»: a new template, starting from what is already written on the sheet; fields have no name so the sheet never saves them #}
+    <div class="panel tpl-new" id="tpl-new" hidden data-url="{% url 'patients:template-add' %}" style="padding:12px 16px">
+      <div class="grid">
+        <div class="field"><label for="tpl-new-name">اسم القالب الجديد</label><input id="tpl-new-name" maxlength="100" placeholder="مثال: كشف دوالي الخصية"></div>
+        <div class="field"><label for="tpl-new-cat">المجموعة</label><select id="tpl-new-cat"></select></div>
+      </div>
+      <div class="field"><label for="tpl-new-history">نص التاريخ المرضي</label><textarea id="tpl-new-history" rows="3"></textarea></div>
+      <div class="field"><label for="tpl-new-findings">نص الفحص السريري</label><textarea id="tpl-new-findings" rows="3"></textarea></div>
+      <div class="toolbar">
+        <button class="btn sm primary" type="button" id="tpl-new-save">حفظ القالب</button>
+        <button class="btn sm" type="button" id="tpl-new-cancel">إلغاء</button>
+        <span class="muted" style="font-size:12.5px">بدأناه من المكتوب في الورقة: امسح تفاصيل المريض وسيب النقاط (…) للي بيتغيّر</span>
+      </div>
     </div>
     {% endif %}
     {% if revisit %}{% include "patients/_previous_exams.html" %}{% endif %}
@@ -263,7 +278,39 @@
     document.addEventListener("sheet:category", (e) => {
       if (e.detail.from === "diagnosis") { pick.value = ""; suggest(e.detail.code); }
     });
+    // «＋ أخرى: قالب جديد…»: a box to name and save a new template (patients:template-add)
+    const box = document.getElementById("tpl-new");
+    const field = (id) => document.getElementById("tpl-new-" + id);
+    const labels = JSON.parse(document.getElementById("category-labels").textContent);
+    Object.entries(labels).forEach(([code, label]) => field("cat").add(new Option(label, code)));
+    const openNew = () => {
+      field("cat").value = sheet.dataset.category || "OTHER";
+      field("history").value = sheet.querySelector("[name=present_history]").value.trim();
+      field("findings").value = sheet.querySelector("[name=findings]").value.trim();
+      box.hidden = false;
+      field("name").focus();
+    };
+    const closeNew = () => { box.hidden = true; if (pick.value === "new") pick.value = ""; };
+    field("cancel").addEventListener("click", closeNew);
+    field("save").addEventListener("click", () => {
+      const body = new FormData();
+      ["name", "history", "findings"].forEach(k => body.append(k, field(k).value));
+      body.append("category", field("cat").value);
+      const token = sheet.querySelector("[name=csrfmiddlewaretoken]");
+      fetch(box.dataset.url, { method: "POST", body, credentials: "same-origin",
+                               headers: { "X-CSRFToken": token ? token.value : "" } })
+        .then(r => r.json()).then(tpl => {
+          if (!tpl.id) { window.alert(tpl.error || "ماتحفظش القالب"); return; }
+          templates.push(tpl);
+          const group = [...pick.querySelectorAll("optgroup")].find(g => g.label === (tpl.gs ? "جراحة عامة" : "أورام ومتابعة"));
+          (group || pick).appendChild(new Option(tpl.name, tpl.id));
+          pick.value = String(tpl.id);
+          box.hidden = true;
+        }).catch(() => window.alert("ماتحفظش القالب، جرّب تاني"));
+    });
     pick.addEventListener("change", () => {
+      if (pick.value === "new") { openNew(); return; }
+      box.hidden = true;
       const tpl = templates.find(item => String(item.id) === pick.value);
       if (tpl && tpl.category) document.dispatchEvent(new CustomEvent("sheet:category", { detail: { code: tpl.category, from: "template" } }));
     });

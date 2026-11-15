@@ -13,6 +13,7 @@ urlpatterns = [
     path("duplicates/", views.duplicates, name="duplicates"),
     path("lists/", views.lists, name="lists"),
     path("lists/phrase/", views.phrase_add, name="phrase-add"),
+    path("lists/template/", views.template_add, name="template-add"),
     path("<int:pk>/attachments/", views.attachment_upload, name="attachment-upload"),
     path("<int:pk>/exam/", views.exam_save, name="exam-save"),
 ]

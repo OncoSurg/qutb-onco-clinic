@@ -435,17 +435,39 @@ def _decision_surgery_url(patient, decision):
     return reverse("surgeries:create") + "?" + urlencode(params)
 
 
+def _template_data(tpl):
+    """One template for the sheet, flagged general surgery (gs) by group. The skin group is mixed:
+    its general-surgery templates are the ones ordered from 100 on (clinical migration 0004)."""
+    return {"id": tpl.pk, "name": tpl.name, "history": tpl.history_text, "findings": tpl.findings_text,
+            "category": tpl.category,
+            "gs": tpl.category in Diagnosis.GENERAL_SURGERY_CATEGORIES
+            or (tpl.category == Diagnosis.Category.SKIN_SOFT and tpl.sort_order >= 100)}
+
+
 def _exam_templates():
-    """Active templates, flagged general surgery (gs) by group; the sheet shows them in two groups.
-    The skin group is mixed: its general-surgery templates are the ones ordered from 100 on
-    (clinical migration 0004), the oncology ones come first."""
-    return [
-        {"id": tpl.pk, "name": tpl.name, "history": tpl.history_text, "findings": tpl.findings_text,
-         "category": tpl.category,
-         "gs": tpl.category in Diagnosis.GENERAL_SURGERY_CATEGORIES
-         or (tpl.category == Diagnosis.Category.SKIN_SOFT and tpl.sort_order >= 100)}
-        for tpl in ExamTemplate.objects.filter(is_active=True)
-    ]
+    """Active templates; the sheet shows them in two groups (general surgery / oncology)."""
+    return [_template_data(tpl) for tpl in ExamTemplate.objects.filter(is_active=True)]
+
+
+@role_required("patients.clinical")
+@require_POST
+def template_add(request):
+    """«＋ أخرى: قالب جديد…» on the exam sheet: a new exam template, listed at once (JSON)."""
+    from django.http import JsonResponse
+    name = " ".join(request.POST.get("name", "").split())[:100]
+    history = request.POST.get("history", "").strip()
+    findings = request.POST.get("findings", "").strip()
+    if len(name) < 2:
+        return JsonResponse({"error": "اكتب اسم القالب"}, status=400)
+    if not (history or findings):
+        return JsonResponse({"error": "اكتب نص التاريخ المرضي أو الفحص"}, status=400)
+    if ExamTemplate.objects.filter(name=name).exists():
+        return JsonResponse({"error": "فيه قالب بالاسم ده، اختار اسم تاني"}, status=400)
+    category = request.POST.get("category", "")
+    category = category if category in Diagnosis.Category.values else Diagnosis.Category.OTHER
+    tpl = ExamTemplate.objects.create(name=name, category=category, history_text=history,
+                                      findings_text=findings, sort_order=200)
+    return JsonResponse(_template_data(tpl))
 
 
 def _whatsapp_request_url(patient):
