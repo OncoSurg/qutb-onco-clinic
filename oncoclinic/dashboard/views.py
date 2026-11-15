@@ -73,15 +73,20 @@ def home(request):
         )
 
     if view == "day" and day == today:
-        context["upcoming_surgeries"] = (Surgery.objects.filter(date__gte=now)
-                                         .select_related("patient", "surgery_type", "lead_surgeon").order_by("date")[:10])
+        # Side boxes and the open-invoices table show only when they have something in them,
+        # so on a normal day the patient list gets the whole width.
+        if user.can("surgeries.view"):
+            context["upcoming_surgeries"] = list(
+                Surgery.objects.filter(date__gte=now)
+                .select_related("patient", "surgery_type", "lead_surgeon").order_by("date")[:10])
         if user.can("followups.book"):
             tomorrow = FollowUp.objects.filter(scheduled_at__date=today + timedelta(days=1), status=Status.SCHEDULED)
             context["reminders_total"] = tomorrow.count()
             context["reminders_pending"] = tomorrow.filter(reminder_sent=False).count()
+        context["show_side"] = bool(context.get("upcoming_surgeries") or context.get("reminders_total"))
         if user.can("billing.view"):
             open_qs = with_totals(Invoice.objects.exclude(payment_status=Invoice.PaymentStatus.PAID))
-            context["open_invoices"] = open_qs.select_related("patient").order_by("-created_at")[:10]
+            context["open_invoices"] = list(open_qs.select_related("patient").order_by("-created_at")[:10])
         if user.can("billing.finance"):
             # money actually collected today (payments), not invoices issued today
             context["today_revenue"] = Payment.objects.filter(paid_at__date=today).aggregate(s=Sum("amount"))["s"] or 0
