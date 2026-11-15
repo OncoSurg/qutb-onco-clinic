@@ -8,18 +8,19 @@
        {% elif show == "all" %}كل المرضى · {{ page.paginator.count }} مريض
        {% elif day == today %}مرضى اليوم ({{ today|date:"l j F" }}) · {{ page.paginator.count }} مريض
        {% else %}مرضى يوم {{ day|date:"l j F Y" }} · {{ page.paginator.count }} مريض{% endif %}
-       <span class="muted">· {{ total }} ملف في العيادة</span></p>
+       <span class="muted">· {{ total }} ملف في العيادة</span>
+       {% if can.patients_clinical %}<span class="muted">· <a href="{% url 'patients:duplicates' %}">ملفات ممكن تكون مكررة</a></span>{% endif %}</p>
   </div>
-  {% if can.patients_edit %}<div class="actions">{% if can.patients_clinical %}<a class="btn" href="{% url 'patients:duplicates' %}">ملفات ممكن تكون مكررة</a>{% endif %}<a class="btn primary" href="{% url 'patients:create' %}">تسجيل مريض جديد</a></div>{% endif %}
+  {% if can.patients_edit %}<div class="actions"><a class="btn primary" href="{% url 'patients:create' %}">تسجيل مريض جديد</a></div>{% endif %}
 </div>
 
 <form method="get" class="toolbar">
+  <input type="search" style="flex:1 1 280px" name="q" value="{{ q }}" placeholder="بحث في كل المرضى: الاسم، رقم الملف، التليفون، الرقم القومي{% if can.patients_medical %}، التشخيص، طبيب الأورام{% endif %}" aria-label="بحث عن مريض" autofocus>
   <select name="show" id="show" aria-label="عرض" onchange="pickShow(this)">
     {% for value, label in shows %}<option value="{{ value }}"{% if value == show %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
   <input type="date" name="date" id="show-date" value="{{ day|date:'Y-m-d' }}" aria-label="التاريخ" style="width:auto"
          {% if show != "date" %}hidden disabled{% endif %} onchange="this.form.submit()">
-  <input type="search" name="q" value="{{ q }}" placeholder="بحث في كل المرضى: الاسم، رقم الملف، التليفون، الرقم القومي{% if can.patients_medical %}، التشخيص، طبيب الأورام{% endif %}" aria-label="بحث عن مريض" autofocus>
   {% if can.patients_medical %}
   <select name="status" aria-label="الحالة" onchange="this.form.submit()">
     <option value="">كل الحالات</option>
@@ -48,8 +49,8 @@ function pickShow(select) {
     <table>
       <thead><tr>
         <th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>السن</th>
-        {% if can.patients_medical %}<th>التشخيص · المرحلة</th><th>طبيب الأورام المعالج</th><th>العلاج المُعطى</th><th>الحالة</th>{% endif %}
-        {% if can.followups_view %}<th>الموعد القادم</th>{% endif %}
+        {% if can.patients_medical %}<th>التشخيص · المرحلة</th><th>الحالة</th>{% if show_onco %}<th>طبيب الأورام المعالج</th><th>العلاج المُعطى</th>{% endif %}{% endif %}
+        {% if can.followups_view and show_next %}<th>الموعد القادم</th>{% endif %}
       </tr></thead>
       <tbody>
       {% for p in page %}
@@ -60,15 +61,17 @@ function pickShow(select) {
           <td class="num">{{ p.age|default_if_none:"—" }} · {{ p.get_gender_display }}</td>
           {% if can.patients_medical %}
           <td>{{ p.tumor_type|default:"—" }}{% if p.tumor_stage %}<div class="muted">{{ p.tumor_stage }}</div>{% endif %}</td>
+          <td><span class="chip {{ p.current_status }}">{{ p.get_current_status_display }}</span></td>
+          {% if show_onco %}
           <td>{{ p.treating_oncologist|default:"—" }}{% if p.treating_center %}<div class="muted">{{ p.treating_center }}</div>{% endif %}</td>
           <td>
             {% if p.chemotherapy_given %}<span class="chip accent">كيماوي</span>{% endif %}
             {% if p.radiotherapy_given %}<span class="chip warn">إشعاعي</span>{% endif %}
             {% if not p.chemotherapy_given and not p.radiotherapy_given %}<span class="muted">لا يوجد</span>{% endif %}
           </td>
-          <td><span class="chip {{ p.current_status }}">{{ p.get_current_status_display }}</span></td>
           {% endif %}
-          {% if can.followups_view %}<td>{% if p.next_visit %}<span class="num">{{ p.next_visit|date:"Y-m-d H:i" }}</span>{% else %}<span class="muted">لا يوجد</span>{% endif %}</td>{% endif %}
+          {% endif %}
+          {% if can.followups_view and show_next %}<td>{% if p.next_visit %}<span class="num">{{ p.next_visit|date:"Y-m-d H:i" }}</span>{% else %}<span class="muted">لا يوجد</span>{% endif %}</td>{% endif %}
         </tr>
       {% empty %}
         <tr><td colspan="9" class="empty">{% if q or status %}لا يوجد مريض مطابق للبحث.{% elif show == "all" %}لم يُسجَّل أي مريض بعد.{% else %}مفيش مرضى {% if day == today %}النهارده{% else %}في اليوم ده{% endif %}. <a href="?show=all">عرض كل المرضى</a>{% endif %}</td></tr>

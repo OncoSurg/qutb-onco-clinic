@@ -71,10 +71,15 @@ def patient_list(request):
     ).order_by("-created_at", "-pk")  # the aggregate drops Meta.ordering: pages need a stable order
 
     page = Paginator(patients, 25).get_page(request.GET.get("page"))
+    rows = list(page)
     filters = urlencode({k: v for k, v in {"q": q, "status": status, "show": show,
                                            "date": day.isoformat() if show == "date" else ""}.items() if v})
     return render(request, "patients/list.html", {
         "page": page,
+        # rarely filled columns appear only when a patient on this page has something in them
+        "show_onco": any(p.treating_oncologist or p.treating_center or p.chemotherapy_given
+                         or p.radiotherapy_given for p in rows),
+        "show_next": any(p.next_visit for p in rows),
         "q": q,
         "status": status,
         "show": show, "shows": SHOW, "day": day, "today": today,
