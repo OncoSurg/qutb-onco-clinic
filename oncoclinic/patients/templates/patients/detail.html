@@ -16,11 +16,19 @@
     </div>
   </div>
   <div class="actions">
-    {% if can.patients_edit %}<a class="btn" href="{% url 'patients:update' patient.pk %}">تعديل البيانات</a>{% endif %}
-    {% if can.patients_clinical %}<a class="btn" href="{% url 'patients:merge' patient.pk %}" title="لو الملف ده مكرر لنفس المريض">دمج مع ملف تاني</a>{% endif %}
+    {# Most used first; rare actions (other-charges invoice, merge) in «المزيد». #}
     {% if can.patients_edit %}<a class="btn primary" href="{% url 'patients:visit' patient.pk %}" title="المريض جه تاني: زيارة في نفس الملف ونفس الرقم مع التحاليل والأشعات الجديدة">زيارة جديدة (كشف / إعادة)</a>{% endif %}
     {% if can.followups_book %}<a class="btn" href="{% url 'followups:create' %}?patient={{ patient.pk }}">حجز موعد</a>{% endif %}
-    {% if can.billing_create %}<a class="btn" href="{% url 'billing:create' %}?patient={{ patient.pk }}">فاتورة جديدة</a>{% endif %}
+    {% if can.patients_edit %}<a class="btn" href="{% url 'patients:update' patient.pk %}">تعديل البيانات</a>{% endif %}
+    {% if can.billing_create or can.patients_clinical %}
+    <details class="more">
+      <summary class="btn">المزيد ▾</summary>
+      <div class="more-menu">
+        {% if can.billing_create %}<a href="{% url 'billing:create' %}?patient={{ patient.pk }}" title="رسوم الكشف بتتحصّل من صف الزيارة؛ دي لأي مصاريف تانية">فاتورة جديدة (مصاريف أخرى)</a>{% endif %}
+        {% if can.patients_clinical %}<a href="{% url 'patients:merge' patient.pk %}" title="لو الملف ده مكرر لنفس المريض">دمج مع ملف تاني</a>{% endif %}
+      </div>
+    </details>
+    {% endif %}
   </div>
 </div>
 

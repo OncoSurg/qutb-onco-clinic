@@ -41,6 +41,18 @@ h1{font-size:26px} h2{font-size:18px} h3{font-size:15px}
 .top nav a{text-decoration:none;color:var(--muted);padding:7px 14px;border-radius:8px;font-weight:500}
 .top nav a:hover{background:var(--surface-2);color:var(--ink)}
 .top nav a.on{background:var(--accent-soft);color:var(--accent)}
+.more{position:relative}
+nav .more>summary{list-style:none;cursor:pointer;color:var(--muted);padding:7px 14px;border-radius:8px;font-weight:500}
+nav .more>summary::-webkit-details-marker{display:none}
+nav .more>summary:hover,nav .more[open]>summary{background:var(--surface-2);color:var(--ink)}
+.more>summary{list-style:none}.more>summary::-webkit-details-marker{display:none}
+.actions .more-menu a{text-decoration:none;color:var(--ink);padding:7px 12px;border-radius:8px}
+.actions .more-menu a:hover{background:var(--surface-2)}
+.actions .more-menu{inset-inline-start:auto;inset-inline-end:0}
+nav .more>summary.on{background:var(--accent-soft);color:var(--accent)}
+.more-menu{position:absolute;inset-inline-start:0;top:calc(100% + 4px);z-index:50;min-width:200px;display:flex;flex-direction:column;gap:2px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow)}
+.more-menu a{white-space:nowrap}
+@media (max-width:600px){.more-menu{inset-inline-start:auto;inset-inline-end:0}}
 .who{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
 .who form{margin:0}
 
@@ -383,20 +395,29 @@ td.match .file-pick{margin-top:4px;font-size:13px;max-width:200px;padding:4px 8p
     <span><b>عيادة قطب للأورام</b><small>Qutb Onco Clinic</small></span>
   </a>
   {% if user.is_authenticated %}
-  {% with ns=request.resolver_match.namespace %}
+  {% with ns=request.resolver_match.namespace un=request.resolver_match.url_name %}
+  {# Most used first; rarely used pages live in «المزيد». The accountant's main page (الحسابات) stays in the bar. #}
   <nav>
-    <a href="{% url 'dashboard-home' %}" {% if request.resolver_match.url_name == 'dashboard-home' or ns == 'followups' %}class="on"{% endif %}>{% if can.followups_view %}اليوم والمواعيد{% else %}لوحة التحكم{% endif %}</a>
-    <a href="{% url 'patients:list' %}" {% if ns == 'patients' %}class="on"{% endif %}>المرضى</a>
+    <a href="{% url 'dashboard-home' %}" {% if un == 'dashboard-home' or ns == 'followups' %}class="on"{% endif %}>{% if can.followups_view %}اليوم والمواعيد{% else %}لوحة التحكم{% endif %}</a>
+    <a href="{% url 'patients:list' %}" {% if ns == 'patients' and un != 'lists' %}class="on"{% endif %}>المرضى</a>
+    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and un not in finance_pages %}class="on"{% endif %}>الفواتير</a>{% endif %}
     {% if can.surgeries_view %}<a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>{% endif %}
-    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and request.resolver_match.url_name not in finance_pages %}class="on"{% endif %}>الفواتير</a>{% endif %}
-    {% if can.stats_view %}<a href="{% url 'statistics' %}" {% if request.resolver_match.url_name == 'statistics' %}class="on"{% endif %}>الإحصائيات</a>{% endif %}
-    {% if can.billing_finance %}<a href="{% url 'billing:report' %}" {% if request.resolver_match.url_name in finance_pages %}class="on"{% endif %}>الحسابات</a>{% endif %}
-    {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
+    {% if can.billing_finance and not can.patients_clinical %}<a href="{% url 'billing:report' %}" {% if un in finance_pages %}class="on"{% endif %}>الحسابات</a>{% endif %}
+    {% if can.stats_view or can.patients_clinical or user.is_staff %}
+    <details class="more">
+      <summary {% if un == 'statistics' or un == 'lists' and ns == 'patients' or un in finance_pages and can.patients_clinical %}class="on"{% endif %}>المزيد ▾</summary>
+      <div class="more-menu">
+        {% if can.stats_view %}<a href="{% url 'statistics' %}" {% if un == 'statistics' %}class="on"{% endif %}>الإحصائيات</a>{% endif %}
+        {% if can.billing_finance and can.patients_clinical %}<a href="{% url 'billing:report' %}" {% if un in finance_pages %}class="on"{% endif %}>الحسابات</a>{% endif %}
+        {% if can.patients_clinical %}<a href="{% url 'patients:lists' %}" {% if ns == 'patients' and un == 'lists' %}class="on"{% endif %}>قوائمي (التشخيصات والعبارات)</a>{% endif %}
+        {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
+      </div>
+    </details>
+    {% endif %}
   </nav>
   {% endwith %}
   <div class="who">
     <span>{{ user|person }} · {{ user.get_role_display }}</span>
-    {% if can.patients_clinical %}<a href="{% url 'patients:lists' %}">قوائمي</a>{% endif %}
     <a href="{% url 'password_change' %}">تغيير كلمة المرور</a>
     <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">تسجيل الخروج</button></form>
   </div>
@@ -414,5 +435,14 @@ td.match .file-pick{margin-top:4px;font-size:13px;max-width:200px;padding:4px 8p
 <script src="{% static 'patients/phrase_picker.js' %}" defer></script>
 <script src="{% static 'patients/fold.js' %}" defer></script>
 <script src="{% static 'patients/revisit.js' %}" defer></script>
+<script>
+// «المزيد» menus close on an outside click or Escape.
+document.addEventListener('click', e => {
+  document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('details.more[open]').forEach(d => { d.open = false; });
+});
+</script>
 </body>
 </html>
