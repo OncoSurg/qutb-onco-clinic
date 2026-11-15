@@ -309,6 +309,9 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
         "pathology_reports": patient.attachments.filter(attachment_type="PATHOLOGY").order_by("-uploaded_at"),
         "whatsapp_request_url": _whatsapp_request_url(patient),
         "next_visit": next_visit,
+        # «✎ تعديل آخر كشف» in the header: corrects that exam in place (no new visit, same date)
+        "latest_exam": patient.exams.order_by("-examined_at").first()
+        if request.user.can("patients.clinical") else None,
         "outstanding": (
             sum((inv.remaining for inv in invoices), Decimal("0")) if request.user.can("billing.view") else 0
         ),
@@ -408,6 +411,11 @@ def _exam_to_edit(patient, params):
         return patient.exams.filter(pk=wanted).first()
     if params.get("new") == "1":
         return None
+    visit = params.get("visit", "")  # «✎ تعديل الكشف» on a done visit of the day list
+    if visit.isdigit():
+        exam = patient.exams.filter(visit_id=visit).first()
+        if exam:
+            return exam
     today = patient.followups.filter(scheduled_at__date=timezone.localdate()).exclude(
         status__in=[FollowUp.VisitStatus.CANCELLED, FollowUp.VisitStatus.NO_SHOW]).order_by("scheduled_at").first()
     if today:

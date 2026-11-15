@@ -466,6 +466,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         super().__init__(*args, **kwargs)
         self.patient = patient
         self.editing = editing
+        if editing:  # a correction never moves the exam: its date is shown but can't be changed
+            self.fields["examined_on"].disabled = True
+            self.fields["examined_on"].help_text = "تعديل فقط: تاريخ الكشف ثابت"
         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             self.fields[name] = Patient._meta.get_field(name).formfield(required=False)
         for name in HISTORY_FIELDS:  # step 1 with the complaint: free text + learning dropdown

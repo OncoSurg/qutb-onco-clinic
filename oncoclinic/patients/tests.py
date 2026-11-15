@@ -1039,6 +1039,30 @@ class OldPatientNewVisitTests(TestCase):
         new = self.client.get(reverse("patients:detail", args=[self.old.pk]) + "?tab=exam&new=1").content.decode()
         self.assertIn('name="edit" value=""', new)
 
+    def test_edit_only_keeps_the_date_and_has_its_own_buttons(self):
+        """«تعديل فقط»: the date can't be moved while editing (a posted date is ignored); the
+        header's «✎ تعديل آخر كشف» and a done visit's «✎ تعديل الكشف» open that exam."""
+        from followups.models import FollowUp
+        self.client.force_login(self.doctor)
+        sheet = {"examined_on": "2025-03-01", "visit_type": "EXAM", "findings": "كتلة",
+                 "current_status": "UNDER_EVALUATION"}
+        self.client.post(reverse("patients:exam-save", args=[self.old.pk]), sheet)
+        exam = self.old.exams.get()
+        detail = reverse("patients:detail", args=[self.old.pk])
+        self.assertContains(self.client.get(detail), f"?tab=exam&amp;edit={exam.pk}")
+        self.assertContains(self.client.get(detail + f"?tab=exam&edit={exam.pk}"), "تعديل فقط: تاريخ الكشف ثابت")
+        self.client.post(reverse("patients:exam-save", args=[self.old.pk]),
+                         {**sheet, "examined_on": "2025-04-10", "findings": "كتلة + إضافة", "edit": exam.pk})
+        exam.refresh_from_db()
+        self.assertEqual((exam.findings, exam.examined_at.date()), ("كتلة + إضافة", date(2025, 3, 1)))
+        self.assertEqual(self.old.exams.count(), 1)
+        # a done visit on the day list opens its own exam, even when it isn't the latest
+        page = self.client.get(detail + f"?tab=exam&visit={exam.visit_id}").content.decode()
+        self.assertIn(f'name="edit" value="{exam.pk}"', page)
+        self.assertEqual(FollowUp.objects.get(pk=exam.visit_id).status, "COMPLETED")
+        day = self.client.get(reverse("dashboard-home"), {"date": "2025-03-01"}).content.decode()
+        self.assertIn(f"?tab=exam&amp;visit={exam.visit_id}", day)
+
     def test_saving_twice_on_the_visit_day_keeps_one_exam(self):
         self.client.force_login(self.reception)
         self.client.post(reverse("patients:visit", args=[self.old.pk]), {"first_visit": "REVISIT"})

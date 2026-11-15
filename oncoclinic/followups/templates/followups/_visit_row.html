@@ -7,6 +7,7 @@
       {% if f.patient.complaint_area %}<span class="chip">{{ f.patient.get_complaint_area_display }}</span>{% endif %}
       {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
       {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}
+      {% if f.status == 'COMPLETED' and can.patients_clinical %}<a href="{% url 'patients:detail' f.patient_id %}?tab=exam&amp;visit={{ f.pk }}" title="إضافة أو تصحيح من غير زيارة جديدة ومن غير ما التاريخ يتغيّر">✎ تعديل الكشف</a>{% endif %}
       {% if can.billing_create %}
         {% if f.fee_charged %}<span class="chip ok">الكشف اتحصّل</span>
         {% elif f.fee_price and not f.is_past and f.status != 'SCHEDULED' and f.status != 'CANCELLED' and f.status != 'NO_SHOW' %}

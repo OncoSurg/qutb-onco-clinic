@@ -18,6 +18,7 @@
   <div class="actions">
     {# Most used first; rare actions (other-charges invoice, merge) in «المزيد». #}
     {% if can.patients_edit %}<a class="btn primary" href="{% url 'patients:visit' patient.pk %}" title="المريض جه تاني: زيارة في نفس الملف ونفس الرقم مع التحاليل والأشعات الجديدة">زيارة جديدة (كشف / إعادة)</a>{% endif %}
+    {% if latest_exam %}<a class="btn" href="?tab=exam&amp;edit={{ latest_exam.pk }}" title="إضافة أو تصحيح في آخر كشف ({{ latest_exam.examined_at|date:'Y-m-d' }}): من غير زيارة جديدة ومن غير ما التاريخ يتغيّر">✎ تعديل آخر كشف</a>{% endif %}
     {% if can.followups_book %}<a class="btn" href="{% url 'followups:create' %}?patient={{ patient.pk }}">حجز موعد</a>{% endif %}
     {% if can.patients_edit %}<a class="btn" href="{% url 'patients:update' patient.pk %}">تعديل البيانات</a>{% endif %}
     {% if can.billing_create or can.patients_clinical %}
