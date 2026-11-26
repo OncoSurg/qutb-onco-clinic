@@ -111,7 +111,8 @@ def resolve_complaint_area(value, new_text):
 # general diagnosis -> the diagnosis-list group shown first on the exam sheet
 AREA_TO_CATEGORY = {"BREAST": "BREAST", "THYROID": "ENDOCRINE", "COLON": "GI", "STOMACH": "GI", "HPB": "ABDOMEN",
                     "ANAL": "ANORECTAL", "HERNIA": "HERNIA", "SKIN": "SKIN_SOFT", "VASCULAR": "VASCULAR",
-                    "ABDOMEN": "ABDOMEN", "SOFT_TISSUE": "SKIN_SOFT"}
+                    "ABDOMEN": "ABDOMEN", "SOFT_TISSUE": "SKIN_SOFT",
+                    "UTERUS": "GYN", "OVARY": "GYN", "LYMPH": "LYMPH"}
 
 
 class Patient(models.Model):
@@ -343,6 +344,8 @@ class Diagnosis(models.Model):
         ENDOCRINE = "ENDOCRINE", "الرأس والرقبة والغدد الصماء"
         GI = "GI", "أورام الجهاز الهضمي والكبد والبنكرياس"
         SKIN_SOFT = "SKIN_SOFT", "الجلد والأنسجة الرخوة"
+        GYN = "GYN", "أورام الرحم والمبيض"
+        LYMPH = "LYMPH", "أورام الغدد الليمفاوية"
         ABDOMEN = "ABDOMEN", "جراحة عامة: المرارة والزائدة والبطن"
         HERNIA = "HERNIA", "الفتق وجدار البطن والصفن"
         ANORECTAL = "ANORECTAL", "الشرج والمستقيم"
@@ -353,7 +356,7 @@ class Diagnosis(models.Model):
     # Picking a diagnosis from these groups marks the patient as a general-surgery case (and from
     # the oncology-only group as an oncology case); other groups leave the choice to the doctor.
     GENERAL_SURGERY_CATEGORIES = {"ABDOMEN", "HERNIA", "ANORECTAL", "VASCULAR", "EMERGENCY"}
-    ONCOLOGY_CATEGORIES = {"GI"}
+    ONCOLOGY_CATEGORIES = {"GI", "GYN", "LYMPH"}
 
     name = models.CharField(max_length=200, unique=True, verbose_name="التشخيص")
     category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER, verbose_name="المجموعة")

@@ -1364,3 +1364,16 @@ class ComplaintAreaListTests(TestCase):
             "scheduled_at": when.strftime("%Y-%m-%dT%H:%M"), "visit_type": "EXAM", "doctor": self.doctor.pk})
         self.assertEqual(response.status_code, 302, response.content.decode()[:500])
         self.assertEqual(Patient.objects.get(full_name="متصل جديد").complaint_area, "كتلة بالإبط")
+
+    def test_exam_sheet_has_the_same_groups_first(self):
+        """The exam sheet's diagnosis list has the uterus/ovary and lymphoma groups; reception's
+        general diagnosis puts its group first."""
+        from .models import Diagnosis
+        self.assertTrue(Diagnosis.objects.filter(category="GYN", name__icontains="Ovarian").exists())
+        self.assertTrue(Diagnosis.objects.filter(category="LYMPH", name__icontains="Lymphoma").exists())
+        self.client.force_login(self.doctor)
+        for area, group in (("UTERUS", "أورام الرحم والمبيض"), ("OVARY", "أورام الرحم والمبيض"),
+                            ("LYMPH", "أورام الغدد الليمفاوية"), ("SOFT_TISSUE", "الجلد والأنسجة الرخوة")):
+            p = Patient.objects.create(full_name=f"مريض {area}", complaint_area=area)
+            sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"})
+            self.assertContains(sheet, f'data-prefer="{group}"')
