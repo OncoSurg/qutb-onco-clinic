@@ -1,7 +1,7 @@
-<div class="bars" role="table" aria-label="{{ title }}">
+<div class="bars" role="table" aria-label="{{ title|tr }}">
   {% for r in rows %}
-  <div class="bar-row" role="row" title="{{ r.label }}: {{ r.count }}{% if r.pct is not None %} ({{ r.pct }}%){% endif %}">
-    <span class="bar-label" role="cell">{{ r.label }}</span>
+  <div class="bar-row" role="row" title="{{ r.label|tr|dx }}: {{ r.count }}{% if r.pct is not None %} ({{ r.pct }}%){% endif %}">
+    <span class="bar-label" role="cell">{{ r.label|tr|dx }}</span>
     <span class="bar-track" aria-hidden="true"><span class="bar-fill{% if r.count %} nonzero{% endif %}" style="width:{{ r.width|stringformat:'s' }}%"></span></span>
     <span class="bar-value" role="cell"><b class="num">{{ r.count }}</b>{% if r.pct is not None and not hide_pct %}<small class="num">{{ r.pct }}%</small>{% endif %}</span>
   </div>

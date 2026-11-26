@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from django.db.models import DecimalField, F, Sum
 
+from oncoclinic_core.i18n import tr
 from .models import InvoiceItem, Payout
 
 MONEY = DecimalField(max_digits=14, decimal_places=2)
@@ -39,7 +40,7 @@ def payee_balances():
     result = []
     for r in rows.values():
         r["remaining"] = r["due"] - r["paid"]
-        r["types"] = "، ".join(sorted(r["types"]))
+        r["types"] = tr("، ").join(sorted(tr(t) for t in r["types"]))
         r["type_code"] = next(iter(r["codes"])) if len(r["codes"]) == 1 else ""  # prefill the payout form
         r["unnamed"] = r["payee"] == UNNAMED
         result.append(r)

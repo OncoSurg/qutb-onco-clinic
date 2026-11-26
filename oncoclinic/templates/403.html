@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}غير مسموح{% endblock %}
+{% block title %}{% tr "غير مسموح" %}{% endblock %}
 {% block content %}
 <div style="max-width:520px;margin:40px auto 0;text-align:center" class="panel panel-b">
-  <h1 style="margin-bottom:8px">هذه الصفحة غير متاحة لحسابك</h1>
-  <p class="muted">صلاحيات دور «{{ user.get_role_display }}» لا تشمل هذه الصفحة. إذا كنت تحتاجها في عملك، اطلب من مدير النظام تعديل صلاحياتك.</p>
-  <a class="btn primary" href="{% url 'dashboard-home' %}">العودة إلى لوحة التحكم</a>
+  <h1 style="margin-bottom:8px">{% tr "هذه الصفحة غير متاحة لحسابك" %}</h1>
+  <p class="muted">{% tr "صلاحيات دور «" %}{{ user.get_role_display|tr }}{% tr "» لا تشمل هذه الصفحة. إذا كنت تحتاجها في عملك، اطلب من مدير النظام تعديل صلاحياتك." %}</p>
+  <a class="btn primary" href="{% url 'dashboard-home' %}">{% tr "العودة إلى لوحة التحكم" %}</a>
 </div>
 {% endblock %}

@@ -1,24 +1,24 @@
 {% extends "base.html" %}
-{% block title %}ملفات ممكن تكون مكررة{% endblock %}
+{% block title %}{% tr "ملفات ممكن تكون مكررة" %}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>ملفات ممكن تكون مكررة</h1>
-    <p>ملفين بنفس التليفون أو بأسماء متطابقة لما الكتابة تختلف (أحمد / احمد، عبد الله / عبدالله، ثلاثي / رباعي). راجع كل اتنين، ولو نفس المريض ادمجهم.</p>
+    <h1>{% tr "ملفات ممكن تكون مكررة" %}</h1>
+    <p>{% tr "ملفين بنفس التليفون أو بأسماء متطابقة لما الكتابة تختلف (أحمد / احمد، عبد الله / عبدالله، ثلاثي / رباعي). راجع كل اتنين، ولو نفس المريض ادمجهم." %}</p>
   </div>
 </div>
 <section class="panel">
   <div class="tablewrap"><table>
-    <thead><tr><th>الملف الأقدم (يتساب)</th><th>الملف التاني</th><th>السبب</th><th></th></tr></thead>
+    <thead><tr><th>{% tr "الملف الأقدم (يتساب)" %}</th><th>{% tr "الملف التاني" %}</th><th>{% tr "السبب" %}</th><th></th></tr></thead>
     <tbody>
     {% for older, newer, score, why in pairs %}
       <tr>
         <td><a class="name" href="{% url 'patients:detail' older.pk %}">{{ older.full_name }}</a><div class="muted num">{{ older.file_number }}{% if older.phone %} · {{ older.phone }}{% endif %}</div></td>
         <td><a class="name" href="{% url 'patients:detail' newer.pk %}">{{ newer.full_name }}</a><div class="muted num">{{ newer.file_number }}{% if newer.phone %} · {{ newer.phone }}{% endif %}</div></td>
-        <td><span class="chip {% if score >= 80 %}bad{% else %}warn{% endif %}">{{ why }}</span></td>
-        <td><a class="btn sm" href="{% url 'patients:merge' newer.pk %}?into={{ older.pk }}">مراجعة ودمج</a></td>
+        <td><span class="chip {% if score >= 80 %}bad{% else %}warn{% endif %}">{{ why|tr }}</span></td>
+        <td><a class="btn sm" href="{% url 'patients:merge' newer.pk %}?into={{ older.pk }}">{% tr "مراجعة ودمج" %}</a></td>
       </tr>
-    {% empty %}<tr><td colspan="4" class="empty">مفيش ملفات شكلها مكررة.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="4" class="empty">{% tr "مفيش ملفات شكلها مكررة." %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>

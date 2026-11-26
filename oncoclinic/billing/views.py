@@ -263,7 +263,7 @@ def expense_edit(request, pk=None):
         if not expense.pk:
             expense.recorded_by = request.user
         expense.save()
-        messages.success(request, f"تم حفظ المصروف: {expense.description} ({expense.amount:,.2f} ج.م)")
+        messages.success(request, tr("تم حفظ المصروف: {0} ({1} ج.م)").format(expense.description, f"{expense.amount:,.2f}"))
         return redirect(reverse("billing:expenses") + f"?period=month&month={expense.date:%Y-%m}")
     return render(request, "billing/expense_form.html", {"form": form, "expense": expense})
 
@@ -300,7 +300,7 @@ def payout_create(request):
         payout = form.save(commit=False)
         payout.recorded_by = request.user
         payout.save()
-        messages.success(request, f"تم تسجيل دفع {payout.amount:,.2f} ج.م إلى {payout.payee}")
+        messages.success(request, tr("تم تسجيل دفع {0} ج.م إلى {1}").format(f"{payout.amount:,.2f}", payout.payee))
         return redirect("billing:payees")
     return render(request, "billing/payout_form.html", {"form": form})
 

@@ -243,3 +243,25 @@ class EnglishScreensTests(TestCase):
         self.assertNotIn("التقرير المالي", invoices)
         new = self.client.get(reverse("billing:create")).content.decode()
         self.assertIn("Invoice total", new)
+
+    def test_accounts_statistics_and_excel_in_english(self):
+        """Last phase: financial report, statistics and their Excel files follow the user's language."""
+        from io import BytesIO
+        from openpyxl import load_workbook
+        doctor = User.objects.create_user("doc4", password="x", role=User.Role.ADMIN, language="en")
+        self.client.force_login(doctor)
+        report = self.client.get(reverse("billing:report")).content.decode()
+        self.assertIn("Net profit", report)
+        self.assertNotIn("صافي الربح", report)
+        stats = self.client.get(reverse("statistics")).content.decode()
+        self.assertIn("Clinic rates", stats)
+        book = load_workbook(BytesIO(self.client.get(reverse("billing:report-excel")).content))
+        self.assertIn("Summary", book.sheetnames)
+        self.assertFalse(book["Summary"].sheet_view.rightToLeft)
+        book = load_workbook(BytesIO(self.client.get(reverse("statistics-excel")).content))
+        self.assertIn("Summary", book.sheetnames)
+        # Arabic users keep Arabic, right-to-left sheets
+        doctor.language = "ar"
+        doctor.save()
+        book = load_workbook(BytesIO(self.client.get(reverse("billing:report-excel")).content))
+        self.assertIn("الملخص", book.sheetnames)

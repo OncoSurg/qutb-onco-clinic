@@ -14,6 +14,7 @@ from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
 from followups.models import FollowUp
+from oncoclinic_core.i18n import tr
 from patients.models import Patient
 from surgeries.models import Surgery
 from .models import Expense, Invoice, InvoiceItem, Payment, Payout
@@ -27,6 +28,11 @@ ARABIC_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "ماي
                  "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
 
 
+def month_name(month):
+    """The month's name in the user's language (1 = January)."""
+    return tr(ARABIC_MONTHS[month - 1])
+
+
 @dataclass
 class Period:
     kind: str      # day / month / year / all / range
@@ -36,14 +42,14 @@ class Period:
     @property
     def label(self):
         if self.kind == "day":
-            return f"يوم {self.start:%Y-%m-%d}"
+            return tr("يوم {0}").format(f"{self.start:%Y-%m-%d}")
         if self.kind == "month":
-            return f"شهر {ARABIC_MONTHS[self.start.month - 1]} {self.start.year}"
+            return tr("شهر {0} {1}").format(month_name(self.start.month), self.start.year)
         if self.kind == "year":
-            return f"سنة {self.start.year}"
+            return tr("سنة {0}").format(self.start.year)
         if self.kind == "all":
-            return f"كل الفترات (منذ {self.start:%Y-%m-%d})"
-        return f"من {self.start:%Y-%m-%d} إلى {self.end:%Y-%m-%d}"
+            return tr("كل الفترات (منذ {0})").format(f"{self.start:%Y-%m-%d}")
+        return tr("من {0} إلى {1}").format(f"{self.start:%Y-%m-%d}", f"{self.end:%Y-%m-%d}")
 
     @property
     def filename_part(self):
@@ -144,7 +150,7 @@ def build_report(period):
     if monthly:
         keys = sorted(set(paid_by) | set(billed_by))
         for k in keys:
-            label = f"{ARABIC_MONTHS[k.month - 1]} {k.year}"
+            label = f"{month_name(k.month)} {k.year}"
             billed, n = billed_by.get(k, (ZERO, 0))
             timeline.append({"label": label, "date": None, "invoices": n, "invoiced": billed,
                              "collected": paid_by.get(k, ZERO)})

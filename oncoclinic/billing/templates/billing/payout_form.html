@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% block title %}دفعة لمستحق{% endblock %}
+{% block title %}{% tr "دفعة لمستحق" %}{% endblock %}
 {% block content %}
-<div class="head"><div><h1>تسجيل دفعة لمستحق</h1><p>مبلغ دفعته العيادة لطبيب التخدير أو المساعد أو الشركة من المحصَّل لحسابهم</p></div></div>
+<div class="head"><div><h1>{% tr "تسجيل دفعة لمستحق" %}</h1><p>{% tr "مبلغ دفعته العيادة لطبيب التخدير أو المساعد أو الشركة من المحصَّل لحسابهم" %}</p></div></div>
 {% include "billing/_finance_nav.html" %}
 <form method="post" class="stack" novalidate>
   {% csrf_token %}
-  {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% if form.errors %}<div class="msg error">{% tr "راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى." %}</div>{% endif %}
   <fieldset>
-    <legend>الدفعة</legend>
+    <legend>{% tr "الدفعة" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=form.payee %}
       {% include "_field.html" with field=form.item_type %}
@@ -18,8 +18,8 @@
     </div>
   </fieldset>
   <div class="actions">
-    <button class="btn primary" type="submit">تسجيل الدفعة</button>
-    <a class="btn" href="{% url 'billing:payees' %}">إلغاء</a>
+    <button class="btn primary" type="submit">{% tr "تسجيل الدفعة" %}</button>
+    <a class="btn" href="{% url 'billing:payees' %}">{% tr "إلغاء" %}</a>
   </div>
 </form>
 {% endblock %}

@@ -507,7 +507,7 @@ def merge(request, pk):
     if typed:
         target = Patient.objects.filter(file_number_search(typed)).exclude(pk=duplicate.pk).first()
         if not target:
-            messages.error(request, f"مفيش ملف برقم {typed}.")
+            messages.error(request, tr("مفيش ملف برقم {0}.").format(typed))
     elif wanted.isdigit() and int(wanted) != duplicate.pk:
         target = Patient.objects.filter(pk=wanted).first()
 
@@ -563,13 +563,13 @@ def lists(request):
             if not created:
                 dx.category, dx.is_active = category, True
                 dx.save(update_fields=["category", "is_active"])
-            messages.success(request, f"اتضاف التشخيص: {dx.name}")
+            messages.success(request, tr("اتضاف التشخيص: {0}").format(dx.name))
         elif action == "add_phrase" and text:
             field = request.POST.get("field", "")
             if field in HistoryPhrase.Field.values:
                 phrase, _ = HistoryPhrase.objects.get_or_create(field=field, text=text[:120], defaults={"is_seed": True})
                 HistoryPhrase.objects.filter(pk=phrase.pk).update(is_hidden=False, is_seed=True)
-                messages.success(request, f"اتضافت العبارة: {phrase.text}")
+                messages.success(request, tr("اتضافت العبارة: {0}").format(phrase.text))
         elif action == "toggle_dx" and request.POST.get("pk", "").isdigit():
             dx = get_object_or_404(Diagnosis, pk=request.POST["pk"])
             dx.is_active = not dx.is_active

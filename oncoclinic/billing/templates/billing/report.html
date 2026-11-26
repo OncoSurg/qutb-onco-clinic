@@ -1,77 +1,77 @@
 {% extends "base.html" %}
 {% load money %}
-{% block title %}التقرير المالي{% endblock %}
+{% block title %}{% tr "التقرير المالي" %}{% endblock %}
 {% block content %}
 {% url 'billing:report' as here %}
 <div class="print-only" style="text-align:center;margin-bottom:12px">
-  <h2>عيادة د. ياسر قطب لجراحة الأورام والمناظير</h2>
-  <div>التقرير المالي · {{ period.label }}</div>
+  <h2>{% tr "عيادة د. ياسر قطب لجراحة الأورام والمناظير" %}</h2>
+  <div>{% tr "التقرير المالي ·" %} {{ period.label }}</div>
 </div>
 
 <div class="head">
   <div>
-    <h1>التقرير المالي</h1>
+    <h1>{% tr "التقرير المالي" %}</h1>
     <p>{{ period.label }}</p>
   </div>
   <div class="actions no-print">
-    <a class="btn primary" href="{% url 'billing:report-excel' %}?{{ query }}">تنزيل Excel</a>
-    <button class="btn" type="button" onclick="window.print()">طباعة</button>
+    <a class="btn primary" href="{% url 'billing:report-excel' %}?{{ query }}">{% tr "تنزيل Excel" %}</a>
+    <button class="btn" type="button" onclick="window.print()">{% tr "طباعة" %}</button>
   </div>
 </div>
 
 {% include "billing/_finance_nav.html" %}
 
 <form method="get" action="{{ here }}" class="toolbar no-print" id="period-form">
-  <select name="period" id="period-kind" aria-label="نوع الفترة">
-    <option value="month"{% if period.kind == "month" %} selected{% endif %}>شهر</option>
-    <option value="day"{% if period.kind == "day" %} selected{% endif %}>يوم</option>
-    <option value="range"{% if period.kind == "range" %} selected{% endif %}>من تاريخ إلى تاريخ</option>
+  <select name="period" id="period-kind" aria-label="{% tr 'نوع الفترة' %}">
+    <option value="month"{% if period.kind == "month" %} selected{% endif %}>{% tr "شهر" %}</option>
+    <option value="day"{% if period.kind == "day" %} selected{% endif %}>{% tr "يوم" %}</option>
+    <option value="range"{% if period.kind == "range" %} selected{% endif %}>{% tr "من تاريخ إلى تاريخ" %}</option>
   </select>
-  <span data-kind="month"><input type="month" name="month" value="{{ period.start|date:'Y-m' }}" aria-label="الشهر" style="width:auto"></span>
-  <span data-kind="day"><input type="date" name="date" value="{{ period.start|date:'Y-m-d' }}" aria-label="اليوم" style="width:auto"></span>
+  <span data-kind="month"><input type="month" name="month" value="{{ period.start|date:'Y-m' }}" aria-label="{% tr 'الشهر' %}" style="width:auto"></span>
+  <span data-kind="day"><input type="date" name="date" value="{{ period.start|date:'Y-m-d' }}" aria-label="{% tr 'اليوم' %}" style="width:auto"></span>
   <span data-kind="range" class="actions">
-    <label for="r-from" class="muted">من</label><input type="date" id="r-from" name="from" value="{{ period.start|date:'Y-m-d' }}" style="width:auto">
-    <label for="r-to" class="muted">إلى</label><input type="date" id="r-to" name="to" value="{{ period.end|date:'Y-m-d' }}" style="width:auto">
+    <label for="r-from" class="muted">{% tr "من" %}</label><input type="date" id="r-from" name="from" value="{{ period.start|date:'Y-m-d' }}" style="width:auto">
+    <label for="r-to" class="muted">{% tr "إلى" %}</label><input type="date" id="r-to" name="to" value="{{ period.end|date:'Y-m-d' }}" style="width:auto">
   </span>
-  <button class="btn" type="submit">عرض</button>
-  <a href="{{ here }}?period=day&date={{ today|date:'Y-m-d' }}">اليوم</a>
-  <a href="{{ here }}">هذا الشهر</a>
+  <button class="btn" type="submit">{% tr "عرض" %}</button>
+  <a href="{{ here }}?period=day&date={{ today|date:'Y-m-d' }}">{% tr "اليوم" %}</a>
+  <a href="{{ here }}">{% tr "هذا الشهر" %}</a>
 </form>
 
 <section class="panel profit">
-  <div class="panel-h"><h2>صافي الربح في الفترة</h2><span class="muted">بالمبالغ التي دخلت وخرجت فعلًا (بتاريخ الدفع)</span></div>
+  <div class="panel-h"><h2>{% tr "صافي الربح في الفترة" %}</h2><span class="muted">{% tr "بالمبالغ التي دخلت وخرجت فعلًا (بتاريخ الدفع)" %}</span></div>
   <div class="profit-row">
-    <div><span class="k">المحصَّل من المرضى</span><b class="money">{{ summary.collected|money }}</b><span class="muted">{{ summary.payments_count }} دفعة</span></div>
+    <div><span class="k">{% tr "المحصَّل من المرضى" %}</span><b class="money">{{ summary.collected|money }}</b><span class="muted">{{ summary.payments_count }} {% tr "دفعة" %}</span></div>
     <div class="op" aria-hidden="true">−</div>
-    <div><span class="k">المدفوع للغير</span><b class="money">{{ summary.payouts|money }}</b><a class="muted no-print" href="{% url 'billing:payees' %}">طبيب التخدير والمساعدين والشركات</a></div>
+    <div><span class="k">{% tr "المدفوع للغير" %}</span><b class="money">{{ summary.payouts|money }}</b><a class="muted no-print" href="{% url 'billing:payees' %}">{% tr "طبيب التخدير والمساعدين والشركات" %}</a></div>
     <div class="op" aria-hidden="true">−</div>
-    <div><span class="k">مصروفات العيادة</span><b class="money">{{ summary.expenses|money }}</b><a class="muted no-print" href="{% url 'billing:expenses' %}?{{ query }}">إيجار ومرتبات وغيرها</a></div>
+    <div><span class="k">{% tr "مصروفات العيادة" %}</span><b class="money">{{ summary.expenses|money }}</b><a class="muted no-print" href="{% url 'billing:expenses' %}?{{ query }}">{% tr "إيجار ومرتبات وغيرها" %}</a></div>
     <div class="op" aria-hidden="true">=</div>
-    <div class="result{% if summary.net_profit < 0 %} loss{% endif %}"><span class="k">{% if summary.net_profit < 0 %}خسارة{% else %}صافي الربح{% endif %}</span><b class="money">{{ summary.net_profit|money }}</b><span class="muted">ج.م</span></div>
+    <div class="result{% if summary.net_profit < 0 %} loss{% endif %}"><span class="k">{% if summary.net_profit < 0 %}{% tr "خسارة" %}{% else %}{% tr "صافي الربح" %}{% endif %}</span><b class="money">{{ summary.net_profit|money }}</b><span class="muted">{% tr "ج.م" %}</span></div>
   </div>
 </section>
 
 {# the invoice-based cards only when they say more than «المحصَّل» above (bills not fully paid, amounts for others) #}
 {% if summary.invoiced != summary.collected or summary.owed_to_others or summary.outstanding_all %}
 <div class="kpis">
-  <div class="kpi"><span class="k">المحصَّل فعلاً</span><b class="money">{{ summary.collected|money }}</b><span class="muted">ج.م · {{ summary.payments_count }} دفعة · بتاريخ الدفع</span></div>
-  <div class="kpi"><span class="k">قيمة الفواتير الصادرة</span><b class="money">{{ summary.invoiced|money }}</b><span class="muted">ج.م · {{ summary.invoices_count }} فاتورة · بتاريخ الفاتورة</span></div>
-  <div class="kpi"><span class="k">صافي العيادة من الفواتير</span><b class="money">{{ summary.clinic_net_invoiced|money }}</b><span class="muted">ج.م بعد مستحقات الغير ({{ summary.owed_to_others|money }})</span></div>
-  {% if summary.outstanding_all %}<div class="kpi bad"><span class="k">مستحقات لم تُحصَّل حتى الآن</span><b class="money">{{ summary.outstanding_all|money }}</b><span class="muted">ج.م · كل الفواتير المفتوحة</span></div>{% endif %}
+  <div class="kpi"><span class="k">{% tr "المحصَّل فعلاً" %}</span><b class="money">{{ summary.collected|money }}</b><span class="muted">{% tr "ج.م ·" %} {{ summary.payments_count }} {% tr "دفعة · بتاريخ الدفع" %}</span></div>
+  <div class="kpi"><span class="k">{% tr "قيمة الفواتير الصادرة" %}</span><b class="money">{{ summary.invoiced|money }}</b><span class="muted">{% tr "ج.م ·" %} {{ summary.invoices_count }} {% tr "فاتورة · بتاريخ الفاتورة" %}</span></div>
+  <div class="kpi"><span class="k">{% tr "صافي العيادة من الفواتير" %}</span><b class="money">{{ summary.clinic_net_invoiced|money }}</b><span class="muted">{% tr "ج.م بعد مستحقات الغير (" %}{{ summary.owed_to_others|money }})</span></div>
+  {% if summary.outstanding_all %}<div class="kpi bad"><span class="k">{% tr "مستحقات لم تُحصَّل حتى الآن" %}</span><b class="money">{{ summary.outstanding_all|money }}</b><span class="muted">{% tr "ج.م · كل الفواتير المفتوحة" %}</span></div>{% endif %}
 </div>
 {% endif %}
 <div class="strip">
-  <div class="stat"><b>{{ summary.new_patients }}</b><span>مريض جديد</span></div>
-  <div class="stat"><b>{{ summary.completed_visits }}</b><span>زيارة تمت</span></div>
-  <div class="stat"><b>{{ summary.surgeries }}</b><span>عملية</span></div>
+  <div class="stat"><b>{{ summary.new_patients }}</b><span>{% tr "مريض جديد" %}</span></div>
+  <div class="stat"><b>{{ summary.completed_visits }}</b><span>{% tr "زيارة تمت" %}</span></div>
+  <div class="stat"><b>{{ summary.surgeries }}</b><span>{% tr "عملية" %}</span></div>
 </div>
 
 {# most looked at: the day-by-day movement, with the money that went out beside it #}
 <div class="cols">
   <section class="panel">
-    <div class="panel-h"><h2>الحركة {% if timeline_monthly %}الشهرية{% else %}اليومية{% endif %}</h2></div>
+    <div class="panel-h"><h2>{% tr "الحركة" %} {% if timeline_monthly %}{% tr "الشهرية" %}{% else %}{% tr "اليومية" %}{% endif %}</h2></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>{% if timeline_monthly %}الشهر{% else %}اليوم{% endif %}</th><th>فواتير</th><th>قيمة الفواتير</th><th>المحصَّل</th></tr></thead>
+      <thead><tr><th>{% if timeline_monthly %}{% tr "الشهر" %}{% else %}{% tr "اليوم" %}{% endif %}</th><th>{% tr "فواتير" %}</th><th>{% tr "قيمة الفواتير" %}</th><th>{% tr "المحصَّل" %}</th></tr></thead>
       <tbody>
       {% for t in timeline %}
         <tr{% if not t.invoices and not t.collected %} class="quiet"{% endif %}>
@@ -82,50 +82,50 @@
         </tr>
       {% endfor %}
       </tbody>
-      <tfoot><tr><td>الإجمالي</td><td class="num">{{ summary.invoices_count }}</td><td class="money">{{ summary.invoiced|money }}</td><td class="money">{{ summary.collected|money }}</td></tr></tfoot>
+      <tfoot><tr><td>{% tr "الإجمالي" %}</td><td class="num">{{ summary.invoices_count }}</td><td class="money">{{ summary.invoiced|money }}</td><td class="money">{{ summary.collected|money }}</td></tr></tfoot>
     </table></div>
   </section>
 
   <div class="stack side">
     <section class="panel">
-      <div class="panel-h"><h2>مصروفات العيادة حسب النوع</h2><a class="no-print" href="{% url 'billing:expenses' %}?{{ query }}">التفاصيل</a></div>
+      <div class="panel-h"><h2>{% tr "مصروفات العيادة حسب النوع" %}</h2><a class="no-print" href="{% url 'billing:expenses' %}?{{ query }}">{% tr "التفاصيل" %}</a></div>
       <div class="tablewrap"><table>
-        <thead><tr><th>النوع</th><th>عدد</th><th>المبلغ</th></tr></thead>
+        <thead><tr><th>{% tr "النوع" %}</th><th>{% tr "عدد" %}</th><th>{% tr "المبلغ" %}</th></tr></thead>
         <tbody>
-        {% for e in expense_rows %}<tr><td>{{ e.label }}</td><td class="num">{{ e.count }}</td><td class="money">{{ e.amount|money }}</td></tr>
-        {% empty %}<tr><td colspan="3" class="empty">لم تُسجَّل مصروفات في هذه الفترة.</td></tr>{% endfor %}
+        {% for e in expense_rows %}<tr><td>{{ e.label|tr }}</td><td class="num">{{ e.count }}</td><td class="money">{{ e.amount|money }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="empty">{% tr "لم تُسجَّل مصروفات في هذه الفترة." %}</td></tr>{% endfor %}
         </tbody>
-        {% if expense_rows %}<tfoot><tr><td colspan="2">الإجمالي</td><td class="money">{{ summary.expenses|money }}</td></tr></tfoot>{% endif %}
+        {% if expense_rows %}<tfoot><tr><td colspan="2">{% tr "الإجمالي" %}</td><td class="money">{{ summary.expenses|money }}</td></tr></tfoot>{% endif %}
       </table></div>
     </section>
     <section class="panel">
-      <div class="panel-h"><h2>المدفوع للغير في الفترة</h2><a class="no-print" href="{% url 'billing:payees' %}">الأرصدة</a></div>
+      <div class="panel-h"><h2>{% tr "المدفوع للغير في الفترة" %}</h2><a class="no-print" href="{% url 'billing:payees' %}">{% tr "الأرصدة" %}</a></div>
       <div class="tablewrap"><table>
-        <thead><tr><th>المستحق</th><th>دفعات</th><th>المبلغ</th></tr></thead>
+        <thead><tr><th>{% tr "المستحق" %}</th><th>{% tr "دفعات" %}</th><th>{% tr "المبلغ" %}</th></tr></thead>
         <tbody>
         {% for p in payout_rows %}<tr><td>{{ p.payee }}</td><td class="num">{{ p.count }}</td><td class="money">{{ p.amount|money }}</td></tr>
-        {% empty %}<tr><td colspan="3" class="empty">لم يُدفع شيء للغير في هذه الفترة.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="3" class="empty">{% tr "لم يُدفع شيء للغير في هذه الفترة." %}</td></tr>{% endfor %}
         </tbody>
-        {% if payout_rows %}<tfoot><tr><td colspan="2">الإجمالي</td><td class="money">{{ summary.payouts|money }}</td></tr></tfoot>{% endif %}
+        {% if payout_rows %}<tfoot><tr><td colspan="2">{% tr "الإجمالي" %}</td><td class="money">{{ summary.payouts|money }}</td></tr></tfoot>{% endif %}
       </table></div>
     </section>
   </div>
 </div>
 
 <section class="panel">
-  <div class="panel-h"><h2>سجل الدفعات</h2><span class="muted">{{ summary.payments_count }} دفعة</span></div>
+  <div class="panel-h"><h2>{% tr "سجل الدفعات" %}</h2><span class="muted">{{ summary.payments_count }} {% tr "دفعة" %}</span></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>التاريخ</th><th>الفاتورة</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>طريقة الدفع</th><th>المبلغ</th></tr></thead>
+    <thead><tr><th>{% tr "التاريخ" %}</th><th>{% tr "الفاتورة" %}</th><th>{% tr "المريض" %}</th><th>{% tr "رقم الملف" %}</th><th>{% tr "التليفون" %}</th><th>{% tr "طريقة الدفع" %}</th><th>{% tr "المبلغ" %}</th></tr></thead>
     <tbody>
     {% for p in payments %}
       <tr>
         <td class="num">{{ p.paid_at|date:"Y-m-d H:i" }}</td>
         <td><a class="num" href="{% url 'billing:detail' p.invoice_id %}">{{ p.invoice.invoice_number }}</a></td>
         {% include "_patient_cells.html" with p=p.invoice.patient %}
-        <td>{{ p.get_method_display }}</td>
+        <td>{{ p.get_method_display|tr }}</td>
         <td class="money">{{ p.amount|money }}</td>
       </tr>
-    {% empty %}<tr><td colspan="7" class="empty">لا توجد دفعات في هذه الفترة.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="7" class="empty">{% tr "لا توجد دفعات في هذه الفترة." %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>
@@ -133,15 +133,15 @@
 {# the rest only when it says more than the totals above (a single row would just repeat them) #}
 {% if payees %}
 <section class="panel">
-  <div class="panel-h"><h2>مستحقات الغير</h2><span class="muted">من الفواتير الصادرة في الفترة · للمحاسبة مع الأطباء والشركات</span></div>
+  <div class="panel-h"><h2>{% tr "مستحقات الغير" %}</h2><span class="muted">{% tr "من الفواتير الصادرة في الفترة · للمحاسبة مع الأطباء والشركات" %}</span></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>البند</th><th>المستحق</th><th>عدد البنود</th><th>المبلغ</th></tr></thead>
+    <thead><tr><th>{% tr "البند" %}</th><th>{% tr "المستحق" %}</th><th>{% tr "عدد البنود" %}</th><th>{% tr "المبلغ" %}</th></tr></thead>
     <tbody>
     {% for p in payees %}
-      <tr><td>{{ p.type }}</td><td>{{ p.payee }}</td><td class="num">{{ p.count }}</td><td class="money">{{ p.amount|money }}</td></tr>
+      <tr><td>{{ p.type|tr }}</td><td>{{ p.payee|tr }}</td><td class="num">{{ p.count }}</td><td class="money">{{ p.amount|money }}</td></tr>
     {% endfor %}
     </tbody>
-    <tfoot><tr><td colspan="3">الإجمالي</td><td class="money">{{ summary.owed_to_others|money }}</td></tr></tfoot>
+    <tfoot><tr><td colspan="3">{% tr "الإجمالي" %}</td><td class="money">{{ summary.owed_to_others|money }}</td></tr></tfoot>
   </table></div>
 </section>
 {% endif %}
@@ -150,38 +150,38 @@
 <div class="cols">
   {% if by_type|length > 1 %}
   <section class="panel">
-    <div class="panel-h"><h2>قيمة الفواتير حسب نوع البند</h2></div>
+    <div class="panel-h"><h2>{% tr "قيمة الفواتير حسب نوع البند" %}</h2></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>نوع البند</th><th>عدد</th><th>المبلغ</th><th>لصالح</th></tr></thead>
+      <thead><tr><th>{% tr "نوع البند" %}</th><th>{% tr "عدد" %}</th><th>{% tr "المبلغ" %}</th><th>{% tr "لصالح" %}</th></tr></thead>
       <tbody>
       {% for t in by_type %}
-        <tr><td>{{ t.label }}</td><td class="num">{{ t.count }}</td><td class="money">{{ t.amount|money }}</td>
-          <td>{% if t.pass_through %}<span class="chip warn">الغير</span>{% else %}<span class="chip ok">العيادة</span>{% endif %}</td></tr>
+        <tr><td>{{ t.label|tr }}</td><td class="num">{{ t.count }}</td><td class="money">{{ t.amount|money }}</td>
+          <td>{% if t.pass_through %}<span class="chip warn">{% tr "الغير" %}</span>{% else %}<span class="chip ok">{% tr "العيادة" %}</span>{% endif %}</td></tr>
       {% endfor %}
       </tbody>
-      <tfoot><tr><td colspan="2">الإجمالي</td><td class="money">{{ summary.invoiced|money }}</td><td></td></tr></tfoot>
+      <tfoot><tr><td colspan="2">{% tr "الإجمالي" %}</td><td class="money">{{ summary.invoiced|money }}</td><td></td></tr></tfoot>
     </table></div>
   </section>
   {% endif %}
   {% if by_method|length > 1 %}
   <section class="panel">
-    <div class="panel-h"><h2>التحصيل حسب طريقة الدفع</h2></div>
+    <div class="panel-h"><h2>{% tr "التحصيل حسب طريقة الدفع" %}</h2></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>طريقة الدفع</th><th>عدد الدفعات</th><th>المبلغ</th></tr></thead>
+      <thead><tr><th>{% tr "طريقة الدفع" %}</th><th>{% tr "عدد الدفعات" %}</th><th>{% tr "المبلغ" %}</th></tr></thead>
       <tbody>
       {% for m in by_method %}
-        <tr><td>{{ m.label }}</td><td class="num">{{ m.count }}</td><td class="money">{{ m.amount|money }}</td></tr>
+        <tr><td>{{ m.label|tr }}</td><td class="num">{{ m.count }}</td><td class="money">{{ m.amount|money }}</td></tr>
       {% endfor %}
       </tbody>
-      <tfoot><tr><td>الإجمالي</td><td class="num">{{ summary.payments_count }}</td><td class="money">{{ summary.collected|money }}</td></tr></tfoot>
+      <tfoot><tr><td>{% tr "الإجمالي" %}</td><td class="num">{{ summary.payments_count }}</td><td class="money">{{ summary.collected|money }}</td></tr></tfoot>
     </table></div>
   </section>
   {% endif %}
   {% if surgeries %}
   <section class="panel">
-    <div class="panel-h"><h2>العمليات في الفترة</h2></div>
+    <div class="panel-h"><h2>{% tr "العمليات في الفترة" %}</h2></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>نوع العملية</th><th>العدد</th></tr></thead>
+      <thead><tr><th>{% tr "نوع العملية" %}</th><th>{% tr "العدد" %}</th></tr></thead>
       <tbody>
       {% for s in surgeries %}<tr><td>{{ s.surgery_type__name }}</td><td class="num">{{ s.n }}</td></tr>{% endfor %}
       </tbody>
@@ -193,9 +193,9 @@
 
 {% if open_invoices %}
 <section class="panel">
-  <div class="panel-h"><h2>الفواتير غير المسددة حتى الآن</h2><span class="muted">كل الفترات · الأقدم أولًا</span></div>
+  <div class="panel-h"><h2>{% tr "الفواتير غير المسددة حتى الآن" %}</h2><span class="muted">{% tr "كل الفترات · الأقدم أولًا" %}</span></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th></tr></thead>
+    <thead><tr><th>{% tr "الفاتورة" %}</th><th>{% tr "التاريخ" %}</th><th>{% tr "المريض" %}</th><th>{% tr "رقم الملف" %}</th><th>{% tr "التليفون" %}</th><th>{% tr "الإجمالي" %}</th><th>{% tr "المدفوع" %}</th><th>{% tr "المتبقي" %}</th></tr></thead>
     <tbody>
     {% for inv in open_invoices %}
       <tr>
@@ -208,7 +208,7 @@
       </tr>
     {% endfor %}
     </tbody>
-    <tfoot><tr><td colspan="7">الإجمالي</td><td class="money">{{ summary.outstanding_all|money }}</td></tr></tfoot>
+    <tfoot><tr><td colspan="7">{% tr "الإجمالي" %}</td><td class="money">{{ summary.outstanding_all|money }}</td></tr></tfoot>
   </table></div>
 </section>
 {% endif %}

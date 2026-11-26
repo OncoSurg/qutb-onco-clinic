@@ -10,7 +10,7 @@ from django.db.models import Count, Min
 from django.db.models.functions import TruncDate, TruncDay, TruncMonth
 from django.utils import timezone
 
-from billing.reports import ARABIC_MONTHS, DAILY_LIMIT_DAYS
+from billing.reports import DAILY_LIMIT_DAYS, month_name
 from followups.models import FollowUp
 from patients.models import Patient
 from surgeries.models import Surgery
@@ -65,7 +65,7 @@ def timeline(queryset, date_field, period):
     if monthly:
         y, m = period.start.year, period.start.month
         while (y, m) <= (period.end.year, period.end.month):
-            slots.append(((y, m), f"{ARABIC_MONTHS[m - 1]} {y}"))
+            slots.append(((y, m), f"{month_name(m)} {y}"))
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
     else:
         d = period.start

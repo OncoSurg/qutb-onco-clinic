@@ -7,6 +7,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from oncoclinic_core.i18n import english_part, is_en, tr
+
 HEADER_FILL = PatternFill("solid", fgColor="ECE5F7")
 TOTAL_FILL = PatternFill("solid", fgColor="F3F3F7")
 BOLD = Font(bold=True)
@@ -23,11 +25,20 @@ def _append_text_safe(ws, row):
             cell.data_type = "s"
 
 
+def _t(value):
+    """Fixed sheet text (headings, labels, choice names) in the user's language; data passes as is."""
+    return tr(english_part(value)) if isinstance(value, str) else value
+
+
 def add_sheet(wb, title, report, heading, columns, rows, money_cols=(), total_row=None):
-    ws = wb.create_sheet(title)
-    ws.sheet_view.rightToLeft = True
+    english = is_en()
+    ws = wb.create_sheet(_t(title))
+    ws.sheet_view.rightToLeft = not english
     ws.append([settings.CLINIC_NAME])
-    ws.append([f"{heading} · {report['period'].label}"])
+    ws.append([f"{_t(heading)} · {report['period'].label}"])
+    columns = [_t(c) for c in columns]
+    rows = [[_t(v) for v in row] for row in rows]
+    total_row = [_t(v) for v in total_row] if total_row else total_row
     ws.append([])
     ws["A1"].font = Font(bold=True, size=13)
     ws["A2"].font = BOLD
@@ -50,7 +61,7 @@ def add_sheet(wb, title, report, heading, columns, rows, money_cols=(), total_ro
         ws.column_dimensions[get_column_letter(i)].width = min(max(width + 4, 10), 60)
     for row in ws.iter_rows(min_row=header_row):
         for cell in row:
-            cell.alignment = Alignment(horizontal="right", vertical="center", wrap_text=False)
+            cell.alignment = Alignment(horizontal="left" if english else "right", vertical="center", wrap_text=False)
     ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
     return ws
 
@@ -75,7 +86,7 @@ def report_workbook(report):
         ["زيارات تمت", s["completed_visits"]],
         ["عمليات", s["surgeries"]],
     ])
-    ws = wb["الملخص"]
+    ws = wb[_t("الملخص")]
     for r in (5, 7, 9, 10, 11, 12, 13, 14):
         ws.cell(row=r, column=2).number_format = MONEY_FORMAT
 
@@ -91,7 +102,7 @@ def report_workbook(report):
            [[p["type"], p["payee"], p["count"], p["amount"]] for p in report["payees"]],
            money_cols=(4,), total_row=["الإجمالي", "", "", s["owed_to_others"]])
 
-    add_sheet(wb, "الحركة", report, "الحركة " + ("الشهرية" if report["timeline_monthly"] else "اليومية"),
+    add_sheet(wb, "الحركة", report, "الحركة الشهرية" if report["timeline_monthly"] else "الحركة اليومية",
            ["الفترة", "فواتير صادرة", "قيمة الفواتير", "المحصَّل"],
            [[t["label"], t["invoices"], t["invoiced"], t["collected"]] for t in report["timeline"]],
            money_cols=(3, 4), total_row=["الإجمالي", s["invoices_count"], s["invoiced"], s["collected"]])
