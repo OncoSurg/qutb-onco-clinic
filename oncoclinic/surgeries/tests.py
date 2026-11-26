@@ -274,3 +274,29 @@ class ImportColumnsAndDatesTests(TestCase):
         self.assertEqual(parse_date("03/10/2025", order).date().isoformat(), "2025-03-10")
         self.assertEqual(detect_date_order(["25/10/2025", "03/10/2025"]), "dmy")
         self.assertEqual(parse_date("03/10/2025").date().isoformat(), "2025-10-03")
+
+
+class SurgeryListLayoutTests(TestCase):
+    """The list never opens empty: upcoming when something is booked, else past. The surgeon filter
+    shows only with more than one surgeon, the specimens tab only while a result is awaited."""
+
+    def test_default_period_and_hidden_filters(self):
+        doctor = User.objects.create_user("doc", password="x", role=R.DOCTOR)
+        kind = SurgeryType.objects.create(name="استئصال ورم", default_price=Decimal("1000"))
+        patient = Patient.objects.create(full_name="مريض عملية")
+        Surgery.objects.create(patient=patient, surgery_type=kind, lead_surgeon=doctor,
+                               date=timezone.now() - timedelta(days=5), duration_minutes=30)
+        self.client.force_login(doctor)
+        url = reverse("surgeries:list")
+        page = self.client.get(url)
+        self.assertEqual((page.context["period"], page.context["page"].paginator.count), ("past", 1))
+        self.assertNotContains(page, "كل الجراحين")
+        self.assertNotContains(page, "عينات بانتظار النتيجة")
+        self.assertContains(page, "استيراد من Excel")
+        Surgery.objects.create(patient=patient, surgery_type=kind, lead_surgeon=doctor,
+                               date=timezone.now() + timedelta(days=3), duration_minutes=30)
+        User.objects.create_user("doc2", password="x", role=R.DOCTOR)
+        page = self.client.get(url)
+        self.assertEqual(page.context["period"], "upcoming")
+        self.assertContains(page, "كل الجراحين")
+        self.assertEqual(self.client.get(url, {"period": "past"}).context["period"], "past")

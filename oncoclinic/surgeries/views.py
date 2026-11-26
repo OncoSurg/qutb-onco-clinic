@@ -21,15 +21,16 @@ PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "
 
 @role_required("surgeries.view")
 def surgery_list(request):
-    """Surgery log: upcoming / past, search by patient or surgery type, filter by lead surgeon."""
-    period = request.GET.get("period", "upcoming")
+    """Surgery log: upcoming / past, search by patient or surgery type, filter by lead surgeon.
+    Opens on the upcoming ones, or on the past ones when nothing is booked (never on an empty list)."""
+    now = timezone.now()
+    period = request.GET.get("period", "")
     if period not in dict(PERIODS):
-        period = "upcoming"
+        period = "upcoming" if Surgery.objects.filter(date__gte=now).exists() else "past"
     q = request.GET.get("q", "").strip()
     surgeon = request.GET.get("surgeon", "")
     pathology = request.GET.get("pathology", "") == "pending"
 
-    now = timezone.now()
     surgeries = (Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon")
                  .prefetch_related("pathology_files"))
     if pathology:  # active specimens, whatever the date
@@ -49,6 +50,7 @@ def surgery_list(request):
         surgeries = surgeries.filter(Q(lead_surgeon_id=surgeon) | Q(assistant_surgeons__id=surgeon)).distinct()
 
     User = get_user_model()
+    surgeons = list(User.objects.filter(role=User.Role.DOCTOR, is_active=True).order_by("first_name"))
     page = Paginator(surgeries, 25).get_page(request.GET.get("page"))
     filters = urlencode({k: v for k, v in {"period": period, "q": q, "surgeon": surgeon,
                                            "pathology": "pending" if pathology else ""}.items() if v})
@@ -58,7 +60,7 @@ def surgery_list(request):
         "periods": PERIODS,
         "q": q,
         "surgeon": surgeon,
-        "surgeons": User.objects.filter(role=User.Role.DOCTOR, is_active=True).order_by("first_name"),
+        "surgeons": surgeons if len(surgeons) > 1 else [],  # one surgeon: nothing to filter
         "filters": filters,
         "pending_outcome": Surgery.objects.filter(date__lt=now, outcome="").count(),
         "pathology": pathology,
