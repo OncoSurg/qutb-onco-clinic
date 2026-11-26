@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" sizes="32x32" href="{% static 'brand/favicon-32.png' %}">
 <link rel="icon" type="image/png" sizes="64x64" href="{% static 'brand/favicon-64.png' %}">
+<meta name="theme-color" content="#1769A0">
 <link rel="apple-touch-icon" href="{% static 'brand/apple-touch-icon.png' %}">
 <title>{% block title %}{% endblock %} · {% tr "عيادة قطب للأورام" %}</title>
 {# window.t("…", a, b): the page scripts' text in the user's language ({0}, {1} filled in) #}
@@ -23,19 +24,19 @@ window.t = function (s) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
 :root{
-  --bg:#F3F3F7; --surface:#FFFFFF; --surface-2:#ECEBF2; --ink:#1B1826; --muted:#615D72; --line:#DAD8E3;
-  --accent:#5A3E8E; --accent-ink:#FFFFFF; --accent-soft:#ECE5F7;
+  --bg:#F2F5F8; --surface:#FFFFFF; --surface-2:#E8EEF3; --ink:#15202B; --muted:#586674; --line:#D5DDE5;
+  --accent:#1769A0; --accent-ink:#FFFFFF; --accent-soft:#E3F0F9;  /* the logo blue (#42ACE6), deepened for text contrast */
   --ok:#1D7449; --ok-soft:#DFF1E6; --warn:#8E5A00; --warn-soft:#FAEED6;
-  --bad:#AE2A21; --bad-soft:#FAE2DF; --info:#1D5C94; --info-soft:#DFEBF7;
-  --shadow:0 1px 2px rgba(27,24,38,.06),0 8px 24px rgba(27,24,38,.06);
+  --bad:#AE2A21; --bad-soft:#FAE2DF; --info:#0E6E6E; --info-soft:#DDF1F0;
+  --shadow:0 1px 2px rgba(21,32,43,.06),0 8px 24px rgba(21,32,43,.06);
   --font:"IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root{
   color-scheme:dark;
-  --bg:#121118; --surface:#1B1A23; --surface-2:#26242F; --ink:#ECEAF4; --muted:#A5A1B7; --line:#34313F;
-  --accent:#B8A0EC; --accent-ink:#1A1128; --accent-soft:#2E2641;
+  --bg:#0F151B; --surface:#172029; --surface-2:#212C37; --ink:#E8EEF4; --muted:#9DABB9; --line:#2E3A46;
+  --accent:#5DBDF0; --accent-ink:#06202F; --accent-soft:#16334A;
   --ok:#72D09B; --ok-soft:#163023; --warn:#EDB85C; --warn-soft:#33270F;
-  --bad:#F28A81; --bad-soft:#3A1B18; --info:#86B9EA; --info-soft:#15283B;
+  --bad:#F28A81; --bad-soft:#3A1B18; --info:#6FD3CF; --info-soft:#12302F;
 }}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--font)}

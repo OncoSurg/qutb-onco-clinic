@@ -9,8 +9,8 @@ from openpyxl.utils import get_column_letter
 
 from oncoclinic_core.i18n import english_part, is_en, tr
 
-HEADER_FILL = PatternFill("solid", fgColor="ECE5F7")
-TOTAL_FILL = PatternFill("solid", fgColor="F3F3F7")
+HEADER_FILL = PatternFill("solid", fgColor="E3F0F9")
+TOTAL_FILL = PatternFill("solid", fgColor="F2F5F8")
 BOLD = Font(bold=True)
 THIN = Border(bottom=Side(style="thin", color="DAD8E3"))
 MONEY_FORMAT = "#,##0.00"
