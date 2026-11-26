@@ -285,7 +285,7 @@ def apply(preview, chosen_lines, user, doctor, mark_done=False):
                 hospital=r["hospital"][:200], anesthesia_type=_anesthesia(r["anesthesia"]),
                 duration_minutes=int(minutes) if minutes else 0,  # 0 = not recorded
                 complications=r["complications"], post_op_notes=notes,
-                outcome=("COMPLICATED" if r["complications"] else "SUCCESS") if (mark_done and past) else "",
+                outcome=("حدثت مضاعفات" if r["complications"] else "ناجحة") if (mark_done and past) else "",
             )
             created += 1
     return created, new_patients, new_types

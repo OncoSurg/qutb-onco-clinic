@@ -43,7 +43,9 @@ class SurgeryForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if self.instance.surgery_type_id:
             types = types | SurgeryType.objects.filter(pk=self.instance.surgery_type_id)
         self.fields["surgery_type"].queryset = types.order_by("name")
-        self.fields["outcome"].help_text = "اتركها فارغة إلى أن تتم العملية"
+        self.fields["outcome"].widget = forms.Textarea(attrs={
+            "rows": 2, "placeholder": "مثال: تمت بنجاح، استئصال كامل للورم بهوامش سليمة"})
+        self.fields["outcome"].help_text = "اكتبها بكلامك · اتركها فارغة إلى أن تتم العملية"
         # suggestions keep hospital names spelled the same (statistics group on them)
         self.fields["hospital"].widget = DatalistInput(options=distinct_values(Surgery.objects.all(), "hospital"))
         self.fields["pathology_sent"].help_text = (

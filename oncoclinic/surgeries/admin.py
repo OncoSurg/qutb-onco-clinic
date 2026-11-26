@@ -16,7 +16,7 @@ class SurgeryTypeAdmin(admin.ModelAdmin):
 @admin.register(Surgery)
 class SurgeryAdmin(admin.ModelAdmin):
     list_display = ("patient_name", "file_number", "phone", "surgery_type", "date", "lead_surgeon", "outcome")
-    list_filter = ("outcome", "anesthesia_type", "service_type", "pathology_sent")
+    list_filter = ("anesthesia_type", "service_type", "pathology_sent")
     search_fields = ("patient__full_name", "patient__file_number", "patient__phone")
     list_select_related = ("patient", "surgery_type", "lead_surgeon")
 

@@ -200,7 +200,7 @@ class LogbookImportTests(TestCase):
         self.assertEqual(response.status_code, 302)
         lap = Surgery.objects.get(surgery_type=self.lap)
         self.assertEqual((lap.patient, lap.hospital, lap.duration_minutes, lap.anesthesia_type, lap.outcome,
-                          lap.lead_surgeon), (self.known, "مستشفى بني سويف التخصصي", 75, "GENERAL", "SUCCESS", self.doctor))
+                          lap.lead_surgeon), (self.known, "مستشفى بني سويف التخصصي", 75, "GENERAL", "ناجحة", self.doctor))
         hernia = Surgery.objects.get(surgery_type__name="Inguinal hernia repair (mesh)")
         self.assertEqual((hernia.anesthesia_type, hernia.duration_minutes), ("REGIONAL", 0))
         new = hernia.patient
@@ -300,3 +300,26 @@ class SurgeryListLayoutTests(TestCase):
         self.assertEqual(page.context["period"], "upcoming")
         self.assertContains(page, "كل الجراحين")
         self.assertEqual(self.client.get(url, {"period": "past"}).context["period"], "past")
+
+
+class FreeTextOutcomeTests(TestCase):
+    """The surgery result is the doctor's own words, shown as written."""
+
+    def test_outcome_written_freely_and_shown(self):
+        doctor = User.objects.create_user("doc", password="x", role=R.DOCTOR)
+        kind = SurgeryType.objects.create(name="استئصال جذري للثدي", default_price=Decimal("1"))
+        patient = Patient.objects.create(full_name="مريضة")
+        s = Surgery.objects.create(patient=patient, surgery_type=kind, lead_surgeon=doctor,
+                                   date=timezone.now() - timedelta(days=2), duration_minutes=120)
+        self.client.force_login(doctor)
+        detail = reverse("surgeries:detail", args=[s.pk])
+        self.assertContains(self.client.get(detail), "لم تُسجَّل نتيجتها بعد")
+        self.assertContains(self.client.get(reverse("surgeries:update", args=[s.pk])), "<textarea")
+        s.outcome = "تمت بنجاح، استئصال كامل بهوامش سليمة\nدرنقة واحدة"
+        s.save()
+        page = self.client.get(detail)
+        self.assertContains(page, "تمت بنجاح، استئصال كامل بهوامش سليمة<br>درنقة واحدة")
+        self.assertNotContains(page, "لم تُسجَّل نتيجتها بعد")
+        self.assertContains(self.client.get(reverse("surgeries:list"), {"period": "past"}), "تمت بنجاح")
+        self.assertEqual(build_stats(parse_period({"period": "all"}))["surgeries"]["by_outcome"][0]["label"],
+                         "سُجّلت النتيجة")

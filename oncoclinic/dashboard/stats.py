@@ -110,12 +110,15 @@ def build_stats(period):
     patients_monthly, patients_trend = timeline(patients, "registered_on", period)
 
     # --- surgeries ------------------------------------------------------------------------
-    outcome_labels = dict(Surgery.Outcome.choices)
     service_labels = dict(Surgery.ServiceType.choices)
+    # the result is free text now: count recorded / with complications / not recorded yet
+    recorded = surgeries.exclude(outcome="")
     outcome_pairs = [
-        (outcome_labels.get(row["outcome"]) or "مجدولة / لم تُسجَّل النتيجة", row["n"])
-        for row in surgeries.order_by().values("outcome").annotate(n=Count("pk"))
+        ("سُجّلت النتيجة", recorded.filter(complications="").count()),
+        ("سُجّلت النتيجة · حدثت مضاعفات", recorded.exclude(complications="").count()),
+        ("مجدولة / لم تُسجَّل النتيجة", surgeries.filter(outcome="").count()),
     ]
+    outcome_pairs = [pair for pair in outcome_pairs if pair[1]]
     # lead_surgeon may be empty (not chosen, or the account was deleted): all three come back None
     surgeon_pairs = [
         (f'{r["lead_surgeon__first_name"] or ""} {r["lead_surgeon__last_name"] or ""}'.strip()

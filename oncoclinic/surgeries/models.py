@@ -26,11 +26,6 @@ class Surgery(models.Model):
         LOCAL = "LOCAL", "موضعي"
         REGIONAL = "REGIONAL", "إقليمي"
 
-    class Outcome(models.TextChoices):
-        SUCCESS = "SUCCESS", "ناجحة"
-        PARTIAL = "PARTIAL", "نجاح جزئي"
-        COMPLICATED = "COMPLICATED", "حدثت مضاعفات"
-
     class ServiceType(models.TextChoices):
         PRIVATE = "PRIVATE", "خاص"
         GOV_INSURANCE = "GOV_INSURANCE", "تأمين حكومي"
@@ -52,8 +47,9 @@ class Surgery(models.Model):
     duration_minutes = models.PositiveIntegerField(verbose_name="مدة العملية (بالدقائق)")
     complications = models.TextField(blank=True, verbose_name="المضاعفات إن وجدت")
     # Blank until the surgery has been done
-    outcome = models.CharField(
-        max_length=20, choices=Outcome.choices, blank=True, default="", verbose_name="نتيجة العملية"
+    # free text, the doctor's own words (user request 2026-11-26); empty = not done / not recorded yet
+    outcome = models.TextField(
+        blank=True, default="", verbose_name="نتيجة العملية"
     )
 
     hospital = models.CharField(max_length=200, blank=True, verbose_name="المستشفى")

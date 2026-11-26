@@ -43,6 +43,7 @@
 
 <div class="blocks">
   <div class="block"><div class="k">ملاحظات ما قبل العملية</div><p>{{ s.pre_op_notes|default:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">نتيجة العملية</div><p>{{ s.outcome|default:"لم تُسجَّل بعد"|linebreaksbr }}</p></div>
   <div class="block"><div class="k">ملاحظات ما بعد العملية</div><p>{{ s.post_op_notes|default:"لا يوجد" }}</p></div>
   <div class="block"><div class="k">المضاعفات</div><p>{{ s.complications|default:"لا يوجد" }}</p></div>
   <div class="block"><div class="k">حساسية المريض</div><p>{{ s.patient.allergies|default:"لا يوجد" }}</p></div>

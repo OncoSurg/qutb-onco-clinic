@@ -125,7 +125,7 @@ class StatisticsTests(TestCase):
 
         stype = SurgeryType.objects.create(name="استئصال الثدي", default_price=Decimal("1000"))
         Surgery.objects.create(patient=a, surgery_type=stype, date=at(date(2026, 9, 12)), lead_surgeon=cls.doctor,
-                               anesthesia_type="GENERAL", duration_minutes=90, outcome="SUCCESS")
+                               anesthesia_type="GENERAL", duration_minutes=90, outcome="ناجحة")
         for day, status in ((3, "COMPLETED"), (3, "COMPLETED"), (4, "COMPLETED"), (5, "NO_SHOW"), (6, "CANCELLED")):
             FollowUp.objects.create(patient=a, doctor=cls.doctor, scheduled_at=at(date(2026, 9, day)), status=status)
 

@@ -100,7 +100,7 @@ class Command(BaseCommand):
         if not Surgery.objects.exists():
             Surgery.objects.create(patient=patients[0], surgery_type=mastectomy, date=at(today - timedelta(days=150), 10),
                                    lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=150,
-                                   outcome=Surgery.Outcome.SUCCESS)
+                                   outcome="ناجحة")
             Surgery.objects.create(patient=patients[1], surgery_type=colectomy, date=at(today + timedelta(days=3), 9),
                                    lead_surgeon=doctor, anesthesia_type="GENERAL", duration_minutes=210,
                                    anesthesiologist="د. سامي نبيل")
