@@ -396,6 +396,10 @@ def result_lines(requested_tests):
     return "\n".join(f"{t}: " for t in names if t)
 
 
+POSTOP_PREFIX = "ما بعد "  # a post-op visit's exam starts with «ما بعد <operation>»
+POSTOP_NOTES_LABEL = "ملاحظات (لو فيه)"
+
+
 class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     """The doctor's one page and the visit record: 1) history (kept on the patient) 2) the clinical
     exam (a new dated entry, linked to that day's visit, which is marked done), diagnosis, stage,
@@ -408,6 +412,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         label="الفحص السريري", required=False, widget=_text(6),
         help_text="يُحفظ ككشف جديد بتاريخ الكشف اللي فوق واسمك · الكشوفات السابقة تظهر تحت",
     )
+    # «متابعة عملية»: the exam is «ما بعد <operation>» + notes, not improved / same / worse
+    postop_surgery = forms.CharField(label="متابعة بعد عملية", required=False, max_length=200,
+                                     help_text="نوع العملية: اختار من القايمة أو اكتبها",
+                                     widget=forms.TextInput(attrs={"placeholder": "مثال: استئصال جذري للثدي"}))
     new_symptoms = forms.CharField(label="أعراض جديدة", required=False, widget=_text(2),
                                    help_text="بتتضاف للتاريخ المرضي بتاريخ الكشف")
     tumor_stage = forms.CharField(label="المرحلة (Stage)", required=False, max_length=50)
@@ -475,6 +483,8 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         if current:
             initial.update(surgical_decision=current.surgical_decision,
                            planned_procedure=current.planned_procedure, decision_notes=current.decision_notes)
+        # the operation a post-op visit follows: the one the visit was booked for, else the latest done
+        initial["postop_surgery"] = self._followed_surgery(patient, today_visit)
         if editing:  # the exam as it was written
             initial.update(
                 examined_on=timezone.localtime(editing.examined_at).date(), visit_type=editing.visit_type,
@@ -482,6 +492,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                 planned_procedure=editing.planned_procedure, decision_notes=editing.decision_notes,
                 requested_tests=editing.requested_tests,
             )
+            first, _, rest = editing.findings.partition("\n")
+            if editing.visit_type == VisitType.POSTOP and first.startswith(POSTOP_PREFIX):
+                initial.update(postop_surgery=first[len(POSTOP_PREFIX):].strip(), findings=rest.strip())
         kwargs.setdefault("initial", initial)
         super().__init__(*args, **kwargs)
         self.patient = patient
@@ -515,6 +528,11 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.fields["planned_procedure"].widget = DatalistInput(options=distinct_values(
             ClinicalExam.objects.all(), "planned_procedure",
             SurgeryType.objects.filter(is_active=True).order_by("name").values_list("name", flat=True)))
+        self.fields["postop_surgery"].widget = DatalistInput(
+            options=SurgeryType.objects.filter(is_active=True).order_by("name").values_list("name", flat=True),
+            attrs={"placeholder": "مثال: استئصال جذري للثدي"})
+        if self.is_postop():  # the exam box holds the notes
+            self.fields["findings"].label = POSTOP_NOTES_LABEL
         # the mixin relabels blank choices at init; the oncology selects were added afterwards
         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             field = self.fields[name]
@@ -522,6 +540,16 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                 field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
         # keep field order: history, exam, diagnosis, stage
         self.order_fields(["present_history", "examined_on", "visit_type", "findings", "tumor_type", "tumor_stage"])
+
+    @staticmethod
+    def _followed_surgery(patient, today_visit):
+        surgery = getattr(today_visit, "related_surgery", None) or (
+            patient.surgeries.filter(date__lte=timezone.now()).order_by("-date").first())
+        return surgery.surgery_type.name if surgery else ""
+
+    def is_postop(self):
+        value = self.data.get("visit_type") if self.is_bound else self.initial.get("visit_type")
+        return value == VisitType.POSTOP
 
     def clean_visit_type(self):
         return self.cleaned_data["visit_type"] or self.initial["visit_type"]
@@ -541,6 +569,10 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                 self.add_error("next_visit_on", "المتابعة القادمة لازم تكون بعد النهارده.")
             elif day.weekday() == 4:  # Friday: the clinic is closed (as in followups.plans)
                 self.add_error("next_visit_on", "يوم الجمعة إجازة العيادة، اختار يوم تاني.")
+        operation = " ".join((cleaned.get("postop_surgery") or "").split())
+        if cleaned.get("visit_type") == VisitType.POSTOP and operation:  # «ما بعد <operation>» + notes
+            notes = (cleaned.get("findings") or "").strip()
+            cleaned["findings"] = f"{POSTOP_PREFIX}{operation}" + (f"\n{notes}" if notes else "")
         cleaned["present_history"] = append_dated(cleaned.get("present_history") or "", cleaned.get("new_symptoms") or "",
                                                   cleaned.get("examined_on") or timezone.localdate())
         return cleaned

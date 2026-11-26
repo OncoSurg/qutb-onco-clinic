@@ -1,0 +1,4 @@
+{# «متابعة عملية»: which operation this visit follows; saved as «ما بعد <operation>» before the notes #}
+<div class="postop-line" data-postop{% if not exam_form.is_postop %} hidden{% endif %}>
+  {% include "_field.html" with field=exam_form.postop_surgery %}
+</div>

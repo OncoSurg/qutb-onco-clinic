@@ -1377,3 +1377,41 @@ class ComplaintAreaListTests(TestCase):
             p = Patient.objects.create(full_name=f"مريض {area}", complaint_area=area)
             sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"})
             self.assertContains(sheet, f'data-prefer="{group}"')
+
+
+class PostOpVisitTests(TestCase):
+    """«متابعة عملية»: the exam is «ما بعد <operation>» + optional notes, no improved/same/worse."""
+
+    def test_postop_exam_is_operation_plus_notes(self):
+        from decimal import Decimal
+        from followups.models import FollowUp
+        from surgeries.models import Surgery, SurgeryType
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        p = make_patient(1)
+        kind = SurgeryType.objects.create(name="استئصال جذري للثدي", default_price=Decimal("1"))
+        Surgery.objects.create(patient=p, surgery_type=kind, lead_surgeon=doctor,
+                               date=timezone.now() - timedelta(days=14), duration_minutes=90)
+        FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=timezone.now(),
+                                status="CHECKED_IN", visit_type="POSTOP")
+        self.client.force_login(doctor)
+        detail = reverse("patients:detail", args=[p.pk])
+        sheet = self.client.get(detail, {"tab": "exam"})
+        self.assertContains(sheet, 'value="استئصال جذري للثدي"')       # prefilled from the surgery
+        self.assertContains(sheet, "ملاحظات (لو فيه)")
+        base = {"visit_type": "POSTOP", "examined_on": timezone.localdate().isoformat(),
+                "current_status": "UNDER_EVALUATION"}
+        save = reverse("patients:exam-save", args=[p.pk])
+        self.client.post(save, {**base, "postop_surgery": "استئصال جذري للثدي", "findings": "الجرح سليم"})
+        exam = p.exams.get()
+        self.assertEqual((exam.findings, exam.visit_type), ("ما بعد استئصال جذري للثدي\nالجرح سليم", "POSTOP"))
+        # editing shows the operation and the notes apart, and saves them back the same way
+        page = self.client.get(detail, {"tab": "exam", "edit": exam.pk}).content.decode()
+        self.assertIn('value="استئصال جذري للثدي"', page)
+        self.client.post(save, {**base, "edit": exam.pk, "postop_surgery": "استئصال جذري للثدي", "findings": ""})
+        exam.refresh_from_db()
+        self.assertEqual(exam.findings, "ما بعد استئصال جذري للثدي")
+        # another visit type ignores the operation box
+        q = make_patient(2)
+        self.client.post(reverse("patients:exam-save", args=[q.pk]),
+                         {**base, "visit_type": "REVISIT", "postop_surgery": "x", "findings": "تحسّن"})
+        self.assertEqual(q.exams.get().findings, "تحسّن")

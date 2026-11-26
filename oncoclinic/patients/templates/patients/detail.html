@@ -68,7 +68,8 @@
     {% endif %}
     {% if revisit %}{% include "patients/_revisit_summary.html" %}
     <div class="revisit-findings">
-      <div class="toolbar">
+      {% include "patients/_postop_line.html" %}
+      <div class="toolbar" data-not-postop{% if exam_form.is_postop %} hidden{% endif %}>
         <button class="btn sm insert" type="button" data-target="id_findings" data-text="تحسّن">تحسّن</button>
         <button class="btn sm insert" type="button" data-target="id_findings" data-text="زي ما هو">زي ما هو</button>
         <button class="btn sm insert" type="button" data-target="id_findings" data-text="أسوأ">أسوأ</button>
@@ -136,13 +137,13 @@
       </div>
       {% endif %}
       {# date/type are rarely changed (today + the visit's type): one line on every sheet #}
-      <details class="when-line"{% if exam_form.errors %} open{% endif %}><summary>{% for v, l in exam_form.fields.visit_type.choices %}{% if v == exam_form.visit_type.value %}{{ l }}{% endif %}{% endfor %} · <span class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</span> ✎</summary>
+      <details class="when-line"{% if exam_form.errors %} open{% endif %}><summary><span class="vt-label">{% for v, l in exam_form.fields.visit_type.choices %}{% if v == exam_form.visit_type.value %}{{ l }}{% endif %}{% endfor %}</span> · <span class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</span> ✎</summary>
       <div class="grid" style="margin-bottom:12px">
         {% include "_field.html" with field=exam_form.examined_on %}
         {% include "_field.html" with field=exam_form.visit_type %}
       </div>
       </details>
-      {% if not revisit %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
+      {% if not revisit %}{% include "patients/_postop_line.html" %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
       {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التشخيص والمرحلة وعلاج الأورام</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
@@ -247,6 +248,24 @@
   {{ exam_templates|json_script:"exam-templates" }}
   {{ related_categories|json_script:"phrase-related" }}
   {{ category_labels|json_script:"category-labels" }}
+  <script>
+  // «متابعة عملية»: the operation box shows and the exam box becomes the notes; other visits get
+  // the improved / same / worse buttons back
+  (function () {
+    const type = document.getElementById("id_visit_type");
+    const label = document.querySelector('label[for="id_findings"]');
+    if (!type || !label) return;
+    const sync = () => {
+      const postop = type.value === "POSTOP";
+      document.querySelectorAll("[data-postop]").forEach(el => { el.hidden = !postop; });
+      document.querySelectorAll("[data-not-postop]").forEach(el => { el.hidden = postop; });
+      label.textContent = postop ? "ملاحظات (لو فيه)" : "الفحص السريري";
+      const shown = document.querySelector(".when-line .vt-label");  // the folded date/type line
+      if (shown) shown.textContent = type.options[type.selectedIndex].text;
+    };
+    type.addEventListener("change", sync);
+  })();
+  </script>
   <script>
   // Enter in a one-line box doesn't save the sheet half-written (only the save buttons do)
   document.getElementById("exam-sheet").addEventListener("keydown", function (e) {
