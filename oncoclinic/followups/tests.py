@@ -89,3 +89,26 @@ class ReminderFlowTests(TestCase):
         self.assertEqual(self.client.get(reverse("followups:reminders")).status_code, 403)
         response = self.client.post(reverse("followups:reminder-send", args=[self.visit.pk]), {"channel": "manual"})
         self.assertEqual(response.status_code, 403)
+
+
+class ClosePastVisitsTests(TestCase):
+    """Earlier days' visits still «في الانتظار» are flagged on today's page and closed in one click;
+    today's waiting patients and past bookings (no-shows) are left alone."""
+
+    def test_banner_and_close_all(self):
+        reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        p = Patient.objects.create(full_name="مريض")
+        old = timezone.now() - timedelta(days=3)
+        stale = FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=old, status="CHECKED_IN")
+        booked = FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=old - timedelta(hours=2), status="SCHEDULED")
+        today = FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=timezone.now(), status="CHECKED_IN")
+        self.client.force_login(reception)
+        page = self.client.get(reverse("dashboard-home"))
+        self.assertEqual(page.context["past_open_count"], 1)
+        self.assertContains(page, "اقفلها كلها «تم الكشف»")
+        self.client.post(reverse("followups:close-past"))
+        for visit, status in ((stale, "COMPLETED"), (booked, "SCHEDULED"), (today, "CHECKED_IN")):
+            visit.refresh_from_db()
+            self.assertEqual(visit.status, status)
+        self.assertNotContains(self.client.get(reverse("dashboard-home")), "اقفلها كلها")

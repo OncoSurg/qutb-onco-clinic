@@ -72,6 +72,13 @@ def home(request):
             new_patients_count=Patient.objects.filter(registered_on=day).count(),
         )
 
+    if view == "day" and day == today and user.can("followups.book"):
+        from followups.views import past_open_visits
+        stale = past_open_visits()
+        context["past_open_count"] = stale.count()
+        oldest = stale.order_by("scheduled_at").values_list("scheduled_at", flat=True).first()
+        context["past_open_oldest"] = timezone.localtime(oldest).date() if oldest else None
+
     if view == "day" and day == today:
         # Side boxes and the open-invoices table show only when they have something in them,
         # so on a normal day the patient list gets the whole width.

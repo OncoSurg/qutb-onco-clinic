@@ -126,6 +126,24 @@ def set_status(request, pk):
     return redirect(_safe_next(request, "dashboard-home"))
 
 
+OPEN_STATUSES = (Status.CHECKED_IN, Status.IN_CONSULTATION)
+
+
+def past_open_visits():
+    """Visits of earlier days still «في الانتظار» / «مع الطبيب»: the patient came, the day ended."""
+    return FollowUp.objects.filter(status__in=OPEN_STATUSES, scheduled_at__date__lt=timezone.localdate())
+
+
+@role_required("followups.book")
+@require_POST
+def close_past_visits(request):
+    """«اقفلها كلها»: earlier days' open visits become «تم الكشف» (exams and fees are untouched)."""
+    count = past_open_visits().update(status=Status.COMPLETED)
+    if count:
+        messages.success(request, f"اتقفلت {count} زيارة من أيام فاتت: «تم الكشف».")
+    return redirect(_safe_next(request, "dashboard-home"))
+
+
 def _safe_next(request, fallback):
     next_url = request.POST.get("next", "")
     if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
