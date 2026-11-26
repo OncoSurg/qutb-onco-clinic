@@ -218,3 +218,24 @@ class InvoiceListLayoutTests(TestCase):
         self.assertContains(page, "<th>المتبقي</th>")
         self.assertContains(page, "عليها مستحقات")
         self.assertEqual(page.context["open_count"], 1)
+
+
+class ReportLayoutTests(TestCase):
+    """Fees only, all paid in cash: the report keeps profit, movement and payments; tables that would
+    only repeat the totals (one item type, one payment method, nothing open, nothing for others) hide."""
+
+    def test_repeating_tables_hidden(self):
+        accountant = User.objects.create_user("acc", password="x", role=User.Role.ACCOUNTANT)
+        patient = Patient.objects.create(full_name="مريض كشف")
+        inv = Invoice.objects.create(patient=patient)
+        InvoiceItem.objects.create(invoice=inv, item_type="CONSULTATION", description="كشف", unit_price=Decimal("200"))
+        Payment.objects.create(invoice=inv, amount=Decimal("200"), method="CASH")
+        inv.refresh_payment_totals()
+        self.client.force_login(accountant)
+        page = self.client.get(reverse("billing:report")).content.decode()
+        for shown in ("صافي الربح في الفترة", "الحركة اليومية", "سجل الدفعات", "مصروفات العيادة حسب النوع"):
+            self.assertIn(shown, page)
+        for hidden in ("قيمة الفواتير حسب نوع البند", "التحصيل حسب طريقة الدفع", "الفواتير غير المسددة",
+                       "مستحقات لم تُحصَّل حتى الآن", "<h2>مستحقات الغير</h2>"):
+            self.assertNotIn(hidden, page)
+        self.assertLess(page.index("الحركة اليومية"), page.index("سجل الدفعات"))
