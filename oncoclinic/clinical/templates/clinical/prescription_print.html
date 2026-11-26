@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load people %}
 {% block title %}{% tr "روشتة ·" %} {{ p.patient.full_name }}{% endblock %}
 {% block content %}
@@ -32,6 +33,7 @@
       <h2>{{ p.doctor|person }}</h2>
       <div class="muted">{% if p.doctor.specialty %}{{ p.doctor.specialty }}{% else %}{% tr "جراحة الأورام والمناظير" %}{% endif %}</div>
     </div>
+    <img src="{% static 'brand/logo-mark.png' %}" alt="" width="70" height="70" style="object-fit:contain;align-self:center">
     <div style="text-align:left">
       <b>{{ clinic_name }}</b>
       <div class="muted">{% tr "بني سويف ·" %} <span class="num">{{ clinic_phone }}</span></div>

@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" sizes="32x32" href="{% static 'brand/favicon-32.png' %}">
+<link rel="icon" type="image/png" sizes="64x64" href="{% static 'brand/favicon-64.png' %}">
+<link rel="apple-touch-icon" href="{% static 'brand/apple-touch-icon.png' %}">
 <title>{% block title %}{% endblock %} · {% tr "عيادة قطب للأورام" %}</title>
 {# window.t("…", a, b): the page scripts' text in the user's language ({0}, {1} filled in) #}
 {% if ui_en %}{{ ui_js_tr|json_script:"ui-tr" }}{% endif %}
@@ -45,7 +48,8 @@ h1{font-size:26px} h2{font-size:18px} h3{font-size:15px}
 
 .top{background:var(--surface);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:10px 20px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
-.mark{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:20px}
+.mark{width:40px;height:40px;object-fit:contain;flex:none}
+.print-logo{width:64px;height:64px;object-fit:contain;display:block;margin:0 auto 6px}
 .brand b{display:block;font-size:16px;line-height:1.2}
 .brand small{color:var(--muted);font-size:12px;direction:ltr;display:block;text-align:start}
 .top nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
@@ -404,7 +408,7 @@ td.match .file-pick{margin-top:4px;font-size:13px;max-width:200px;padding:4px 8p
 <body>
 <header class="top">
   <a class="brand" href="{% url 'dashboard-home' %}">
-    <span class="mark" aria-hidden="true">ق</span>
+    <img class="mark" src="{% static 'brand/logo-mark.png' %}" alt="" width="40" height="40">
     <span><b>{% tr "عيادة قطب للأورام" %}</b>{% if not ui_en %}<small>Qutb Onco Clinic</small>{% endif %}</span>
   </a>
   {% if user.is_authenticated %}

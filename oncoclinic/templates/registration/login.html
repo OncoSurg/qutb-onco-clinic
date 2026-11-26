@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}تسجيل الدخول{% endblock %}
-{% block content %}
+{% block content %}{% load static %}
 <div style="max-width:380px;width:100%;margin:40px auto 0">
+  <img src="{% static 'brand/logo-mark.png' %}" alt="Dr. Yasser Qutb" width="120" height="120" style="display:block;margin:0 auto 18px;object-fit:contain">
   <form method="post" class="stack">
     {% csrf_token %}
     <fieldset>

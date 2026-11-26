@@ -1,10 +1,12 @@
 {% extends "base.html" %}
+{% load static %}
 {% load people %}
 {% load money %}
 {% block title %}{% tr "فاتورة" %} {{ invoice.invoice_number }}{% endblock %}
 {% block content %}
 {% with inv=invoice %}
 <div class="print-only" style="text-align:center;margin-bottom:12px">
+  <img class="print-logo" src="{% static 'brand/logo-mark.png' %}" alt="">
   <h2>{% tr "عيادة د. ياسر قطب لجراحة الأورام والمناظير" %}</h2>
   <div>{% tr "بني سويف · تليفون" %} <span class="num">01021615100</span></div>
 </div>

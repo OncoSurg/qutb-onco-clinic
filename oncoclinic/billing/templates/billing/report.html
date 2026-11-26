@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% load money %}
 {% block title %}{% tr "التقرير المالي" %}{% endblock %}
 {% block content %}
 {% url 'billing:report' as here %}
 <div class="print-only" style="text-align:center;margin-bottom:12px">
+  <img class="print-logo" src="{% static 'brand/logo-mark.png' %}" alt="">
   <h2>{% tr "عيادة د. ياسر قطب لجراحة الأورام والمناظير" %}</h2>
   <div>{% tr "التقرير المالي ·" %} {{ period.label }}</div>
 </div>

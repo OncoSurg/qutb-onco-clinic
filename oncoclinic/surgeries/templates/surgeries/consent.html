@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load people %}
 {% block title %}إقرار موافقة · {{ surgery.patient.full_name }}{% endblock %}
 {% block content %}
@@ -29,6 +30,7 @@
 </div>
 
 <div class="consent">
+  <img class="print-logo" src="{% static 'brand/logo-mark.png' %}" alt="" style="display:block">
   <h2>إقرار بالموافقة على إجراء عملية جراحية</h2>
   <div class="clinic">{{ clinic_name }} · بني سويف · <span class="num">{{ clinic_phone }}</span></div>
 
