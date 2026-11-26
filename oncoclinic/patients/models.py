@@ -142,6 +142,8 @@ class Patient(models.Model):
         max_length=100, blank=True, db_index=True, verbose_name="المركز / المدينة",
         help_text="اختر من القائمة أو اكتب اسم المكان",
     )
+    # the village / quarter apart from the district (area), so the statistics group by district (2026-11-26)
+    village = models.CharField(max_length=100, blank=True, verbose_name="القرية / الحي")
     referring_doctor = models.CharField(
         max_length=200, blank=True, db_index=True, verbose_name="الطبيب المحوِّل",
         help_text="الطبيب الذي حوّل المريض إلى العيادة، إن وُجد",

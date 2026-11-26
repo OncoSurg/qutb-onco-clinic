@@ -253,7 +253,7 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         ("الزيارة والموعد", ["first_visit", "visit_at", "registered_on", "complaint_area", "complaint_area_new",
                             "visit_fee", "fee_method", "fee_collected"]),
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
-                               "area", "referring_doctor", "address"]),
+                               "area", "village", "referring_doctor", "address"]),
         ("التحاليل والأشعات", ["upload_files", "upload_type", "upload_source"]),  # registration only
     ]
 
@@ -261,7 +261,7 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         model = Patient
         fields = [
             "registered_on", "complaint_area", "full_name", "national_id", "gender", "phone", "email",
-            "area", "referring_doctor", "address",
+            "area", "village", "referring_doctor", "address",
         ]
         widgets = {
             "registered_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
@@ -287,7 +287,7 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         add_complaint_area_fields(self, "complaint_area", "complaint_area_new", p.complaint_area,
                                   "بشكل عام (الثدي، الشرج، القولون…) · التشخيص الدقيق بيكتبه الطبيب")
         # Suggestions keep spellings consistent so statistics can group them
-        suggest = {"area": BENI_SUEF_AREAS, "referring_doctor": ()}
+        suggest = {"village": (), "referring_doctor": ()}
         for name, defaults in suggest.items():
             field = self.fields[name]
             field.widget = DatalistInput(
@@ -295,6 +295,11 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
                 attrs=field.widget.attrs,
             )
             field.widget.is_required = field.required
+        # the district: the fixed list only (not every spelling typed before), so statistics group well
+        self.fields["area"].widget = DatalistInput(options=BENI_SUEF_AREAS, attrs=self.fields["area"].widget.attrs)
+        self.fields["area"].label = "المركز"
+        self.fields["area"].help_text = "اختار المركز من القايمة · القرية أو الحي في الخانة اللي بعدها"
+        self.fields["village"].help_text = "اختياري"
 
         if with_uploads:
             # registration: the file date follows the visit (an old paper file keeps its date); the
