@@ -13,12 +13,32 @@
 
 <nav class="tabs" aria-label="الفترة">
   {% for key, label in periods %}
-    <a href="?period={{ key }}" {% if key == period and not pathology %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="?period={{ key }}" {% if key == period and not pathology and not waiting %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
   {# the specimens tab only while a result is awaited #}
+  {# patients the exam sheet sent to surgery, with no surgery recorded since #}
+  {% if waiting_rows or waiting %}<a href="?waiting=1" {% if waiting %}class="on" aria-current="page"{% endif %}>مستنيين عملية <span class="n num">{{ waiting_rows|length }}</span></a>{% endif %}
   {% if pending_pathology or pathology %}<a href="?pathology=pending" {% if pathology %}class="on" aria-current="page"{% endif %}>عينات بانتظار النتيجة{% if pending_pathology %} ({{ pending_pathology }}){% endif %}</a>{% endif %}
 </nav>
 
+{% if waiting %}
+<section class="panel">
+  <div class="panel-h"><h2>مستنيين عملية</h2><span class="muted">قرارهم في آخر كشف «عملية» ومفيش عملية متسجّلة من يومها · الأقدم الأول</span></div>
+  <div class="tablewrap"><table>
+    <thead><tr><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>العملية المقترحة</th><th>تاريخ القرار</th><th></th></tr></thead>
+    <tbody>
+    {% for r in waiting_rows %}
+      <tr>
+        {% include "_patient_cells.html" with p=r.patient %}
+        <td>{{ r.decision.planned_procedure|default:"—" }}{% if r.decision.decision_notes %}<div class="muted">{{ r.decision.decision_notes|truncatechars:60 }}</div>{% endif %}</td>
+        <td class="num">{{ r.decided|date:"Y-m-d" }}<div class="muted">من {{ r.days }} يوم</div></td>
+        <td>{% if can.surgeries_edit %}<a class="btn sm primary" href="{{ r.register_url }}">تسجيل العملية</a>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="empty">مفيش مرضى مستنيين عملية.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% else %}
 <form method="get" class="toolbar">
   <input type="hidden" name="period" value="{{ period }}">
   {% if pathology %}<input type="hidden" name="pathology" value="pending">{% endif %}
@@ -62,4 +82,5 @@
   </div>
   {% endif %}
 </section>
+{% endif %}
 {% endblock %}

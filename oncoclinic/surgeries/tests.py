@@ -323,3 +323,29 @@ class FreeTextOutcomeTests(TestCase):
         self.assertContains(self.client.get(reverse("surgeries:list"), {"period": "past"}), "تمت بنجاح")
         self.assertEqual(build_stats(parse_period({"period": "all"}))["surgeries"]["by_outcome"][0]["label"],
                          "سُجّلت النتيجة")
+
+
+class WaitingForSurgeryTests(TestCase):
+    """«مستنيين عملية»: the latest decision is «عملية» and no surgery since that exam."""
+
+    def test_list_follows_decision_and_surgery(self):
+        from patients.models import ClinicalExam
+        doctor = User.objects.create_user("doc", password="x", role=R.DOCTOR)
+        kind = SurgeryType.objects.create(name="استئصال ورم بالثدي", default_price=Decimal("1"))
+        waiting = Patient.objects.create(full_name="مستني")
+        done = Patient.objects.create(full_name="اتعمله")
+        changed = Patient.objects.create(full_name="غيّر رأيه")
+        ago = timezone.now() - timedelta(days=10)
+        for p in (waiting, done, changed):
+            ClinicalExam.objects.create(patient=p, doctor=doctor, examined_at=ago, surgical_decision="OPERATE",
+                                        planned_procedure="استئصال ورم بالثدي")
+        ClinicalExam.objects.create(patient=changed, doctor=doctor, examined_at=ago + timedelta(days=2),
+                                    surgical_decision="NO_SURGERY")
+        Surgery.objects.create(patient=done, surgery_type=kind, lead_surgeon=doctor,
+                               date=ago + timedelta(days=5), duration_minutes=60)
+        self.client.force_login(doctor)
+        page = self.client.get(reverse("surgeries:list"), {"waiting": "1"})
+        self.assertEqual([r["patient"].full_name for r in page.context["waiting_rows"]], ["مستني"])
+        self.assertEqual(page.context["waiting_rows"][0]["days"], 10)
+        self.assertContains(page, f"?patient={waiting.pk}&amp;type={kind.pk}")
+        self.assertContains(self.client.get(reverse("surgeries:list")), "مستنيين عملية")

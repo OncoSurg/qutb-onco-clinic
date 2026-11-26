@@ -19,6 +19,30 @@ from .models import Surgery, SurgeryType
 PERIODS = [("upcoming", "القادمة"), ("past", "السابقة"), ("all", "الكل")]
 
 
+def waiting_for_surgery():
+    """«مستنيين عملية»: patients whose current decision (latest exam with one) is «عملية» and who
+    have no surgery on or after that exam's day. Oldest decision first."""
+    from patients.models import ClinicalExam
+    operate = ClinicalExam.SurgicalDecision.OPERATE
+    ids = ClinicalExam.objects.filter(surgical_decision=operate).values_list("patient_id", flat=True)
+    types = {t.name: t.pk for t in SurgeryType.objects.filter(is_active=True)}
+    rows = []
+    for patient in Patient.objects.filter(pk__in=ids):
+        decision = patient.current_decision
+        if not decision or decision.surgical_decision != operate:
+            continue
+        decided = timezone.localtime(decision.examined_at).date()
+        if patient.surgeries.filter(date__date__gte=decided).exists():
+            continue
+        params = {"patient": patient.pk}
+        if decision.planned_procedure in types:
+            params["type"] = types[decision.planned_procedure]
+        rows.append({"patient": patient, "decision": decision, "decided": decided,
+                     "days": (timezone.localdate() - decided).days,
+                     "register_url": reverse("surgeries:create") + "?" + urlencode(params)})
+    return sorted(rows, key=lambda r: r["decided"])
+
+
 @role_required("surgeries.view")
 def surgery_list(request):
     """Surgery log: upcoming / past, search by patient or surgery type, filter by lead surgeon.
@@ -30,6 +54,7 @@ def surgery_list(request):
     q = request.GET.get("q", "").strip()
     surgeon = request.GET.get("surgeon", "")
     pathology = request.GET.get("pathology", "") == "pending"
+    waiting = request.GET.get("waiting", "") == "1"
 
     surgeries = (Surgery.objects.select_related("patient", "surgery_type", "lead_surgeon")
                  .prefetch_related("pathology_files"))
@@ -64,6 +89,8 @@ def surgery_list(request):
         "filters": filters,
         "pending_outcome": Surgery.objects.filter(date__lt=now, outcome="").count(),
         "pathology": pathology,
+        "waiting": waiting,
+        "waiting_rows": waiting_for_surgery(),
         "pending_pathology": Surgery.objects.filter(pathology_sent=True, pathology_files=None).count(),
     })
 
