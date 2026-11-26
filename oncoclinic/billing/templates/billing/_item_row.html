@@ -5,5 +5,5 @@
   <td>{{ f.quantity }}{{ f.quantity.errors }}</td>
   <td>{{ f.unit_price }}{{ f.unit_price.errors }}</td>
   <td class="money line-total">—</td>
-  <td>{% if f.DELETE %}<label style="display:inline-flex;gap:4px;align-items:center" title="حذف البند">{{ f.DELETE }}<span class="muted" style="font-size:12px">حذف</span></label>{% endif %}</td>
+  <td>{% if f.DELETE %}<label style="display:inline-flex;gap:4px;align-items:center" title="{% tr 'حذف البند' %}">{{ f.DELETE }}<span class="muted" style="font-size:12px">{% tr "حذف" %}</span></label>{% endif %}</td>
 </tr>

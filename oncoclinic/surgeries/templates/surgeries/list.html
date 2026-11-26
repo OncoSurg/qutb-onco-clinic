@@ -1,40 +1,40 @@
 {% extends "base.html" %}
 {% load people %}
-{% block title %}العمليات{% endblock %}
+{% block title %}{% tr "العمليات" %}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>العمليات الجراحية</h1>
-    <p>{{ page.paginator.count }} عملية{% if pending_outcome %} · <a href="?period=past">{{ pending_outcome }} عملية سابقة لم تُسجَّل نتيجتها</a>{% endif %}{% if pending_pathology %} · <a href="?pathology=pending">🧪 {{ pending_pathology }} عينة باثولوجي بانتظار النتيجة</a>{% endif %}
-       {% if can.surgeries_edit %}<span class="muted">· <a href="{% url 'surgeries:import' %}">استيراد من Excel</a></span>{% endif %}</p>
+    <h1>{% tr "العمليات الجراحية" %}</h1>
+    <p>{{ page.paginator.count }} {% tr "عملية" %}{% if pending_outcome %} · <a href="?period=past">{{ pending_outcome }} {% tr "عملية سابقة لم تُسجَّل نتيجتها" %}</a>{% endif %}{% if pending_pathology %} · <a href="?pathology=pending">🧪 {{ pending_pathology }} {% tr "عينة باثولوجي بانتظار النتيجة" %}</a>{% endif %}
+       {% if can.surgeries_edit %}<span class="muted">· <a href="{% url 'surgeries:import' %}">{% tr "استيراد من Excel" %}</a></span>{% endif %}</p>
   </div>
-  {% if can.surgeries_edit %}<div class="actions"><a class="btn primary" href="{% url 'surgeries:create' %}">تسجيل عملية</a></div>{% endif %}
+  {% if can.surgeries_edit %}<div class="actions"><a class="btn primary" href="{% url 'surgeries:create' %}">{% tr "تسجيل عملية" %}</a></div>{% endif %}
 </div>
 
-<nav class="tabs" aria-label="الفترة">
+<nav class="tabs" aria-label="{% tr 'الفترة' %}">
   {% for key, label in periods %}
-    <a href="?period={{ key }}" {% if key == period and not pathology and not waiting %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="?period={{ key }}" {% if key == period and not pathology and not waiting %}class="on" aria-current="page"{% endif %}>{{ label|tr }}</a>
   {% endfor %}
   {# the specimens tab only while a result is awaited #}
   {# patients the exam sheet sent to surgery, with no surgery recorded since #}
-  {% if waiting_rows or waiting %}<a href="?waiting=1" {% if waiting %}class="on" aria-current="page"{% endif %}>مستنيين عملية <span class="n num">{{ waiting_rows|length }}</span></a>{% endif %}
-  {% if pending_pathology or pathology %}<a href="?pathology=pending" {% if pathology %}class="on" aria-current="page"{% endif %}>عينات بانتظار النتيجة{% if pending_pathology %} ({{ pending_pathology }}){% endif %}</a>{% endif %}
+  {% if waiting_rows or waiting %}<a href="?waiting=1" {% if waiting %}class="on" aria-current="page"{% endif %}>{% tr "مستنيين عملية" %} <span class="n num">{{ waiting_rows|length }}</span></a>{% endif %}
+  {% if pending_pathology or pathology %}<a href="?pathology=pending" {% if pathology %}class="on" aria-current="page"{% endif %}>{% tr "عينات بانتظار النتيجة" %}{% if pending_pathology %} ({{ pending_pathology }}){% endif %}</a>{% endif %}
 </nav>
 
 {% if waiting %}
 <section class="panel">
-  <div class="panel-h"><h2>مستنيين عملية</h2><span class="muted">قرارهم في آخر كشف «عملية» ومفيش عملية متسجّلة من يومها · الأقدم الأول</span></div>
+  <div class="panel-h"><h2>{% tr "مستنيين عملية" %}</h2><span class="muted">{% tr "قرارهم في آخر كشف «عملية» ومفيش عملية متسجّلة من يومها · الأقدم الأول" %}</span></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>العملية المقترحة</th><th>تاريخ القرار</th><th></th></tr></thead>
+    <thead><tr><th>{% tr "المريض" %}</th><th>{% tr "رقم الملف" %}</th><th>{% tr "التليفون" %}</th><th>{% tr "العملية المقترحة" %}</th><th>{% tr "تاريخ القرار" %}</th><th></th></tr></thead>
     <tbody>
     {% for r in waiting_rows %}
       <tr>
         {% include "_patient_cells.html" with p=r.patient %}
         <td>{{ r.decision.planned_procedure|default:"—" }}{% if r.decision.decision_notes %}<div class="muted">{{ r.decision.decision_notes|truncatechars:60 }}</div>{% endif %}</td>
-        <td class="num">{{ r.decided|date:"Y-m-d" }}<div class="muted">من {{ r.days }} يوم</div></td>
-        <td>{% if can.surgeries_edit %}<a class="btn sm primary" href="{{ r.register_url }}">تسجيل العملية</a>{% endif %}</td>
+        <td class="num">{{ r.decided|date:"Y-m-d" }}<div class="muted">{% tr "من" %} {{ r.days }} {% tr "يوم" %}</div></td>
+        <td>{% if can.surgeries_edit %}<a class="btn sm primary" href="{{ r.register_url }}">{% tr "تسجيل العملية" %}</a>{% endif %}</td>
       </tr>
-    {% empty %}<tr><td colspan="6" class="empty">مفيش مرضى مستنيين عملية.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="6" class="empty">{% tr "مفيش مرضى مستنيين عملية." %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>
@@ -42,43 +42,43 @@
 <form method="get" class="toolbar">
   <input type="hidden" name="period" value="{{ period }}">
   {% if pathology %}<input type="hidden" name="pathology" value="pending">{% endif %}
-  <input type="search" name="q" value="{{ q }}" placeholder="بحث باسم المريض، رقم الملف، التليفون، نوع العملية" aria-label="بحث" style="flex:1 1 280px">
+  <input type="search" name="q" value="{{ q }}" placeholder="{% tr 'بحث باسم المريض، رقم الملف، التليفون، نوع العملية' %}" aria-label="{% tr 'بحث' %}" style="flex:1 1 280px">
   {% if surgeons %}
-  <select name="surgeon" aria-label="الجراح" onchange="this.form.submit()">
-    <option value="">كل الجراحين</option>
+  <select name="surgeon" aria-label="{% tr 'الجراح' %}" onchange="this.form.submit()">
+    <option value="">{% tr "كل الجراحين" %}</option>
     {% for d in surgeons %}<option value="{{ d.pk }}"{% if d.pk|stringformat:"d" == surgeon %} selected{% endif %}>{{ d|person }}</option>{% endfor %}
   </select>
   {% endif %}
-  <button class="btn" type="submit">بحث</button>
-  {% if q or surgeon %}<a href="?period={{ period }}">مسح البحث</a>{% endif %}
+  <button class="btn" type="submit">{% tr "بحث" %}</button>
+  {% if q or surgeon %}<a href="?period={{ period }}">{% tr "مسح البحث" %}</a>{% endif %}
 </form>
 
 <section class="panel">
   <div class="tablewrap">
     <table>
-      <thead><tr><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
+      <thead><tr><th>{% tr "التاريخ" %}</th><th>{% tr "المريض" %}</th><th>{% tr "رقم الملف" %}</th><th>{% tr "التليفون" %}</th><th>{% tr "العملية" %}</th><th>{% tr "الجراح الرئيسي" %}</th><th>{% tr "التخدير" %}</th><th>{% tr "المدة" %}</th><th>{% tr "النتيجة" %}</th></tr></thead>
       <tbody>
       {% for s in page %}
         <tr>
           <td class="num"><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.date|date:"Y-m-d H:i" }}</a><div class="muted">{{ s.date|date:"l" }}</div></td>
           {% include "_patient_cells.html" with p=s.patient %}
-          <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
+          <td><a href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display|tr }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
           <td>{{ s.lead_surgeon|person }}</td>
-          <td>{{ s.get_anesthesia_type_display }}</td>
-          <td>{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> د{% else %}—{% endif %}</td>
+          <td>{{ s.get_anesthesia_type_display|tr }}</td>
+          <td>{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> {% tr "د" %}{% else %}—{% endif %}</td>
           <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
       {% empty %}
-        <tr><td colspan="9" class="empty">{% if pathology %}مفيش عينات باثولوجي بانتظار النتيجة.{% elif q or surgeon %}لا توجد عملية مطابقة للبحث.{% elif period == "upcoming" %}لا توجد عمليات قادمة.{% else %}لا توجد عمليات مسجلة.{% endif %}</td></tr>
+        <tr><td colspan="9" class="empty">{% if pathology %}{% tr "مفيش عينات باثولوجي بانتظار النتيجة." %}{% elif q or surgeon %}{% tr "لا توجد عملية مطابقة للبحث." %}{% elif period == "upcoming" %}{% tr "لا توجد عمليات قادمة." %}{% else %}{% tr "لا توجد عمليات مسجلة." %}{% endif %}</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
   {% if page.has_other_pages %}
   <div class="pager">
-    {% if page.has_previous %}<a class="btn sm" href="?{{ filters }}&page={{ page.previous_page_number }}">→ السابق</a>{% endif %}
-    <span class="muted">صفحة {{ page.number }} من {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn sm" href="?{{ filters }}&page={{ page.next_page_number }}">التالي ←</a>{% endif %}
+    {% if page.has_previous %}<a class="btn sm" href="?{{ filters }}&page={{ page.previous_page_number }}">{% tr "→ السابق" %}</a>{% endif %}
+    <span class="muted">{% tr "صفحة" %} {{ page.number }} {% tr "من" %} {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn sm" href="?{{ filters }}&page={{ page.next_page_number }}">{% tr "التالي ←" %}</a>{% endif %}
   </div>
   {% endif %}
 </section>

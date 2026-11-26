@@ -1,2 +1,2 @@
 {# the result as the doctor wrote it (free text); a chip only while it isn't written yet #}
-{% if s.outcome %}<span class="outcome-text" title="{{ s.outcome }}">{{ s.outcome|truncatechars:80 }}</span>{% elif s.is_upcoming %}<span class="chip info">مجدولة</span>{% else %}<span class="chip warn">النتيجة لم تُسجَّل</span>{% endif %}
+{% if s.outcome %}<span class="outcome-text" title="{{ s.outcome }}">{{ s.outcome|truncatechars:80 }}</span>{% elif s.is_upcoming %}<span class="chip info">{% tr "مجدولة" %}</span>{% else %}<span class="chip warn">{% tr "النتيجة لم تُسجَّل" %}</span>{% endif %}

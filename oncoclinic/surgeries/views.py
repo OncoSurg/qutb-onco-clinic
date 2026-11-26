@@ -4,6 +4,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from accounts.permissions import role_required
+from oncoclinic_core.i18n import tr
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
@@ -113,7 +114,7 @@ def surgery_create(request):
     form = SurgeryForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         surgery = form.save()
-        messages.success(request, f"تم تسجيل عملية {surgery.surgery_type.name} للمريض {surgery.patient.full_name}")
+        messages.success(request, tr("تم تسجيل عملية {0} للمريض {1}").format(surgery.surgery_type.name, surgery.patient.full_name))
         return redirect("surgeries:detail", pk=surgery.pk)
     return render(request, "surgeries/form.html", {"form": form})
 
@@ -155,7 +156,7 @@ def attachment_upload(request, pk):
         attachment = form.save(commit=False)
         attachment.surgery = surgery
         attachment.save()
-        messages.success(request, f"تم رفع المرفق: {attachment.title}")
+        messages.success(request, tr("تم رفع المرفق: {0}").format(attachment.title))
     else:
         messages.error(request, "لم يتم رفع المرفق. أدخل العنوان واختر الملف ثم حاول مرة أخرى.")
     return redirect(reverse("surgeries:detail", args=[surgery.pk]) + "#attachments")
@@ -168,9 +169,9 @@ def pathology_upload(request, pk):
     form = PathologyResultForm(request.POST, request.FILES, surgery=surgery)
     if form.is_valid():
         files = form.save(request.user)
-        messages.success(request, f"تم حفظ نتيجة الباثولوجي ({len(files)} ملف) للمريض {surgery.patient.full_name}")
+        messages.success(request, tr("تم حفظ نتيجة الباثولوجي ({0} ملف) للمريض {1}").format(len(files), surgery.patient.full_name))
     else:
-        messages.error(request, "لم يتم الحفظ. " + " ".join(e for errs in form.errors.values() for e in errs))
+        messages.error(request, tr("لم يتم الحفظ.") + " " + " ".join(tr(e) for errs in form.errors.values() for e in errs))
     return redirect(reverse("surgeries:detail", args=[surgery.pk]) + "#pathology")
 
 
@@ -190,7 +191,7 @@ def consent(request, pk):
             surgery.consent_signed_at = None
             surgery.consent_recorded_by = None
         surgery.save(update_fields=["consent_risks", "consent_witness", "consent_signed_at", "consent_recorded_by"])
-        messages.success(request, "تم تسجيل توقيع الإقرار" if surgery.consent_signed_at else "تم حفظ نص الإقرار")
+        messages.success(request, tr("تم تسجيل توقيع الإقرار") if surgery.consent_signed_at else tr("تم حفظ نص الإقرار"))
         return redirect("surgeries:consent", pk=surgery.pk)
     return render(request, "surgeries/consent.html", {
         "surgery": surgery, "form": form, "assistants": surgery.assistant_surgeons.all(),
@@ -263,11 +264,11 @@ def import_review(request):
             made, patients, types = apply(preview, chosen, request.user, doctor,
                                           mark_done=request.POST.get("mark_done") == "on")
             del request.session[IMPORT_KEY]
-            text = f"اتستوردت {made} عملية من «{data['name']}»"
+            text = tr("اتستوردت {0} عملية من «{1}»").format(made, data["name"])
             if patients:
-                text += f" · اتفتح {patients} ملف مريض جديد"
+                text += tr(" · اتفتح {0} ملف مريض جديد").format(patients)
             if types:
-                text += f" · اتضاف {types} نوع عملية جديد للقائمة بسعر 0 (عدّل أسعارها من الإدارة)"
+                text += tr(" · اتضاف {0} نوع عملية جديد للقائمة بسعر 0 (عدّل أسعارها من الإدارة)").format(types)
             messages.success(request, text)
             return redirect(reverse("surgeries:list") + "?period=all")
 

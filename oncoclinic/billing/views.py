@@ -3,6 +3,7 @@ from urllib.parse import urlencode
 
 from django.contrib import messages
 from accounts.permissions import role_required
+from oncoclinic_core.i18n import tr
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, DecimalField, ExpressionWrapper, F, Q, Sum
@@ -110,7 +111,7 @@ def invoice_create(request):
         from .visits import visit_invoice
         existing = visit_invoice(followup)
         if existing:
-            messages.info(request, f"الزيارة دي ليها فاتورة كشف بالفعل: {existing.invoice_number}")
+            messages.info(request, tr("الزيارة دي ليها فاتورة كشف بالفعل: {0}").format(existing.invoice_number))
             return redirect("billing:detail", pk=existing.pk)
     initial = {"patient": patient and patient.pk,
                "related_surgery": surgery and surgery.pk,
@@ -129,7 +130,7 @@ def invoice_create(request):
             formset.instance = invoice
             formset.save()
             invoice.refresh_payment_totals()
-        messages.success(request, f"تم إصدار الفاتورة {invoice.invoice_number} للمريض {invoice.patient.full_name}")
+        messages.success(request, tr("تم إصدار الفاتورة {0} للمريض {1}").format(invoice.invoice_number, invoice.patient.full_name))
         return redirect("billing:detail", pk=invoice.pk)
 
     return render(request, "billing/form.html", {"form": form, "formset": formset, "surgery": surgery})
@@ -181,8 +182,8 @@ def visit_charge(request, pk):
     visit = get_object_or_404(FollowUp.objects.select_related("patient"), pk=pk)
     invoice = charge_visit(visit, visit_prices()[visit.visit_type], request.user)
     if invoice:
-        messages.success(request, f"تم تحصيل {visit.get_visit_type_display()} {invoice.total_amount:,.0f} ج.م "
-                                  f"من {visit.patient.full_name} · فاتورة {invoice.invoice_number}")
+        messages.success(request, tr("تم تحصيل {0} {1} ج.م من {2} · فاتورة {3}").format(
+            tr(visit.get_visit_type_display()), f"{invoice.total_amount:,.0f}", visit.patient.full_name, invoice.invoice_number))
     else:
         messages.error(request, "الزيارة دي اتحصّلت قبل كده، أو سعر الكشف مش متسجّل (الإدارة ← أسعار الكشوفات).")
     from django.utils.http import url_has_allowed_host_and_scheme
@@ -203,9 +204,9 @@ def payment_add(request, pk):
             payment.received_by = request.user
             payment.save()
             invoice.refresh_payment_totals()
-        messages.success(request, f"تم تسجيل دفعة {payment.amount:,.2f} ج.م · المتبقي {invoice.remaining_amount:,.2f} ج.م")
+        messages.success(request, tr("تم تسجيل دفعة {0} ج.م · المتبقي {1} ج.م").format(f"{payment.amount:,.2f}", f"{invoice.remaining_amount:,.2f}"))
     else:
-        messages.error(request, " ".join(e for errs in form.errors.values() for e in errs))
+        messages.error(request, " ".join(tr(e) for errs in form.errors.values() for e in errs))
     return redirect(reverse("billing:detail", args=[invoice.pk]) + "#payments")
 
 

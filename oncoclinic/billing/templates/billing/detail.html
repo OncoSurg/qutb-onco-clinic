@@ -1,44 +1,44 @@
 {% extends "base.html" %}
 {% load people %}
 {% load money %}
-{% block title %}فاتورة {{ invoice.invoice_number }}{% endblock %}
+{% block title %}{% tr "فاتورة" %} {{ invoice.invoice_number }}{% endblock %}
 {% block content %}
 {% with inv=invoice %}
 <div class="print-only" style="text-align:center;margin-bottom:12px">
-  <h2>عيادة د. ياسر قطب لجراحة الأورام والمناظير</h2>
-  <div>بني سويف · تليفون <span class="num">01021615100</span></div>
+  <h2>{% tr "عيادة د. ياسر قطب لجراحة الأورام والمناظير" %}</h2>
+  <div>{% tr "بني سويف · تليفون" %} <span class="num">01021615100</span></div>
 </div>
 
 <div class="head">
   <div>
-    <h1>فاتورة <span class="num">{{ inv.invoice_number }}</span></h1>
-    <p><span class="num">{{ inv.created_at|date:"Y-m-d" }}</span> · <span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></p>
+    <h1>{% tr "فاتورة" %} <span class="num">{{ inv.invoice_number }}</span></h1>
+    <p><span class="num">{{ inv.created_at|date:"Y-m-d" }}</span> · <span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display|tr }}</span></p>
   </div>
   <div class="actions no-print">
-    {% if can.billing_edit %}<a class="btn" href="{% url 'billing:update' inv.pk %}">تعديل البنود</a>{% endif %}
-    <button class="btn" type="button" onclick="window.print()">طباعة</button>
-    {% if inv.remaining_amount > 0 %}<a class="btn primary" href="#payments">تسجيل دفعة</a>{% endif %}
+    {% if can.billing_edit %}<a class="btn" href="{% url 'billing:update' inv.pk %}">{% tr "تعديل البنود" %}</a>{% endif %}
+    <button class="btn" type="button" onclick="window.print()">{% tr "طباعة" %}</button>
+    {% if inv.remaining_amount > 0 %}<a class="btn primary" href="#payments">{% tr "تسجيل دفعة" %}</a>{% endif %}
   </div>
 </div>
 
 <div class="facts">
-  <div class="fact"><span class="k">اسم المريض</span><span class="v"><a href="{% url 'patients:detail' inv.patient_id %}">{{ inv.patient.full_name }}</a></span></div>
-  <div class="fact"><span class="k">رقم الملف</span><span class="v num">{{ inv.patient.file_number }}</span></div>
-  <div class="fact"><span class="k">رقم التليفون</span><span class="v num">{{ inv.patient.phone }}</span></div>
-  {% if inv.related_surgery %}<div class="fact"><span class="k">العملية</span><span class="v">{% if can.surgeries_view %}<a href="{% url 'surgeries:detail' inv.related_surgery_id %}">{{ inv.related_surgery.surgery_type.name }}</a>{% else %}{{ inv.related_surgery.surgery_type.name }}{% endif %} · <span class="num">{{ inv.related_surgery.date|date:"Y-m-d" }}</span></span></div>{% endif %}
-  {% if inv.related_followup %}<div class="fact"><span class="k">المتابعة</span><span class="v num">{{ inv.related_followup.scheduled_at|date:"Y-m-d H:i" }}</span></div>{% endif %}
-  {% if inv.notes %}<div class="fact"><span class="k">ملاحظات</span><span class="v">{{ inv.notes }}</span></div>{% endif %}
+  <div class="fact"><span class="k">{% tr "اسم المريض" %}</span><span class="v"><a href="{% url 'patients:detail' inv.patient_id %}">{{ inv.patient.full_name }}</a></span></div>
+  <div class="fact"><span class="k">{% tr "رقم الملف" %}</span><span class="v num">{{ inv.patient.file_number }}</span></div>
+  <div class="fact"><span class="k">{% tr "رقم التليفون" %}</span><span class="v num">{{ inv.patient.phone }}</span></div>
+  {% if inv.related_surgery %}<div class="fact"><span class="k">{% tr "العملية" %}</span><span class="v">{% if can.surgeries_view %}<a href="{% url 'surgeries:detail' inv.related_surgery_id %}">{{ inv.related_surgery.surgery_type.name }}</a>{% else %}{{ inv.related_surgery.surgery_type.name }}{% endif %} · <span class="num">{{ inv.related_surgery.date|date:"Y-m-d" }}</span></span></div>{% endif %}
+  {% if inv.related_followup %}<div class="fact"><span class="k">{% tr "المتابعة" %}</span><span class="v num">{{ inv.related_followup.scheduled_at|date:"Y-m-d H:i" }}</span></div>{% endif %}
+  {% if inv.notes %}<div class="fact"><span class="k">{% tr "ملاحظات" %}</span><span class="v">{{ inv.notes }}</span></div>{% endif %}
 </div>
 
 <section class="panel">
-  <div class="panel-h"><h2>البنود</h2></div>
+  <div class="panel-h"><h2>{% tr "البنود" %}</h2></div>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>البند</th><th>البيان</th><th>المستحق</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr></thead>
+      <thead><tr><th>{% tr "البند" %}</th><th>{% tr "البيان" %}</th><th>{% tr "المستحق" %}</th><th>{% tr "الكمية" %}</th><th>{% tr "سعر الوحدة" %}</th><th>{% tr "الإجمالي" %}</th></tr></thead>
       <tbody>
       {% for item in items %}
         <tr>
-          <td>{{ item.get_item_type_display }}</td>
+          <td>{{ item.get_item_type_display|tr }}</td>
           <td>{{ item.description }}</td>
           <td>{{ item.payee|default:"—" }}</td>
           <td class="num">{{ item.quantity }}</td>
@@ -51,44 +51,44 @@
   </div>
   <div class="panel-b" style="display:flex;justify-content:flex-end">
     <div class="totals">
-      <div class="big"><span>الإجمالي</span><span class="money">{{ inv.total_amount|money }} ج.م</span></div>
-      <div><span>المدفوع</span><span class="money">{{ inv.amount_paid|money }} ج.م</span></div>
-      <div class="big" {% if inv.remaining_amount > 0 %}style="color:var(--bad)"{% endif %}><span>المتبقي</span><span class="money">{{ inv.remaining_amount|money }} ج.م</span></div>
+      <div class="big"><span>{% tr "الإجمالي" %}</span><span class="money">{{ inv.total_amount|money }} {% tr "ج.م" %}</span></div>
+      <div><span>{% tr "المدفوع" %}</span><span class="money">{{ inv.amount_paid|money }} {% tr "ج.م" %}</span></div>
+      <div class="big" {% if inv.remaining_amount > 0 %}style="color:var(--bad)"{% endif %}><span>{% tr "المتبقي" %}</span><span class="money">{{ inv.remaining_amount|money }} {% tr "ج.م" %}</span></div>
     </div>
   </div>
 </section>
 
 {% if can.billing_finance and breakdown %}
 <section class="panel no-print">
-  <div class="panel-h"><h2>توزيع المبلغ</h2><span class="muted">مبالغ تُحصَّل لصالح آخرين</span></div>
+  <div class="panel-h"><h2>{% tr "توزيع المبلغ" %}</h2><span class="muted">{% tr "مبالغ تُحصَّل لصالح آخرين" %}</span></div>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>البند</th><th>المستحق</th><th>المبلغ</th></tr></thead>
+      <thead><tr><th>{% tr "البند" %}</th><th>{% tr "المستحق" %}</th><th>{% tr "المبلغ" %}</th></tr></thead>
       <tbody>
       {% for row in breakdown %}
-        <tr><td>{{ row.type }}</td><td>{{ row.payee }}</td><td class="money">{{ row.amount|money }} ج.م</td></tr>
+        <tr><td>{{ row.type }}</td><td>{{ row.payee }}</td><td class="money">{{ row.amount|money }} {% tr "ج.م" %}</td></tr>
       {% endfor %}
       </tbody>
-      <tfoot><tr><td colspan="2">صافي العيادة</td><td class="money">{{ clinic_net|money }} ج.م</td></tr></tfoot>
+      <tfoot><tr><td colspan="2">{% tr "صافي العيادة" %}</td><td class="money">{{ clinic_net|money }} {% tr "ج.م" %}</td></tr></tfoot>
     </table>
   </div>
 </section>
 {% endif %}
 
 <section class="panel" id="payments">
-  <div class="panel-h"><h2>الدفعات</h2></div>
+  <div class="panel-h"><h2>{% tr "الدفعات" %}</h2></div>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>التاريخ</th><th>المبلغ</th><th>طريقة الدفع</th><th>استلمها</th></tr></thead>
+      <thead><tr><th>{% tr "التاريخ" %}</th><th>{% tr "المبلغ" %}</th><th>{% tr "طريقة الدفع" %}</th><th>{% tr "استلمها" %}</th></tr></thead>
       <tbody>
       {% for p in payments %}
         <tr>
           <td class="num">{{ p.paid_at|date:"Y-m-d H:i" }}</td>
-          <td class="money">{{ p.amount|money }} ج.م</td>
-          <td>{{ p.get_method_display }}</td>
+          <td class="money">{{ p.amount|money }} {% tr "ج.م" %}</td>
+          <td>{{ p.get_method_display|tr }}</td>
           <td>{{ p.received_by|person }}</td>
         </tr>
-      {% empty %}<tr><td colspan="4" class="empty">لم تُسجَّل أي دفعة بعد.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="4" class="empty">{% tr "لم تُسجَّل أي دفعة بعد." %}</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
@@ -98,16 +98,16 @@
 <form method="post" action="{% url 'billing:payment-add' inv.pk %}" class="stack">
   {% csrf_token %}
   <fieldset>
-    <legend>تسجيل دفعة · المتبقي <span class="money">{{ inv.remaining_amount|money }}</span> ج.م</legend>
+    <legend>{% tr "تسجيل دفعة · المتبقي" %} <span class="money">{{ inv.remaining_amount|money }}</span> {% tr "ج.م" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=payment_form.amount %}
       {% include "_field.html" with field=payment_form.method %}
     </div>
-    <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">تسجيل الدفعة</button></div>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">{% tr "تسجيل الدفعة" %}</button></div>
   </fieldset>
 </form>
 {% endif %}
 
-<p class="muted" style="margin:0">أصدرها {{ inv.issued_by|person }} في {{ inv.created_at|date:"Y-m-d H:i" }}</p>
+<p class="muted" style="margin:0">{% tr "أصدرها" %} {{ inv.issued_by|person }} {% tr "في" %} {{ inv.created_at|date:"Y-m-d H:i" }}</p>
 {% endwith %}
 {% endblock %}

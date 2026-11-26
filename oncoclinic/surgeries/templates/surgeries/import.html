@@ -1,27 +1,27 @@
 {% extends "base.html" %}
-{% block title %}استيراد عمليات{% endblock %}
+{% block title %}{% tr "استيراد عمليات" %}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>استيراد العمليات من ملف</h1>
-    <p>من تطبيق الـ logbook على الموبايل: صدّر العمليات كملف Excel (.xlsx) أو CSV، وارفعه هنا.</p>
+    <h1>{% tr "استيراد العمليات من ملف" %}</h1>
+    <p>{% tr "من تطبيق الـ logbook على الموبايل: صدّر العمليات كملف Excel (.xlsx) أو CSV، وارفعه هنا." %}</p>
   </div>
 </div>
 {% if error %}<div class="msg error">{{ error }}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" class="stack">
   {% csrf_token %}
   <fieldset>
-    <legend>الملف</legend>
+    <legend>{% tr "الملف" %}</legend>
     <div class="field">
-      <label for="id_file">ملف العمليات *</label>
+      <label for="id_file">{% tr "ملف العمليات *" %}</label>
       <input type="file" name="file" id="id_file" accept=".xlsx,.xlsm,.csv" required>
-      <span class="help">أول صف في الملف لازم يكون عناوين الأعمدة (التاريخ، اسم العملية، اسم المريض…) · لحد 2000 عملية في المرة</span>
+      <span class="help">{% tr "أول صف في الملف لازم يكون عناوين الأعمدة (التاريخ، اسم العملية، اسم المريض…) · لحد 2000 عملية في المرة" %}</span>
     </div>
-    <p class="muted" style="margin:12px 0 0">الخطوة الجاية: هتشوف كل عمود اتربط بإيه، وكل عملية هتتسجّل لمين، قبل ما أي حاجة تتحفظ.</p>
+    <p class="muted" style="margin:12px 0 0">{% tr "الخطوة الجاية: هتشوف كل عمود اتربط بإيه، وكل عملية هتتسجّل لمين، قبل ما أي حاجة تتحفظ." %}</p>
   </fieldset>
   <div class="actions">
-    <button class="btn primary" type="submit">رفع ومراجعة</button>
-    <a class="btn" href="{% url 'surgeries:list' %}">إلغاء</a>
+    <button class="btn primary" type="submit">{% tr "رفع ومراجعة" %}</button>
+    <a class="btn" href="{% url 'surgeries:list' %}">{% tr "إلغاء" %}</a>
   </div>
 </form>
 {% endblock %}

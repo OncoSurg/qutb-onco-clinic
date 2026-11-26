@@ -227,3 +227,19 @@ class EnglishScreensTests(TestCase):
         self.assertIn("Book a new appointment", booking)
         saved = self.client.post(reverse("patients:create"), {"full_name": "مريض جديد", "first_visit": ""}, follow=True)
         self.assertContains(saved, "registered · file")
+
+    def test_surgeries_and_invoices_in_english(self):
+        """Phase 3: surgery list / form and invoice list / form for an English user."""
+        doctor = User.objects.create_user("doc3", password="x", role=User.Role.DOCTOR, language="en",
+                                          is_superuser=True)
+        self.client.force_login(doctor)
+        surgeries = self.client.get(reverse("surgeries:list")).content.decode()
+        self.assertIn("Record surgery", surgeries)
+        self.assertNotIn("تسجيل عملية", surgeries)
+        form = self.client.get(reverse("surgeries:create")).content.decode()
+        self.assertIn("Surgical team", form)
+        invoices = self.client.get(reverse("billing:list")).content.decode()
+        self.assertIn("Financial report", invoices)
+        self.assertNotIn("التقرير المالي", invoices)
+        new = self.client.get(reverse("billing:create")).content.decode()
+        self.assertIn("Invoice total", new)

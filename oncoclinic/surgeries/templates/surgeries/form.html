@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}{% if surgery %}تعديل عملية{% else %}تسجيل عملية{% endif %}{% endblock %}
+{% block title %}{% if surgery %}{% tr "تعديل عملية" %}{% else %}{% tr "تسجيل عملية" %}{% endif %}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>{% if surgery %}تعديل بيانات العملية{% else %}تسجيل عملية جراحية{% endif %}</h1>
+    <h1>{% if surgery %}{% tr "تعديل بيانات العملية" %}{% else %}{% tr "تسجيل عملية جراحية" %}{% endif %}</h1>
     {% if surgery %}<p>{{ surgery.surgery_type.name }} · <span class="inline">{% include "_patient_ref.html" with p=surgery.patient %}</span></p>{% endif %}
   </div>
 </div>
 
 <form method="post" class="stack" novalidate>
   {% csrf_token %}
-  {% if form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% if form.errors %}<div class="msg error">{% tr "راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى." %}</div>{% endif %}
   <fieldset>
-    <legend>العملية</legend>
+    <legend>{% tr "العملية" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=form.patient %}
       {% include "_field.html" with field=form.surgery_type %}
@@ -24,7 +24,7 @@
     </div>
   </fieldset>
   <fieldset>
-    <legend>الفريق الجراحي</legend>
+    <legend>{% tr "الفريق الجراحي" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=form.lead_surgeon %}
       {% include "_field.html" with field=form.anesthesiologist %}
@@ -32,22 +32,22 @@
     </div>
   </fieldset>
   <fieldset>
-    <legend>الملاحظات والنتيجة</legend>
+    <legend>{% tr "الملاحظات والنتيجة" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=form.pre_op_notes %}
       {% include "_field.html" with field=form.post_op_notes %}
       {% include "_field.html" with field=form.complications %}
       {% include "_field.html" with field=form.outcome %}
       <div class="field">
-        <label for="{{ form.pathology_sent.id_for_label }}">عينة الباثولوجي</label>
-        <div style="display:flex;gap:8px;align-items:center;padding:8px 0">{{ form.pathology_sent }} <span>{{ form.pathology_sent.label }}</span></div>
+        <label for="{{ form.pathology_sent.id_for_label }}">{% tr "عينة الباثولوجي" %}</label>
+        <div style="display:flex;gap:8px;align-items:center;padding:8px 0">{{ form.pathology_sent }} <span>{{ form.pathology_sent.label|tr }}</span></div>
         <span class="help">{{ form.pathology_sent.help_text }}</span>
       </div>
     </div>
   </fieldset>
   <div class="actions">
-    <button class="btn primary" type="submit">{% if surgery %}حفظ التعديلات{% else %}تسجيل العملية{% endif %}</button>
-    <a class="btn" href="{% if surgery %}{% url 'surgeries:detail' surgery.pk %}{% else %}{% url 'surgeries:list' %}{% endif %}">إلغاء</a>
+    <button class="btn primary" type="submit">{% if surgery %}{% tr "حفظ التعديلات" %}{% else %}{% tr "تسجيل العملية" %}{% endif %}</button>
+    <a class="btn" href="{% if surgery %}{% url 'surgeries:detail' surgery.pk %}{% else %}{% url 'surgeries:list' %}{% endif %}">{% tr "إلغاء" %}</a>
   </div>
 </form>
 {% endblock %}

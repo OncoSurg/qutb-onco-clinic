@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from oncoclinic_core.forms import ArabicEmptyLabelMixin, DatalistInput, distinct_values
+from oncoclinic_core.i18n import translate_form
 from patients.forms import MultipleFileField, save_uploads
 from patients.models import PatientAttachment
 from .models import Surgery, SurgeryAttachment, SurgeryType
@@ -50,6 +51,7 @@ class SurgeryForm(ArabicEmptyLabelMixin, forms.ModelForm):
         self.fields["hospital"].widget = DatalistInput(options=distinct_values(Surgery.objects.all(), "hospital"))
         self.fields["pathology_sent"].help_text = (
             "علّمها لو اتاخدت عينة واتبعتت للمعمل · تفضل «بانتظار النتيجة» لحد ما النتيجة تترفع")
+        translate_form(self)  # labels and help set above, for English users
 
     def clean(self):
         cleaned = super().clean()

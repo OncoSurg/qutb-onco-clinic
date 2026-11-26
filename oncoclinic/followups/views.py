@@ -242,7 +242,7 @@ def plan(request, surgery_pk):
                     requested_tests="" if v["label"] == "متابعة الجرح" else d["tests"],
                 )
                 created += 1
-            messages.success(request, f"تم حجز {created} موعد متابعة للمريض {surgery.patient.full_name}"
-                             + (f" · تم تخطي {len(visits) - created} يوم محجوز من قبل" if created < len(visits) else ""))
+            messages.success(request, tr("تم حجز {0} موعد متابعة للمريض {1}").format(created, surgery.patient.full_name)
+                             + (tr(" · تم تخطي {0} يوم محجوز من قبل").format(len(visits) - created) if created < len(visits) else ""))
             return redirect("surgeries:detail", pk=surgery.pk)
     return render(request, "followups/plan.html", {"surgery": surgery, "form": form, "visits": visits})

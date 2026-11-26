@@ -15,68 +15,68 @@
     </p>
   </div>
   <div class="actions">
-    {% if can.surgeries_edit %}<a class="btn" href="{% url 'surgeries:update' s.pk %}">تعديل العملية</a>{% endif %}
-    <a class="btn" href="{% url 'surgeries:consent' s.pk %}">إقرار الموافقة {% if s.consent_signed_at %}<span class="chip ok">موقَّع</span>{% else %}<span class="chip bad">لم يُوقَّع</span>{% endif %}</a>
-    {% if can.surgeries_edit %}<a class="btn" href="{% url 'followups:plan' s.pk %}">خطة المتابعة</a>{% endif %}
-    {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">حجز متابعة بعد العملية</a>{% endif %}
+    {% if can.surgeries_edit %}<a class="btn" href="{% url 'surgeries:update' s.pk %}">{% tr "تعديل العملية" %}</a>{% endif %}
+    <a class="btn" href="{% url 'surgeries:consent' s.pk %}">{% tr "إقرار الموافقة" %} {% if s.consent_signed_at %}<span class="chip ok">{% tr "موقَّع" %}</span>{% else %}<span class="chip bad">{% tr "لم يُوقَّع" %}</span>{% endif %}</a>
+    {% if can.surgeries_edit %}<a class="btn" href="{% url 'followups:plan' s.pk %}">{% tr "خطة المتابعة" %}</a>{% endif %}
+    {% if can.followups_book %}<a class="btn primary" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">{% tr "حجز متابعة بعد العملية" %}</a>{% endif %}
   </div>
 </div>
 
 {% if s.is_upcoming and not s.consent_signed_at %}
-<div class="msg error">لم يُسجَّل توقيع المريض على إقرار الموافقة بعد. <a href="{% url 'surgeries:consent' s.pk %}">اطبع الإقرار وسجّل التوقيع</a></div>
+<div class="msg error">{% tr "لم يُسجَّل توقيع المريض على إقرار الموافقة بعد." %} <a href="{% url 'surgeries:consent' s.pk %}">{% tr "اطبع الإقرار وسجّل التوقيع" %}</a></div>
 {% endif %}
 {% if not s.is_upcoming and not s.outcome %}
-<div class="msg error">العملية تمت ولم تُسجَّل نتيجتها بعد.{% if can.surgeries_edit %} <a href="{% url 'surgeries:update' s.pk %}">سجِّل النتيجة</a>{% endif %}</div>
+<div class="msg error">{% tr "العملية تمت ولم تُسجَّل نتيجتها بعد." %}{% if can.surgeries_edit %} <a href="{% url 'surgeries:update' s.pk %}">{% tr "سجِّل النتيجة" %}</a>{% endif %}</div>
 {% endif %}
 
 <div class="facts">
-  <div class="fact"><span class="k">المستشفى</span><span class="v">{{ s.hospital|default:"—" }}</span></div>
-  <div class="fact"><span class="k">نوع الخدمة</span><span class="v"><span class="chip svc-{{ s.service_type }}">{{ s.get_service_type_display }}</span></span></div>
-  <div class="fact"><span class="k">الجراح الرئيسي</span><span class="v">{{ s.lead_surgeon|person }}</span></div>
-  <div class="fact"><span class="k">الجراحون المساعدون</span><span class="v">{% for a in assistants %}{{ a|person }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</span></div>
-  <div class="fact"><span class="k">طبيب التخدير</span><span class="v">{{ s.anesthesiologist|default:"—" }}</span></div>
-  <div class="fact"><span class="k">نوع التخدير</span><span class="v">{{ s.get_anesthesia_type_display }}</span></div>
-  <div class="fact"><span class="k">مدة العملية</span><span class="v">{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> دقيقة{% else %}—{% endif %}</span></div>
-  <div class="fact"><span class="k">السعر الافتراضي</span><span class="v"><span class="money">{{ s.surgery_type.default_price|money }}</span> ج.م</span></div>
-  <div class="fact"><span class="k">التشخيص</span><span class="v">{{ s.patient.tumor_type|default:"—" }}{% if s.patient.tumor_stage %} · {{ s.patient.tumor_stage }}{% endif %}</span></div>
+  <div class="fact"><span class="k">{% tr "المستشفى" %}</span><span class="v">{{ s.hospital|default:"—" }}</span></div>
+  <div class="fact"><span class="k">{% tr "نوع الخدمة" %}</span><span class="v"><span class="chip svc-{{ s.service_type }}">{{ s.get_service_type_display|tr }}</span></span></div>
+  <div class="fact"><span class="k">{% tr "الجراح الرئيسي" %}</span><span class="v">{{ s.lead_surgeon|person }}</span></div>
+  <div class="fact"><span class="k">{% tr "الجراحون المساعدون" %}</span><span class="v">{% for a in assistants %}{{ a|person }}{% if not forloop.last %}{% tr "،" %} {% endif %}{% empty %}—{% endfor %}</span></div>
+  <div class="fact"><span class="k">{% tr "طبيب التخدير" %}</span><span class="v">{{ s.anesthesiologist|default:"—" }}</span></div>
+  <div class="fact"><span class="k">{% tr "نوع التخدير" %}</span><span class="v">{{ s.get_anesthesia_type_display|tr }}</span></div>
+  <div class="fact"><span class="k">{% tr "مدة العملية" %}</span><span class="v">{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> {% tr "دقيقة" %}{% else %}—{% endif %}</span></div>
+  <div class="fact"><span class="k">{% tr "السعر الافتراضي" %}</span><span class="v"><span class="money">{{ s.surgery_type.default_price|money }}</span> {% tr "ج.م" %}</span></div>
+  <div class="fact"><span class="k">{% tr "التشخيص" %}</span><span class="v">{{ s.patient.tumor_type|dx|default:"—" }}{% if s.patient.tumor_stage %} · {{ s.patient.tumor_stage }}{% endif %}</span></div>
 </div>
 
 <div class="blocks">
-  <div class="block"><div class="k">ملاحظات ما قبل العملية</div><p>{{ s.pre_op_notes|default:"لا يوجد" }}</p></div>
-  <div class="block"><div class="k">نتيجة العملية</div><p>{{ s.outcome|default:"لم تُسجَّل بعد"|linebreaksbr }}</p></div>
-  <div class="block"><div class="k">ملاحظات ما بعد العملية</div><p>{{ s.post_op_notes|default:"لا يوجد" }}</p></div>
-  <div class="block"><div class="k">المضاعفات</div><p>{{ s.complications|default:"لا يوجد" }}</p></div>
-  <div class="block"><div class="k">حساسية المريض</div><p>{{ s.patient.allergies|default:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">{% tr "ملاحظات ما قبل العملية" %}</div><p>{{ s.pre_op_notes|or_tr:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">{% tr "نتيجة العملية" %}</div><p>{{ s.outcome|or_tr:"لم تُسجَّل بعد"|linebreaksbr }}</p></div>
+  <div class="block"><div class="k">{% tr "ملاحظات ما بعد العملية" %}</div><p>{{ s.post_op_notes|or_tr:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">{% tr "المضاعفات" %}</div><p>{{ s.complications|or_tr:"لا يوجد" }}</p></div>
+  <div class="block"><div class="k">{% tr "حساسية المريض" %}</div><p>{{ s.patient.allergies|or_tr:"لا يوجد" }}</p></div>
 </div>
 
 {% if s.pathology_sent or pathology_files or pathology_form %}
 <section class="panel" id="pathology">
-  <div class="panel-h"><h2>عينة الباثولوجي</h2>{% include "surgeries/_pathology_chip.html" with files=pathology_files %}</div>
+  <div class="panel-h"><h2>{% tr "عينة الباثولوجي" %}</h2>{% include "surgeries/_pathology_chip.html" with files=pathology_files %}</div>
   {% if pathology_files %}
   <div class="path-files">
     {% for a in pathology_files %}
-      <a class="btn" href="{{ a.file.url }}" target="_blank" rel="noopener">📄 فتح {{ a.title }}</a>
-      <span class="muted">رُفع <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }} · {{ a.get_source_display }}</span>
+      <a class="btn" href="{{ a.file.url }}" target="_blank" rel="noopener">{% tr "📄 فتح" %} {{ a.title }}</a>
+      <span class="muted">{% tr "رُفع" %} <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }} · {{ a.get_source_display|tr }}</span>
     {% endfor %}
   </div>
-  {% if can.patients_clinical %}<p class="muted" style="margin:0 16px 12px">التقرير محفوظ في مرفقات المريض (تقرير باثولوجي). <a href="{% url 'patients:detail' s.patient_id %}?tab=exam#onco-data">سجّل النوع النسيجي والمستقبلات في ورقة الكشف ←</a></p>{% endif %}
+  {% if can.patients_clinical %}<p class="muted" style="margin:0 16px 12px">{% tr "التقرير محفوظ في مرفقات المريض (تقرير باثولوجي)." %} <a href="{% url 'patients:detail' s.patient_id %}?tab=exam#onco-data">{% tr "سجّل النوع النسيجي والمستقبلات في ورقة الكشف ←" %}</a></p>{% endif %}
   {% elif s.pathology_sent %}
-  <p class="empty">العينة اتبعتت للمعمل ولسه النتيجة ما اترفعتش.</p>
+  <p class="empty">{% tr "العينة اتبعتت للمعمل ولسه النتيجة ما اترفعتش." %}</p>
   {% else %}
-  <p class="empty">مفيش عينة باثولوجي مسجّلة للعملية دي. لو اتاخدت عينة، ارفع نتيجتها هنا لما توصل، أو علّم «أُرسلت عينة باثولوجي» من تعديل العملية.</p>
+  <p class="empty">{% tr "مفيش عينة باثولوجي مسجّلة للعملية دي. لو اتاخدت عينة، ارفع نتيجتها هنا لما توصل، أو علّم «أُرسلت عينة باثولوجي» من تعديل العملية." %}</p>
   {% endif %}
   {% if pathology_form %}
   <form method="post" action="{% url 'surgeries:pathology-upload' s.pk %}" enctype="multipart/form-data" class="path-form">
     {% csrf_token %}
     <details {% if s.pathology_pending %}open{% endif %}>
-      <summary>{% if pathology_files %}إضافة صفحة أو تقرير تاني{% else %}رفع نتيجة العينة{% endif %}</summary>
+      <summary>{% if pathology_files %}{% tr "إضافة صفحة أو تقرير تاني" %}{% else %}{% tr "رفع نتيجة العينة" %}{% endif %}</summary>
       <div class="grid">
         {% include "_field.html" with field=pathology_form.files %}
         {% include "_field.html" with field=pathology_form.source %}
         {% include "_field.html" with field=pathology_form.test_date %}
         {% if pathology_form.existing.field.queryset.exists %}{% include "_field.html" with field=pathology_form.existing %}{% endif %}
       </div>
-      <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">حفظ النتيجة</button></div>
+      <div class="actions" style="margin-top:12px"><button class="btn primary" type="submit">{% tr "حفظ النتيجة" %}</button></div>
     </details>
   </form>
   {% endif %}
@@ -85,36 +85,36 @@
 
 <div class="cols">
   <section class="panel">
-    <div class="panel-h"><h2>المتابعات المرتبطة</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">+ حجز متابعة</a>{% endif %}</div>
+    <div class="panel-h"><h2>{% tr "المتابعات المرتبطة" %}</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ s.patient_id }}&surgery={{ s.pk }}">{% tr "+ حجز متابعة" %}</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>الموعد</th><th>الطبيب</th><th>الحالة</th><th></th></tr></thead>
+      <thead><tr><th>{% tr "الموعد" %}</th><th>{% tr "الطبيب" %}</th><th>{% tr "الحالة" %}</th><th></th></tr></thead>
       <tbody>
       {% for f in followups %}
         <tr>
           <td class="num">{{ f.scheduled_at|date:"Y-m-d H:i" }}</td>
           <td>{{ f.doctor|person }}</td>
-          <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
-          <td><a href="{% url 'followups:update' f.pk %}">فتح</a></td>
+          <td><span class="chip {{ f.status }}">{{ f.get_status_display|tr }}</span></td>
+          <td><a href="{% url 'followups:update' f.pk %}">{% tr "فتح" %}</a></td>
         </tr>
-      {% empty %}<tr><td colspan="4" class="empty">لا توجد متابعات مرتبطة بهذه العملية.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="4" class="empty">{% tr "لا توجد متابعات مرتبطة بهذه العملية." %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
 
   {% if can.billing_view %}
   <section class="panel">
-    <div class="panel-h"><h2>الفواتير</h2>{% if can.billing_create %}<a class="btn sm" href="{% url 'billing:create' %}?surgery={{ s.pk }}">+ فاتورة العملية</a>{% endif %}</div>
+    <div class="panel-h"><h2>{% tr "الفواتير" %}</h2>{% if can.billing_create %}<a class="btn sm" href="{% url 'billing:create' %}?surgery={{ s.pk }}">{% tr "+ فاتورة العملية" %}</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>رقم الفاتورة</th><th>الإجمالي</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>{% tr "رقم الفاتورة" %}</th><th>{% tr "الإجمالي" %}</th><th>{% tr "المتبقي" %}</th><th>{% tr "الحالة" %}</th></tr></thead>
       <tbody>
       {% for inv in invoices %}
         <tr>
           <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
           <td class="money">{{ inv.total_amount|money }}</td>
           <td class="money">{{ inv.remaining_amount|money }}</td>
-          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
+          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display|tr }}</span></td>
         </tr>
-      {% empty %}<tr><td colspan="4" class="empty">لا توجد فواتير لهذه العملية.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="4" class="empty">{% tr "لا توجد فواتير لهذه العملية." %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
@@ -122,13 +122,13 @@
 </div>
 
 <section class="panel" id="attachments">
-  <div class="panel-h"><h2>صور وتقارير العملية</h2></div>
+  <div class="panel-h"><h2>{% tr "صور وتقارير العملية" %}</h2></div>
   <div class="tablewrap"><table>
-    <thead><tr><th>العنوان</th><th>تاريخ الرفع</th></tr></thead>
+    <thead><tr><th>{% tr "العنوان" %}</th><th>{% tr "تاريخ الرفع" %}</th></tr></thead>
     <tbody>
     {% for a in attachments %}
       <tr><td><a href="{{ a.file.url }}" target="_blank" rel="noopener">{{ a.title }}</a></td><td class="num">{{ a.uploaded_at|date:"Y-m-d" }}</td></tr>
-    {% empty %}<tr><td colspan="2" class="empty">لا توجد مرفقات.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="2" class="empty">{% tr "لا توجد مرفقات." %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>
@@ -136,12 +136,12 @@
 <form method="post" action="{% url 'surgeries:attachment-upload' s.pk %}" enctype="multipart/form-data" class="stack">
   {% csrf_token %}
   <fieldset>
-    <legend>رفع صورة أو تقرير</legend>
+    <legend>{% tr "رفع صورة أو تقرير" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=attachment_form.title %}
       {% include "_field.html" with field=attachment_form.file %}
     </div>
-    <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">رفع المرفق</button></div>
+    <div class="actions" style="margin-top:14px"><button class="btn primary" type="submit">{% tr "رفع المرفق" %}</button></div>
   </fieldset>
 </form>
 {% endif %}

@@ -5,6 +5,7 @@ from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from followups.models import FollowUp
 from oncoclinic_core.forms import ArabicEmptyLabelMixin, DatalistInput
+from oncoclinic_core.i18n import tr
 from surgeries.models import Surgery
 from .models import ConsultationPrice, Expense, Invoice, InvoiceItem, Payment, Payout
 
@@ -137,7 +138,7 @@ class PaymentForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if amount <= Decimal("0"):
             raise forms.ValidationError("أدخل مبلغًا أكبر من صفر.")
         if self.remaining is not None and amount > self.remaining:
-            raise forms.ValidationError(f"المبلغ أكبر من المتبقي على الفاتورة ({self.remaining:,.2f}).")
+            raise forms.ValidationError(tr("المبلغ أكبر من المتبقي على الفاتورة ({0}).").format(f"{self.remaining:,.2f}"))
         return amount
 
 

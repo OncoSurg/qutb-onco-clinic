@@ -1,20 +1,20 @@
 {% extends "base.html" %}
-{% block title %}{% if invoice %}تعديل فاتورة {{ invoice.invoice_number }}{% else %}فاتورة جديدة{% endif %}{% endblock %}
+{% block title %}{% if invoice %}{% tr "تعديل فاتورة" %} {{ invoice.invoice_number }}{% else %}{% tr "فاتورة جديدة" %}{% endif %}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>{% if invoice %}تعديل الفاتورة <span class="num">{{ invoice.invoice_number }}</span>{% else %}فاتورة جديدة{% endif %}</h1>
-    <p>{% if surgery %}فاتورة عملية {{ surgery.surgery_type.name }} · {{ surgery.date|date:"Y-m-d" }}. البنود التي بلا سعر اختيارية: اكتب المبلغ إن وُجد، أو اتركها فارغة.{% elif invoice %}<span class="inline">{% include "_patient_ref.html" with p=invoice.patient %}</span>{% else %}اختر المريض ثم أضف البنود{% endif %}</p>
+    <h1>{% if invoice %}{% tr "تعديل الفاتورة" %} <span class="num">{{ invoice.invoice_number }}</span>{% else %}{% tr "فاتورة جديدة" %}{% endif %}</h1>
+    <p>{% if surgery %}{% tr "فاتورة عملية" %} {{ surgery.surgery_type.name }} · {{ surgery.date|date:"Y-m-d" }}{% tr ". البنود التي بلا سعر اختيارية: اكتب المبلغ إن وُجد، أو اتركها فارغة." %}{% elif invoice %}<span class="inline">{% include "_patient_ref.html" with p=invoice.patient %}</span>{% else %}{% tr "اختر المريض ثم أضف البنود" %}{% endif %}</p>
   </div>
 </div>
 
 <form method="post" class="stack" novalidate>
   {% csrf_token %}
-  {% if form.errors or formset.total_error_count %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% if form.errors or formset.total_error_count %}<div class="msg error">{% tr "راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى." %}</div>{% endif %}
   {% if formset.non_form_errors %}<div class="msg error">{{ formset.non_form_errors|join:" " }}</div>{% endif %}
 
   <fieldset>
-    <legend>بيانات الفاتورة</legend>
+    <legend>{% tr "بيانات الفاتورة" %}</legend>
     <div class="grid">
       {% include "_field.html" with field=form.patient %}
       {% include "_field.html" with field=form.payment_method %}
@@ -25,26 +25,26 @@
   </fieldset>
 
   <fieldset>
-    <legend>البنود</legend>
+    <legend>{% tr "البنود" %}</legend>
     {{ formset.management_form }}
     <div class="tablewrap">
       <table class="items">
-        <thead><tr><th style="min-width:170px">نوع البند</th><th style="min-width:170px">البيان</th><th style="min-width:150px">المستحق (إن وُجد)</th><th style="width:80px">الكمية</th><th style="width:130px">سعر الوحدة</th><th style="width:110px">الإجمالي</th><th>حذف</th></tr></thead>
+        <thead><tr><th style="min-width:170px">{% tr "نوع البند" %}</th><th style="min-width:170px">{% tr "البيان" %}</th><th style="min-width:150px">{% tr "المستحق (إن وُجد)" %}</th><th style="width:80px">{% tr "الكمية" %}</th><th style="width:130px">{% tr "سعر الوحدة" %}</th><th style="width:110px">{% tr "الإجمالي" %}</th><th>{% tr "حذف" %}</th></tr></thead>
         <tbody id="item-rows">
           {% for f in formset %}
             {% include "billing/_item_row.html" %}
           {% endfor %}
         </tbody>
-        <tfoot><tr><td colspan="5">إجمالي الفاتورة</td><td class="money" id="grand-total">0</td><td></td></tr></tfoot>
+        <tfoot><tr><td colspan="5">{% tr "إجمالي الفاتورة" %}</td><td class="money" id="grand-total">0</td><td></td></tr></tfoot>
       </table>
     </div>
     <template id="empty-row">{% with f=formset.empty_form %}{% include "billing/_item_row.html" %}{% endwith %}</template>
-    <div class="actions" style="margin-top:12px"><button class="btn sm" type="button" id="add-row">+ إضافة بند</button></div>
+    <div class="actions" style="margin-top:12px"><button class="btn sm" type="button" id="add-row">{% tr "+ إضافة بند" %}</button></div>
   </fieldset>
 
   <div class="actions">
-    <button class="btn primary" type="submit">{% if invoice %}حفظ الفاتورة{% else %}إصدار الفاتورة{% endif %}</button>
-    <a class="btn" href="{% if invoice %}{% url 'billing:detail' invoice.pk %}{% else %}{% url 'billing:list' %}{% endif %}">إلغاء</a>
+    <button class="btn primary" type="submit">{% if invoice %}{% tr "حفظ الفاتورة" %}{% else %}{% tr "إصدار الفاتورة" %}{% endif %}</button>
+    <a class="btn" href="{% if invoice %}{% url 'billing:detail' invoice.pk %}{% else %}{% url 'billing:list' %}{% endif %}">{% tr "إلغاء" %}</a>
   </div>
 </form>
 
@@ -64,7 +64,7 @@
       if (cell) cell.textContent = line ? fmt(line) : "—";
       sum += line;
     });
-    document.getElementById("grand-total").textContent = fmt(sum) + " ج.م";
+    document.getElementById("grand-total").textContent = fmt(sum) + " {% tr "ج.م" as t %}{{ t|escapejs }}";
   }
   document.getElementById("add-row").addEventListener("click", () => {
     const i = parseInt(total.value, 10);
