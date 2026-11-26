@@ -1,6 +1,6 @@
 {% comment %}Short read-only summary shown at the top of a revisit sheet. Empty values are skipped.{% endcomment %}
 <section id="revisit-summary" class="card summary">
-  {% if patient.tumor_type %}<p class="fact"><b>التشخيص:</b> {{ patient.tumor_type }}</p>{% endif %}
+  {% if patient.tumor_type %}<p class="fact"><b>التشخيص:</b> {{ patient.tumor_type }}{% if patient.tumor_side %} · {{ patient.get_tumor_side_display }}{% endif %}</p>{% endif %}
   {% if not patient.is_general_surgery %}
     {% if patient.tumor_stage %}<p class="fact"><b>المرحلة:</b> {{ patient.tumor_stage }}</p>{% endif %}
     {% if patient.tnm %}<p class="fact"><b>TNM:</b> <span class="num">{{ patient.tnm }}</span></p>{% endif %}

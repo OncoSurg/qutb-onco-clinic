@@ -16,6 +16,47 @@
       .replace(/\s+/g, " ").trim();
   }
 
+  // The side written into a diagnosis («Rt cancer breast», «ورم بالثدي الشمال») goes to its own field
+  var SIDES = [
+    ["BILATERAL", /(^|[^a-z])(bilateral|both)([^a-z]|$)|الناحيتين|الجهتين/],
+    ["RIGHT", /(^|[^a-z])(rt|right)([^a-z]|$)|يمين|اليمنى|الايمن|الأيمن/],
+    ["LEFT", /(^|[^a-z])(lt|left)([^a-z]|$)|شمال|اليسرى|الايسر|الأيسر|يسار/],
+  ];
+  function sideOf(text) {
+    var t = (text || "").toLowerCase();
+    for (var i = 0; i < SIDES.length; i++) if (SIDES[i][1].test(t)) return SIDES[i][0];
+    return "";
+  }
+
+  // words that say nothing about which diagnosis it is, and short forms written in the clinic
+  var SKIP = { rt: 1, lt: 1, right: 1, left: 1, bilateral: 1, sp: 1, of: 1, the: 1, and: 1, with: 1,
+               "يمين": 1, "شمال": 1, "الشمال": 1, "اليمين": 1 };
+  var EXPAND = { ca: "cancer carcinoma", cancer: "cancer carcinoma", carcinoma: "cancer carcinoma",
+                 piles: "hemorrhoids", haemorrhoids: "hemorrhoids" };
+  function words(text) {
+    var out = [];
+    norm(text).replace(/[+.,()\/\-]/g, " ").split(" ").forEach(function (w) {
+      if (!w || SKIP[w] || w.length < 2) return;
+      (EXPAND[w] || w).split(" ").forEach(function (x) { out.push(x); });
+    });
+    return out;
+  }
+  // a small typo (papiollary, volvolus, abcess) still counts as the word
+  function near(a, b) {
+    if (a === b) return true;
+    if (a.length < 5 || Math.abs(a.length - b.length) > 2) return false;
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev.push(j);
+    for (i = 1; i <= a.length; i++) {
+      cur = [i];
+      for (j = 1; j <= b.length; j++) {
+        cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
+      }
+      prev = cur;
+    }
+    return prev[b.length] <= (a.length >= 8 ? 2 : 1);
+  }
+
   function setup(box) {
     var input = box.querySelector("input");
     var groups = JSON.parse(box.querySelector("script[type='application/json']").textContent);
@@ -38,6 +79,59 @@
     input.setAttribute("aria-expanded", "false");
 
     var options = [], active = -1;
+    all.forEach(function (item) { item.words = words(item.name); });
+
+    // typed freely: the closest diagnosis in the list (half the meaningful words or more)
+    function closest(text) {
+      var seen = {}, best = null, bestScore = 0;
+      var typed = words(text).filter(function (w) { return seen[w] ? false : (seen[w] = true); });
+      if (!typed.length) return null;
+      all.forEach(function (item) {
+        if (item.code === "OTHER") return;  // «أخرى» holds what was typed before, misspellings too
+        var hits = typed.filter(function (w) {
+          return item.words.some(function (x) { return near(w, x); });
+        }).length;
+        var score = hits / typed.length - item.words.length / 1000;  // ties: the shorter name
+        if (hits && score > bestScore) { best = item; bestScore = score; }
+      });
+      return bestScore >= 0.5 ? best : null;
+    }
+
+    var hint = document.createElement("div");
+    hint.className = "dx-hint";
+    hint.hidden = true;
+    box.appendChild(hint);
+
+    function setSide(text) {
+      var side = input.form && input.form.querySelector("[name=tumor_side]");
+      var found = sideOf(text);
+      if (side && found && !side.value) {
+        side.value = found;
+        side.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+
+    // after typing: the side to its field, and the closest listed diagnosis offered (never forced)
+    function checkTyped() {
+      var typed = input.value.trim();
+      hint.hidden = true;
+      hint.textContent = "";
+      if (!typed) return;
+      setSide(typed);
+      // a name from the curated groups is fine; one that only sits in «أخرى» still gets a suggestion
+      if (all.some(function (item) { return item.code !== "OTHER" && norm(item.name) === norm(typed); })) return;
+      var item = closest(typed);
+      if (!item) return;
+      hint.appendChild(document.createTextNode("مش في القايمة · تقصد "));
+      var use = document.createElement("button");
+      use.type = "button";
+      use.className = "btn sm";
+      use.textContent = item.name;
+      use.addEventListener("click", function () { pick(item); hint.hidden = true; });
+      hint.appendChild(use);
+      hint.appendChild(document.createTextNode(" ؟ لو لأ سيبه زي ما كتبته."));
+      hint.hidden = false;
+    }
 
     function note(text) {
       var div = document.createElement("div");
@@ -134,7 +228,7 @@
     input.addEventListener("focus", render);
     input.addEventListener("click", function () { if (list.hidden) render(); });
     input.addEventListener("input", render);
-    input.addEventListener("blur", function () { setTimeout(close, 120); });
+    input.addEventListener("blur", function () { setTimeout(function () { close(); checkTyped(); }, 120); });
     input.addEventListener("keydown", function (e) {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
@@ -145,7 +239,7 @@
       } else if (e.key === "Enter") {
         e.preventDefault();  // pick (or keep what was typed), never submit the form
         if (!list.hidden && active >= 0) pick(options[active].item);
-        else close();
+        else { close(); checkTyped(); }
       } else if (e.key === "Escape" && !list.hidden) {
         e.preventDefault();
         close();

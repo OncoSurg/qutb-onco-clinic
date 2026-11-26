@@ -147,6 +147,7 @@
       {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التشخيص والمرحلة وعلاج الأورام</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
+        {% include "_field.html" with field=exam_form.tumor_side %}
         {% include "_field.html" with field=exam_form.is_general_surgery %}
       </div>
       <div class="fold-group" style="margin-top:12px">
@@ -346,7 +347,7 @@
 {% elif tab == "overview" %}
   <div class="facts">
     {% if can.patients_medical %}
-    <div class="fact"><span class="k">التشخيص</span><span class="v">{{ patient.tumor_type|default:"—" }}</span></div>
+    <div class="fact"><span class="k">التشخيص</span><span class="v">{{ patient.tumor_type|default:"—" }}{% if patient.tumor_side %} · {{ patient.get_tumor_side_display }}{% endif %}</span></div>
     {% if not patient.is_general_surgery %}<div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>{% endif %}
     <div class="fact"><span class="k">القرار الجراحي</span><span class="v">{% if decision %}{% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %}<div>{{ decision.planned_procedure }}</div>{% endif %}<div class="muted" style="font-size:12px">كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span></div>{% else %}—{% endif %}</span></div>
     <div class="fact"><span class="k">الموقع</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>

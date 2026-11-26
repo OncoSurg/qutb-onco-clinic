@@ -400,7 +400,7 @@ class VisitForm(ArabicEmptyLabelMixin, forms.Form):
 # --- doctor's exam sheet -------------------------------------------------------------------
 
 # Patient fields the doctor fills on the exam sheet (not on the reception's registration form)
-SHEET_PATIENT_FIELDS = ["tumor_location", "current_status", "treating_oncologist", "treating_center",
+SHEET_PATIENT_FIELDS = ["tumor_side", "tumor_location", "current_status", "treating_oncologist", "treating_center",
                         "chemotherapy_given", "radiotherapy_given"]
 
 ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
@@ -536,6 +536,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                 widget=PhraseTextarea(name, rows=2))
         self.fields["requested_tests"].widget = PhraseTextarea("requested_tests", rows=2)
         self.fields["tumor_location"].label = "الموقع"
+        self.fields["tumor_side"].help_text = "بتتملي لوحدها لو كتبت Rt / Lt أو يمين / شمال في التشخيص"
         for name in ("chemotherapy_given", "radiotherapy_given"):
             self.fields[name].widget = _text(3)
         for name in ("treating_oncologist", "treating_center"):

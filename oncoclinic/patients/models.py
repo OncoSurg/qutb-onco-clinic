@@ -166,6 +166,14 @@ class Patient(models.Model):
     tumor_stage = models.CharField(max_length=50, blank=True, verbose_name="المرحلة (Stage)")
     tumor_location = models.CharField(max_length=200, blank=True, verbose_name="موقع الورم")
 
+    class Side(models.TextChoices):
+        RIGHT = "RIGHT", "يمين"
+        LEFT = "LEFT", "شمال"
+        BILATERAL = "BILATERAL", "الناحيتين"
+
+    # the side, apart from the diagnosis, so «Rt / Lt cancer breast» count as one diagnosis (2026-11-26)
+    tumor_side = models.CharField(max_length=10, choices=Side.choices, blank=True, verbose_name="الناحية")
+
     # Structured oncology data (TNM, pathology, receptors); tumor_stage stays the stage group
     class TNMBasis(models.TextChoices):
         CLINICAL = "c", "إكلينيكي (c)"
