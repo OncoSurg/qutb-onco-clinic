@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import ClinicalExam, Diagnosis, HistoryPhrase, Patient, PatientAttachment
+from .models import ClinicalExam, Diagnosis, ExtraComplaintArea, HistoryPhrase, Patient, PatientAttachment
 
 
 class PatientAttachmentInline(admin.TabularInline):
@@ -14,6 +14,13 @@ class PatientAdmin(admin.ModelAdmin):
     search_fields = ("full_name", "national_id", "phone", "file_number", "treating_oncologist")
     inlines = [PatientAttachmentInline]
     readonly_fields = ("file_number",)
+
+
+@admin.register(ExtraComplaintArea)
+class ExtraComplaintAreaAdmin(admin.ModelAdmin):
+    list_display = ("name", "is_active")
+    list_editable = ("is_active",)
+    search_fields = ("name",)
 
 
 @admin.register(Diagnosis)

@@ -4,7 +4,8 @@ from django.contrib.auth import get_user_model
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin
 from .plans import DEFAULT_TESTS, PROTOCOLS, WOUND_CHECK_DAYS
 from surgeries.models import Surgery
-from patients.models import ClinicalExam, ComplaintArea, Patient, VisitType
+from patients.forms import add_complaint_area_fields
+from patients.models import ClinicalExam, Patient, VisitType, resolve_complaint_area
 from .models import FollowUp
 
 DATETIME_WIDGET = dict(format="%Y-%m-%dT%H:%M", attrs={"type": "datetime-local"})
@@ -46,8 +47,7 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
                 help_text="لو المريض مش متسجّل: اكتب اسمه وتليفونه، وبيتفتحله ملف مع الحجز")
             self.fields["new_patient_phone"] = forms.CharField(label="تليفون المريض الجديد", required=False,
                                                                max_length=20)
-            self.fields["new_patient_area"] = forms.ChoiceField(
-                label="التشخيص العام", required=False, choices=[("", EMPTY_LABEL), *ComplaintArea.choices])
+            add_complaint_area_fields(self, "new_patient_area", "new_patient_area_new")
             self.fields["new_patient_confirm"] = forms.BooleanField(
                 label="ده مريض جديد فعلاً (مش واحد من الأسماء القريبة)", required=False)
         if not self.instance.pk and "visit_type" not in self.initial and patient_id:
@@ -80,8 +80,10 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
             listed = "، ".join(f"{p.full_name} ({p.file_number})" for p in close_names[:3])
             self.add_error("new_patient_name", f"فيه مريض اسمه قريب: {listed}. لو هو نفسه اختاره من قايمة "
                                                f"المرضى، ولو ده مريض تاني علّم «ده مريض جديد فعلاً».")
-        self.new_patient = {"full_name": name, "phone": phone,
-                            "complaint_area": cleaned.get("new_patient_area") or ""}
+        area = cleaned.get("new_patient_area") or ""
+        if not self.errors:  # «أخرى» + a written type: listed from now on
+            area = resolve_complaint_area(area, cleaned.get("new_patient_area_new"))
+        self.new_patient = {"full_name": name, "phone": phone, "complaint_area": area}
         return cleaned
 
     def _get_validation_exclusions(self):

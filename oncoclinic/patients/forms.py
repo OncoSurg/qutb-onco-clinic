@@ -8,7 +8,8 @@ from django.utils.html import format_html, format_html_join
 
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
 from .phrases import learn
-from .models import AREA_TO_CATEGORY, ClinicalExam, Diagnosis, Patient, PatientAttachment, VisitType
+from .models import (AREA_TO_CATEGORY, ClinicalExam, ComplaintArea, Diagnosis, Patient, PatientAttachment, VisitType,
+                     complaint_area_choices, resolve_complaint_area)
 
 # Beni Suef districts first (the clinic's area), then the nearby governorates
 BENI_SUEF_AREAS = [
@@ -206,13 +207,28 @@ def add_visit_fields(form, with_fee, visit_type):
     )
 
 
+def add_complaint_area_fields(form, name, new_name, current="", help_text=""):
+    """«التشخيص العام» as a list (built-in + added types) and, for «أخرى», a box to write a new type
+    (`new_name`), which `resolve_complaint_area` stores and lists from then on. The select carries
+    `data-other` so the box shows only while «أخرى» is chosen (script in base.html)."""
+    choices = complaint_area_choices()
+    if current and current not in dict(choices):  # a type hidden since: keep the patient's own value
+        choices.insert(-1, (current, dict(ComplaintArea.choices).get(current, current)))
+    form.fields[name] = forms.ChoiceField(
+        label="التشخيص العام", required=False, choices=[("", EMPTY_LABEL), *choices], help_text=help_text,
+        widget=forms.Select(attrs={"data-other": f"id_{new_name}"}))
+    form.fields[new_name] = forms.CharField(
+        label="اكتب التشخيص العام", required=False, max_length=60,
+        help_text="بيتضاف للقايمة ويظهر المرة الجاية")
+
+
 class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
     """Registration (reception and doctor) and edit: the visit, personal data and history. The
     diagnosis and oncology data are the doctor's, written once on the exam sheet (ExamSheetForm)."""
     # Form sections, in the order they appear on the register/edit screen
     SECTIONS = [
         # registration: visit type, appointment, general diagnosis, fee; edit: file date, general diagnosis
-        ("الزيارة والموعد", ["first_visit", "visit_at", "registered_on", "complaint_area",
+        ("الزيارة والموعد", ["first_visit", "visit_at", "registered_on", "complaint_area", "complaint_area_new",
                             "visit_fee", "fee_method", "fee_collected"]),
         ("البيانات الأساسية", ["full_name", "phone", "age", "gender", "national_id", "email",
                                "area", "referring_doctor", "address"]),
@@ -245,7 +261,8 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             "النهارده افتراضيًا · لملف قديم اكتب تاريخه الحقيقي" if not p.pk
             else "رقم الملف مش بيتغيّر لو عدّلت التاريخ")
         self.fields["phone"].help_text = "لتذكير المريض بالمواعيد على واتساب"
-        self.fields["complaint_area"].help_text = "بشكل عام (الثدي، الشرج، القولون…) · التشخيص الدقيق بيكتبه الطبيب"
+        add_complaint_area_fields(self, "complaint_area", "complaint_area_new", p.complaint_area,
+                                  "بشكل عام (الثدي، الشرج، القولون…) · التشخيص الدقيق بيكتبه الطبيب")
         # Suggestions keep spellings consistent so statistics can group them
         suggest = {"area": BENI_SUEF_AREAS, "referring_doctor": ()}
         for name, defaults in suggest.items():
@@ -306,6 +323,9 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             if self.matches:
                 self.add_error(None, "فيه ملف قديم بنفس الاسم أو التليفون: لو هو نفس المريض افتح ملفه وسجّل "
                                      "له زيارة جديدة (كشف أو إعادة) · لو مريض تاني علّم «ده مريض جديد فعلاً».")
+        if not self.errors:  # «أخرى» + a written type: listed from now on (only once the form is saved)
+            cleaned["complaint_area"] = resolve_complaint_area(cleaned.get("complaint_area"),
+                                                               cleaned.get("complaint_area_new"))
         return cleaned
 
     def save(self, commit=True):

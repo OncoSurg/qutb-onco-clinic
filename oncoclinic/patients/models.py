@@ -63,14 +63,55 @@ class ComplaintArea(models.TextChoices):
     SKIN = "SKIN", "كتلة بالجلد أو تحت الجلد"
     VASCULAR = "VASCULAR", "دوالي / قدم سكري"
     ABDOMEN = "ABDOMEN", "ألم بالبطن"
+    UTERUS = "UTERUS", "أورام الرحم"
+    OVARY = "OVARY", "أورام المبيض"
+    SOFT_TISSUE = "SOFT_TISSUE", "أورام الأنسجة الرخوة"
+    LYMPH = "LYMPH", "أورام الغدد الليمفاوية"
     POSTOP = "POSTOP", "متابعة بعد عملية"
     OTHER = "OTHER", "أخرى"
+
+
+class ExtraComplaintArea(models.Model):
+    """A general diagnosis written under «أخرى» at registration / booking: listed from then on.
+    `Patient.complaint_area` stores a ComplaintArea code or, for these, the name itself."""
+    name = models.CharField(max_length=60, unique=True, verbose_name="التشخيص العام")
+    is_active = models.BooleanField(default=True, verbose_name="يظهر في القائمة")
+
+    class Meta:
+        verbose_name = "تشخيص عام مضاف"
+        verbose_name_plural = "التشخيص العام: أنواع مضافة"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+def complaint_area_choices():
+    """The registration / booking list: the built-in areas, the ones added under «أخرى», then «أخرى…»."""
+    built_in = [(code, label) for code, label in ComplaintArea.choices if code != ComplaintArea.OTHER]
+    extra = [(name, name) for name in ExtraComplaintArea.objects.filter(is_active=True).values_list("name", flat=True)]
+    return [*built_in, *extra, (ComplaintArea.OTHER, "أخرى… (اكتب النوع)")]
+
+
+def resolve_complaint_area(value, new_text):
+    """«أخرى» + a written type: the type is stored (and listed from now on); else the value as chosen."""
+    text = " ".join((new_text or "").split())[:60]
+    if value != ComplaintArea.OTHER or not text:
+        return value or ""
+    built_in = {label: code for code, label in ComplaintArea.choices}
+    if text in built_in:  # typed a name already in the list
+        return built_in[text]
+    area, _ = ExtraComplaintArea.objects.get_or_create(name=text)
+    if not area.is_active:
+        area.is_active = True
+        area.save(update_fields=["is_active"])
+    return area.name
 
 
 # general diagnosis -> the diagnosis-list group shown first on the exam sheet
 AREA_TO_CATEGORY = {"BREAST": "BREAST", "THYROID": "ENDOCRINE", "COLON": "GI", "STOMACH": "GI", "HPB": "ABDOMEN",
                     "ANAL": "ANORECTAL", "HERNIA": "HERNIA", "SKIN": "SKIN_SOFT", "VASCULAR": "VASCULAR",
-                    "ABDOMEN": "ABDOMEN"}
+                    "ABDOMEN": "ABDOMEN", "SOFT_TISSUE": "SKIN_SOFT"}
 
 
 class Patient(models.Model):
@@ -115,8 +156,8 @@ class Patient(models.Model):
     present_history = models.TextField(blank=True, verbose_name="التاريخ المرضي")
 
     # بيانات الورم الأولية
-    complaint_area = models.CharField(max_length=20, choices=ComplaintArea.choices, blank=True,
-                                      verbose_name="التشخيص العام")
+    # a ComplaintArea code, or the name of an ExtraComplaintArea (added under «أخرى»)
+    complaint_area = models.CharField(max_length=60, blank=True, verbose_name="التشخيص العام")
     tumor_type = models.CharField(max_length=200, blank=True, verbose_name="نوع الورم / التشخيص الأولي")
     # A general-surgery case: the oncology parts (TNM, receptors, chemo/radiotherapy, oncologist,
     # tumor board / MDT) are hidden from its registration form, exam sheet and medical file.
@@ -244,6 +285,10 @@ class Patient(models.Model):
         t = date.today()
         b = self.birth_date
         return t.year - b.year - ((t.month, t.day) < (b.month, b.day))
+
+    def get_complaint_area_display(self):
+        """The built-in label for a code, else the added name as stored («أخرى» written in)."""
+        return dict(ComplaintArea.choices).get(self.complaint_area, self.complaint_area)
 
     def __str__(self):
         return f"{self.file_number} - {self.full_name}"

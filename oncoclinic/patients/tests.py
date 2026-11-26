@@ -1312,3 +1312,55 @@ class NewExamTemplateTests(TestCase):
         self.assertEqual(bad["category"], "OTHER")
         self.client.force_login(reception)
         self.assertEqual(self.client.post(url, {**data, "name": "من الاستقبال"}).status_code, 403)
+
+
+class ComplaintAreaListTests(TestCase):
+    """Registration: four new general diagnoses; «أخرى» + a written type lists it from then on;
+    the labs / imaging part is optional (folded)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        cls.reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+
+    def register(self, **data):
+        self.client.force_login(self.reception)
+        return self.client.post(reverse("patients:create"), {"first_visit": "", **data})
+
+    def test_new_areas_other_type_and_optional_uploads(self):
+        from .models import ExtraComplaintArea
+        self.client.force_login(self.reception)
+        page = self.client.get(reverse("patients:create"))
+        for label in ("أورام الرحم", "أورام المبيض", "أورام الأنسجة الرخوة", "أورام الغدد الليمفاوية",
+                      "أخرى… (اكتب النوع)", 'data-other="id_complaint_area_new"',
+                      "مع المريض تحاليل أو أشعات؟ (اختياري)"):
+            self.assertContains(page, label)
+        self.assertEqual(self.register(full_name="مريضة رحم", complaint_area="UTERUS").status_code, 302)
+        self.assertEqual(Patient.objects.get(full_name="مريضة رحم").get_complaint_area_display(), "أورام الرحم")
+        # «أخرى» + a written type: stored as written and offered next time
+        self.register(full_name="مريض جديد", complaint_area="OTHER", complaint_area_new="  ورم  بالخصية ")
+        p = Patient.objects.get(full_name="مريض جديد")
+        self.assertEqual((p.complaint_area, p.get_complaint_area_display()), ("ورم بالخصية", "ورم بالخصية"))
+        self.assertTrue(ExtraComplaintArea.objects.filter(name="ورم بالخصية").exists())
+        self.assertContains(self.client.get(reverse("patients:create")), '<option value="ورم بالخصية">')
+        self.register(full_name="مريض تاني", complaint_area="ورم بالخصية")
+        self.assertEqual(Patient.objects.get(full_name="مريض تاني").complaint_area, "ورم بالخصية")
+        # a built-in name typed under «أخرى» uses the built-in code; «أخرى» with nothing written stays «أخرى»
+        self.register(full_name="مريض تالت", complaint_area="OTHER", complaint_area_new="الثدي")
+        self.register(full_name="مريض رابع", complaint_area="OTHER")
+        self.assertEqual(Patient.objects.get(full_name="مريض تالت").complaint_area, "BREAST")
+        self.assertEqual(Patient.objects.get(full_name="مريض رابع").complaint_area, "OTHER")
+        self.assertEqual(ExtraComplaintArea.objects.count(), 1)
+        # shown on the patient page
+        self.client.force_login(self.doctor)
+        self.assertContains(self.client.get(reverse("patients:detail", args=[p.pk])), "ورم بالخصية")
+
+    def test_booking_a_new_caller_can_add_a_type(self):
+        self.client.force_login(self.reception)
+        when = (timezone.localtime() + timedelta(days=2)).replace(hour=11, minute=0)
+        response = self.client.post(reverse("followups:create"), {
+            "new_patient_name": "متصل جديد", "new_patient_phone": "01012345678",
+            "new_patient_area": "OTHER", "new_patient_area_new": "كتلة بالإبط",
+            "scheduled_at": when.strftime("%Y-%m-%dT%H:%M"), "visit_type": "EXAM", "doctor": self.doctor.pk})
+        self.assertEqual(response.status_code, 302, response.content.decode()[:500])
+        self.assertEqual(Patient.objects.get(full_name="متصل جديد").complaint_area, "كتلة بالإبط")

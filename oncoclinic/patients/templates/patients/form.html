@@ -32,12 +32,22 @@
   </div>
   {% elif form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
   {% for title, fields in form.sections %}
+  {% if title == "التحاليل والأشعات" %}
+  {# optional: only when the patient brought results; folded otherwise (open again after an upload error) #}
+  <details class="edit-block optional-uploads"{% if form.upload_files.errors %} open{% endif %}>
+    <summary>＋ مع المريض تحاليل أو أشعات؟ (اختياري)</summary>
+    <div class="grid">
+      {% for field in fields %}{% include "_field.html" %}{% endfor %}
+    </div>
+  </details>
+  {% else %}
   <fieldset>
     <legend>{{ title }}</legend>
     <div class="grid">
       {% for field in fields %}{% include "_field.html" %}{% endfor %}
     </div>
   </fieldset>
+  {% endif %}
   {% endfor %}
   <div class="actions">
     <button class="btn primary" type="submit">{% if patient %}حفظ التعديلات{% else %}تسجيل المريض{% endif %}</button>

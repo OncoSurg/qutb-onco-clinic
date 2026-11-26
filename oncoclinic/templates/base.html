@@ -444,6 +444,19 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') document.querySelectorAll('details.more[open]').forEach(d => { d.open = false; });
 });
+// A list with «أخرى» (select[data-other="<input id>"]): the box to write the new type shows only
+// while «أخرى» is chosen, and gets the focus when it opens.
+document.querySelectorAll('select[data-other]').forEach(select => {
+  const input = document.getElementById(select.dataset.other);
+  if (!input) return;
+  const box = input.closest('.field') || input;
+  const sync = (focus) => {
+    box.hidden = select.value !== 'OTHER';
+    if (!box.hidden && focus) input.focus();
+  };
+  select.addEventListener('change', () => sync(true));
+  sync(false);
+});
 </script>
 </body>
 </html>
