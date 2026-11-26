@@ -60,8 +60,16 @@ def invoice_list(request):
         )
     invoices = invoices.order_by("-created_at")
 
+    page = Paginator(invoices, 25).get_page(request.GET.get("page"))
+    rows = list(page)
+    open_count = Invoice.objects.exclude(payment_status=Invoice.PaymentStatus.PAID).count()
     context = {
-        "page": Paginator(invoices, 25).get_page(request.GET.get("page")),
+        "page": page,
+        # paid / remaining columns only when a bill on this page isn't fully paid (else they repeat the total)
+        "show_partial": any(inv.remaining for inv in rows),
+        # the status tabs only while some bill is still open (or one is chosen)
+        "show_tabs": bool(open_count) or status != "all",
+        "open_count": open_count,
         "status": status,
         "statuses": STATUS_FILTERS,
         "q": q,

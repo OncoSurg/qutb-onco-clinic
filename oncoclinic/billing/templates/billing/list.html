@@ -5,12 +5,10 @@
 <div class="head">
   <div>
     <h1>الفواتير</h1>
-    <p>{{ page.paginator.count }} فاتورة</p>
+    <p>{{ page.paginator.count }} فاتورة{% if can.billing_finance %} · <a href="{% url 'billing:report' %}">التقرير المالي</a>{% endif %}</p>
   </div>
-  <div class="actions">
-    {% if can.billing_finance %}<a class="btn" href="{% url 'billing:report' %}">التقرير المالي</a>{% endif %}
-    {% if can.billing_create %}<a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a>{% endif %}
-  </div>
+  {# visit fees are collected from the visit row; this is for other charges #}
+  {% if can.billing_create %}<div class="actions"><a class="btn" href="{% url 'billing:create' %}" title="رسوم الكشف بتتحصّل من صف الزيارة؛ دي لأي مصاريف تانية">فاتورة جديدة (مصاريف أخرى)</a></div>{% endif %}
 </div>
 
 {% if can.billing_finance %}
@@ -21,15 +19,17 @@
 </div>
 {% endif %}
 
+{% if show_tabs %}
 <nav class="tabs" aria-label="حالة الدفع">
   {% for key, label in statuses %}
-    <a href="?status={{ key }}" {% if key == status %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
+    <a href="?status={{ key }}" {% if key == status %}class="on" aria-current="page"{% endif %}>{{ label }}{% if key == "open" and open_count %} <span class="n num">{{ open_count }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
+{% endif %}
 
 <form method="get" class="toolbar">
   <input type="hidden" name="status" value="{{ status }}">
-  <input type="search" name="q" value="{{ q }}" placeholder="بحث برقم الفاتورة أو اسم المريض أو رقم الملف أو التليفون" aria-label="بحث">
+  <input type="search" name="q" value="{{ q }}" placeholder="بحث برقم الفاتورة أو اسم المريض أو رقم الملف أو التليفون" aria-label="بحث" style="flex:1 1 280px">
   <button class="btn" type="submit">بحث</button>
   {% if q %}<a href="?status={{ status }}">مسح البحث</a>{% endif %}
 </form>
@@ -37,7 +37,7 @@
 <section class="panel">
   <div class="tablewrap">
     <table>
-      <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>مرتبطة بـ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>مرتبطة بـ</th><th>الإجمالي</th>{% if show_partial %}<th>المدفوع</th><th>المتبقي</th>{% endif %}<th>الحالة</th></tr></thead>
       <tbody>
       {% for inv in page %}
         <tr>
@@ -46,8 +46,8 @@
           {% include "_patient_cells.html" with p=inv.patient %}
           <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}{{ inv.related_followup.get_visit_type_display }}{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="money">{{ inv.total|money }}</td>
-          <td class="money">{{ inv.amount_paid|money }}</td>
-          <td class="money">{{ inv.remaining|money }}</td>
+          {% if show_partial %}<td class="money">{{ inv.amount_paid|money }}</td>
+          <td class="money">{{ inv.remaining|money }}</td>{% endif %}
           <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
         </tr>
       {% empty %}

@@ -192,3 +192,29 @@ class ExportSafetyTests(TestCase):
         cells = [c for row in ws.iter_rows(min_row=5) for c in row if isinstance(c.value, str)]
         self.assertTrue(cells)
         self.assertTrue(all(c.data_type == "s" for c in cells))
+
+
+class InvoiceListLayoutTests(TestCase):
+    """Paid / remaining columns and the status tabs show only while some bill isn't fully paid."""
+
+    def test_columns_and_tabs_follow_open_bills(self):
+        reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        patient = Patient.objects.create(full_name="مريض فاتورة")
+        inv = Invoice.objects.create(patient=patient)
+        InvoiceItem.objects.create(invoice=inv, item_type="CONSULTATION", description="كشف", unit_price=Decimal("200"))
+        Payment.objects.create(invoice=inv, amount=Decimal("200"), method="CASH")
+        inv.refresh_payment_totals()
+        self.client.force_login(reception)
+        url = reverse("billing:list")
+        page = self.client.get(url)
+        self.assertFalse(page.context["show_partial"])
+        self.assertNotContains(page, "<th>المتبقي</th>")
+        self.assertNotContains(page, "عليها مستحقات")
+        self.assertContains(page, "فاتورة جديدة (مصاريف أخرى)")
+        other = Invoice.objects.create(patient=patient)
+        InvoiceItem.objects.create(invoice=other, item_type="SUPPLIES", description="مستلزمات", unit_price=Decimal("50"))
+        other.refresh_payment_totals()
+        page = self.client.get(url)
+        self.assertContains(page, "<th>المتبقي</th>")
+        self.assertContains(page, "عليها مستحقات")
+        self.assertEqual(page.context["open_count"], 1)
