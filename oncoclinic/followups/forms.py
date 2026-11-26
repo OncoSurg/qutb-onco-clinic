@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin
 from .plans import DEFAULT_TESTS, PROTOCOLS, WOUND_CHECK_DAYS
 from surgeries.models import Surgery
-from patients.forms import add_complaint_area_fields
+from patients.forms import add_complaint_area_fields, clean_mobile
 from patients.models import ClinicalExam, Patient, VisitType, resolve_complaint_area
 from .models import FollowUp
 
@@ -64,7 +64,11 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if "new_patient_name" not in self.fields or cleaned.get("patient"):
             return cleaned
         name = (cleaned.get("new_patient_name") or "").strip()
-        phone = (cleaned.get("new_patient_phone") or "").strip()
+        try:
+            phone = clean_mobile(cleaned.get("new_patient_phone"))
+        except forms.ValidationError as error:
+            self.add_error("new_patient_phone", error)
+            return cleaned
         if not name:
             self.add_error("patient", "اختار المريض من القايمة، أو اكتب اسم مريض جديد تحت.")
             return cleaned

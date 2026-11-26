@@ -207,6 +207,28 @@ def add_visit_fields(form, with_fee, visit_type):
     )
 
 
+MOBILE_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+MOBILE_ERROR = "رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 010 أو 011 أو 012 أو 015 · لو المريض مالوش رقم سيب الخانة فاضية."
+
+
+def clean_mobile(value):
+    """An Egyptian mobile as 01XXXXXXXXX ('' when empty). Spaces, dashes, Arabic digits, +20 / 0020
+    are accepted; anything else (01, 0000000000, a 10- or 13-digit number) is refused."""
+    raw = (value or "").strip()
+    if not raw:
+        return ""
+    digits = re.sub(r"\D", "", raw.translate(MOBILE_DIGITS))
+    if digits.startswith("0020"):
+        digits = digits[4:]
+    elif digits.startswith("20") and len(digits) == 12:
+        digits = digits[2:]
+    if len(digits) == 10 and digits.startswith("1"):
+        digits = "0" + digits
+    if not re.fullmatch(r"01[0125]\d{8}", digits):
+        raise forms.ValidationError(MOBILE_ERROR)
+    return digits
+
+
 def add_complaint_area_fields(form, name, new_name, current="", help_text=""):
     """«التشخيص العام» as a list (built-in + added types) and, for «أخرى», a box to write a new type
     (`new_name`), which `resolve_complaint_area` stores and lists from then on. The select carries
@@ -260,7 +282,8 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         self.fields["registered_on"].help_text = (
             "النهارده افتراضيًا · لملف قديم اكتب تاريخه الحقيقي" if not p.pk
             else "رقم الملف مش بيتغيّر لو عدّلت التاريخ")
-        self.fields["phone"].help_text = "لتذكير المريض بالمواعيد على واتساب"
+        self.fields["phone"].help_text = "موبايل 11 رقم (01…) · لتذكير المريض بالمواعيد على واتساب"
+        self.fields["phone"].widget.attrs.update({"inputmode": "tel", "placeholder": "01xxxxxxxxx"})
         add_complaint_area_fields(self, "complaint_area", "complaint_area_new", p.complaint_area,
                                   "بشكل عام (الثدي، الشرج، القولون…) · التشخيص الدقيق بيكتبه الطبيب")
         # Suggestions keep spellings consistent so statistics can group them
@@ -310,6 +333,9 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         if day > timezone.localdate():
             raise forms.ValidationError("تاريخ الكشف ماينفعش يكون بعد النهارده.")
         return day
+
+    def clean_phone(self):
+        return clean_mobile(self.cleaned_data.get("phone"))
 
     def clean_visit_at(self):
         return self.cleaned_data.get("visit_at") or timezone.now()

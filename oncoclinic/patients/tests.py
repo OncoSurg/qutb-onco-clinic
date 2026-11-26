@@ -1415,3 +1415,25 @@ class PostOpVisitTests(TestCase):
         self.client.post(reverse("patients:exam-save", args=[q.pk]),
                          {**base, "visit_type": "REVISIT", "postop_surgery": "x", "findings": "تحسّن"})
         self.assertEqual(q.exams.get().findings, "تحسّن")
+
+
+class MobileNumberTests(TestCase):
+    """Registration, edit and new-caller booking accept only an Egyptian mobile (or nothing)."""
+
+    def test_clean_mobile_and_registration(self):
+        from django import forms as djforms
+        from .forms import clean_mobile
+        for raw, expected in (("010 1234 5678", "01012345678"), ("+20 11 2345 6789", "01123456789"),
+                              ("00201512345678", "01512345678"), ("٠١٢٣٤٥٦٧٨٩٠", "01234567890"),
+                              ("1012345678", "01012345678"), ("", "")):
+            self.assertEqual(clean_mobile(raw), expected)
+        for bad in ("01", "0", "0000000000", "0124935133", "0111009897128", "01312345678"):
+            with self.assertRaises(djforms.ValidationError):
+                clean_mobile(bad)
+        reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        self.client.force_login(reception)
+        bad = self.client.post(reverse("patients:create"), {"full_name": "مريض رقمه غلط", "phone": "0000000000"})
+        self.assertEqual(bad.status_code, 200)
+        self.assertContains(bad, "رقم الموبايل لازم يكون 11 رقم")
+        self.client.post(reverse("patients:create"), {"full_name": "مريض رقمه صح", "phone": "010-1234-5678"})
+        self.assertEqual(Patient.objects.get(full_name="مريض رقمه صح").phone, "01012345678")
