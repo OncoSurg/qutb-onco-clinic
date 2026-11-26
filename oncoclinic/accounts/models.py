@@ -38,4 +38,5 @@ class User(AbstractUser):
         return has_capability(self, capability)
 
     def __str__(self):
-        return f"{self.get_full_name() or self.username} ({self.get_role_display()})"
+        from oncoclinic_core.i18n import tr
+        return f"{self.get_full_name() or self.username} ({tr(self.get_role_display())})"

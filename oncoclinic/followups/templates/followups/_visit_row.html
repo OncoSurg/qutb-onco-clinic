@@ -3,21 +3,21 @@
   <div>
     <div class="vline">{% include "_visit_status.html" %} {% include "_patient_ref.html" with p=f.patient %}</div>
     <div class="meta">
-      <span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display }}</span>
-      {% if f.patient.complaint_area %}<span class="chip">{{ f.patient.get_complaint_area_display }}</span>{% endif %}
+      <span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display|tr }}</span>
+      {% if f.patient.complaint_area %}<span class="chip">{{ f.patient.get_complaint_area_display|tr }}</span>{% endif %}
       {% if f.doctor %}<span>{{ f.doctor|person }}</span>{% endif %}
-      {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح الموعد</a>{% endif %}
-      {% if f.status == 'COMPLETED' and can.patients_clinical %}<a href="{% url 'patients:detail' f.patient_id %}?tab=exam&amp;visit={{ f.pk }}" title="إضافة أو تصحيح من غير زيارة جديدة ومن غير ما التاريخ يتغيّر">✎ تعديل الكشف</a>{% endif %}
+      {% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">{% tr "فتح الموعد" %}</a>{% endif %}
+      {% if f.status == 'COMPLETED' and can.patients_clinical %}<a href="{% url 'patients:detail' f.patient_id %}?tab=exam&amp;visit={{ f.pk }}" title="{% tr 'إضافة أو تصحيح من غير زيارة جديدة ومن غير ما التاريخ يتغيّر' %}">{% tr "✎ تعديل الكشف" %}</a>{% endif %}
       {% if can.billing_create %}
-        {% if f.fee_charged %}<span class="chip ok">الكشف اتحصّل</span>
+        {% if f.fee_charged %}<span class="chip ok">{% tr "الكشف اتحصّل" %}</span>
         {% elif f.fee_price and not f.is_past and f.status != 'SCHEDULED' and f.status != 'CANCELLED' and f.status != 'NO_SHOW' %}
         <form method="post" action="{% url 'billing:visit-charge' f.pk %}" class="inline-form">
           {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-          <button class="btn sm primary" type="submit">تحصيل {{ f.get_visit_type_display }} <span class="num">{{ f.fee_price|floatformat:"0" }}</span> ج.م</button>
+          <button class="btn sm primary" type="submit">{% tr "تحصيل" %} {{ f.get_visit_type_display|tr }} <span class="num">{{ f.fee_price|floatformat:"0" }}</span> {% tr "ج.م" %}</button>
         </form>
         {% endif %}
       {% endif %}
     </div>
   </div>
-  {% if can.followups_book %}{% include "_status_form.html" %}{% else %}<span class="chip {{ f.status }}">{{ f.get_status_display }}</span>{% endif %}
+  {% if can.followups_book %}{% include "_status_form.html" %}{% else %}<span class="chip {{ f.status }}">{{ f.get_status_display|tr }}</span>{% endif %}
 </div>

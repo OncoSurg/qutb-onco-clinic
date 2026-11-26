@@ -10,6 +10,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from accounts.permissions import role_required
+from oncoclinic_core.i18n import tr
 from patients.models import Patient, VisitType
 from surgeries.models import Surgery
 from .forms import FollowUpForm, FollowUpPlanForm
@@ -78,11 +79,11 @@ def followup_create(request):
             if form.new_patient:
                 followup.patient = Patient.objects.create(**form.new_patient, registered_by=request.user)
                 followup.visit_type = VisitType.EXAM
-                opened = f" · اتفتح ملف جديد رقم {followup.patient.file_number}"
+                opened = tr(" · اتفتح ملف جديد رقم {0}").format(followup.patient.file_number)
             followup.save()  # booked: its status changes on the day's list (set_status)
         local = timezone.localtime(followup.scheduled_at)
-        messages.success(request, f"تم حجز موعد {followup.patient.full_name} يوم {local:%Y-%m-%d} "
-                                  f"الساعة {local:%H:%M}{opened}")
+        messages.success(request, tr("تم حجز موعد {0} يوم {1} الساعة {2}").format(
+            followup.patient.full_name, f"{local:%Y-%m-%d}", f"{local:%H:%M}") + opened)
         return redirect(reverse("dashboard-home") + f"?date={local:%Y-%m-%d}")
     return render(request, "followups/form.html", {"form": form})
 
@@ -99,7 +100,7 @@ def followup_update(request, pk):
             # The patient was reminded of the old time: needs a new reminder
             followup.reminder_sent, followup.reminder_sent_at, followup.reminder_sent_by = False, None, None
         followup.save()
-        messages.success(request, "تم حفظ الموعد" + (" · تغيّر الموعد، فأرسل للمريض تذكيرًا جديدًا" if rescheduled else ""))
+        messages.success(request, tr("تم حفظ الموعد") + (tr(" · تغيّر الموعد، فأرسل للمريض تذكيرًا جديدًا") if rescheduled else ""))
         return redirect("patients:detail", pk=followup.patient_id)
     from billing.visits import visit_invoice, visit_prices
     return render(request, "followups/form.html", {
@@ -121,7 +122,7 @@ def set_status(request, pk):
             followup.checked_in_at = timezone.now()
             fields.append("checked_in_at")
         followup.save(update_fields=fields)
-        messages.success(request, f"{followup.patient.full_name}: {followup.get_status_display()}")
+        messages.success(request, f"{followup.patient.full_name}: {tr(followup.get_status_display())}")
 
     return redirect(_safe_next(request, "dashboard-home"))
 
@@ -140,7 +141,7 @@ def close_past_visits(request):
     """«اقفلها كلها»: earlier days' open visits become «تم الكشف» (exams and fees are untouched)."""
     count = past_open_visits().update(status=Status.COMPLETED)
     if count:
-        messages.success(request, f"اتقفلت {count} زيارة من أيام فاتت: «تم الكشف».")
+        messages.success(request, tr("اتقفلت {0} زيارة من أيام فاتت: «تم الكشف».").format(count))
     return redirect(_safe_next(request, "dashboard-home"))
 
 
@@ -192,7 +193,7 @@ def reminder_send(request, pk):
     if channel == "undo":
         followup.reminder_sent, followup.reminder_sent_at, followup.reminder_sent_by = False, None, None
         followup.save(update_fields=["reminder_sent", "reminder_sent_at", "reminder_sent_by"])
-        messages.info(request, f"أُلغيت علامة التذكير لـ {followup.patient.full_name}")
+        messages.info(request, tr("أُلغيت علامة التذكير لـ {0}").format(followup.patient.full_name))
         return redirect(_safe_next(request, "followups:reminders"))
 
     followup.reminder_sent, followup.reminder_sent_at, followup.reminder_sent_by = True, timezone.now(), request.user
@@ -202,7 +203,7 @@ def reminder_send(request, pk):
         url = whatsapp_url(followup)
         if url:
             return redirect(url)
-    messages.success(request, f"تم تسجيل إرسال التذكير لـ {followup.patient.full_name}")
+    messages.success(request, tr("تم تسجيل إرسال التذكير لـ {0}").format(followup.patient.full_name))
     return redirect(_safe_next(request, "followups:reminders"))
 
 

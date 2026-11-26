@@ -2,6 +2,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin
+from oncoclinic_core.i18n import tr, translate_form
 from .plans import DEFAULT_TESTS, PROTOCOLS, WOUND_CHECK_DAYS
 from surgeries.models import Surgery
 from patients.forms import add_complaint_area_fields, clean_mobile
@@ -54,6 +55,7 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
             seen = (FollowUp.objects.filter(patient_id=patient_id).exists()
                     or ClinicalExam.objects.filter(patient_id=patient_id).exists())
             self.initial["visit_type"] = VisitType.REVISIT if seen else VisitType.EXAM
+        translate_form(self)  # fields added above, for English users
 
 
     def clean_visit_type(self):
@@ -70,7 +72,7 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
             self.add_error("new_patient_phone", error)
             return cleaned
         if not name:
-            self.add_error("patient", "اختار المريض من القايمة، أو اكتب اسم مريض جديد تحت.")
+            self.add_error("patient", tr("اختار المريض من القايمة، أو اكتب اسم مريض جديد تحت."))
             return cleaned
         from patients.matching import Matcher
         found = Matcher().find(name, phone)
@@ -78,12 +80,12 @@ class FollowUpForm(ArabicEmptyLabelMixin, forms.ModelForm):
         close_names = [p for p, score, why in found if 65 <= score < 90]
         if same_phone:
             p = same_phone[0]
-            self.add_error("new_patient_phone", f"التليفون ده متسجّل للمريض {p.full_name} (رقم الملف "
-                                                f"{p.file_number}). اختاره من قايمة المرضى بدل ما تعمله ملف جديد.")
+            self.add_error("new_patient_phone", tr("التليفون ده متسجّل للمريض {0} (رقم الملف {1}). اختاره من قايمة "
+                                                   "المرضى بدل ما تعمله ملف جديد.").format(p.full_name, p.file_number))
         elif close_names and not cleaned.get("new_patient_confirm"):
             listed = "، ".join(f"{p.full_name} ({p.file_number})" for p in close_names[:3])
-            self.add_error("new_patient_name", f"فيه مريض اسمه قريب: {listed}. لو هو نفسه اختاره من قايمة "
-                                               f"المرضى، ولو ده مريض تاني علّم «ده مريض جديد فعلاً».")
+            self.add_error("new_patient_name", tr("فيه مريض اسمه قريب: {0}. لو هو نفسه اختاره من قايمة "
+                                                  "المرضى، ولو ده مريض تاني علّم «ده مريض جديد فعلاً».").format(listed))
         area = cleaned.get("new_patient_area") or ""
         if not self.errors:  # «أخرى» + a written type: listed from now on
             area = resolve_complaint_area(area, cleaned.get("new_patient_area_new"))

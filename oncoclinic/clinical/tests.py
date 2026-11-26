@@ -207,3 +207,23 @@ class EnglishScreensTests(TestCase):
         self.client.post(reverse("switch-language"))
         doctor.refresh_from_db()
         self.assertEqual(doctor.language, "ar")
+
+    def test_day_page_patients_and_registration_in_english(self):
+        """Phase 2: the day page, the patient list, registration and booking for an English user."""
+        doctor = User.objects.create_user("doc2", password="x", role=User.Role.DOCTOR, language="en",
+                                          is_superuser=True)
+        self.client.force_login(doctor)
+        day = self.client.get(reverse("dashboard-home")).content.decode()
+        for text in ("Register new patient", "Today&#x27;s patients", "Week", "Month"):
+            self.assertIn(text, day)
+        self.assertNotIn("تسجيل مريض جديد", day)
+        listing = self.client.get(reverse("patients:list")).content.decode()
+        self.assertIn("Search all patients", listing)
+        self.assertNotIn("ملف في العيادة", listing)
+        form = self.client.get(reverse("patients:create")).content.decode()
+        self.assertIn("Register patient", form)
+        self.assertNotIn("تسجيل المريض", form)
+        booking = self.client.get(reverse("followups:create")).content.decode()
+        self.assertIn("Book a new appointment", booking)
+        saved = self.client.post(reverse("patients:create"), {"full_name": "مريض جديد", "first_visit": ""}, follow=True)
+        self.assertContains(saved, "registered · file")

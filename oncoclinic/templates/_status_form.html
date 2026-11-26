@@ -1,8 +1,8 @@
 <form method="post" action="{% url 'followups:set-status' f.pk %}" class="stform">
   {% csrf_token %}
   <input type="hidden" name="next" value="{{ request.get_full_path }}">
-  <select name="status" onchange="this.form.submit()" aria-label="حالة موعد {{ f.patient.full_name }}">
-    {% for value, label in status_choices %}<option value="{{ value }}"{% if value == f.status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  <select name="status" onchange="this.form.submit()" aria-label="{% tr 'حالة موعد' %} {{ f.patient.full_name }}">
+    {% for value, label in status_choices %}<option value="{{ value }}"{% if value == f.status %} selected{% endif %}>{{ label|tr }}</option>{% endfor %}
   </select>
-  <noscript><button class="btn sm" type="submit">حفظ</button></noscript>
+  <noscript><button class="btn sm" type="submit">{% tr "حفظ" %}</button></noscript>
 </form>

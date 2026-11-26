@@ -110,15 +110,15 @@ class MultipleFileField(forms.FileField):
         files = data if isinstance(data, (list, tuple)) else ([data] if data else [])
         if not files:
             if self.required:
-                raise forms.ValidationError("اختر ملفًا واحدًا على الأقل.")
+                raise forms.ValidationError(tr("اختر ملفًا واحدًا على الأقل."))
             return []
         cleaned = [super(MultipleFileField, self).clean(f, initial) for f in files]
         for f in cleaned:
             ext = Path(f.name).suffix.lower().lstrip(".")
             if ext not in UPLOAD_EXTENSIONS:
-                raise forms.ValidationError(f"الملف «{f.name}» غير مسموح. المسموح: صور، PDF، Word.")
+                raise forms.ValidationError(tr("الملف «{0}» غير مسموح. المسموح: صور، PDF، Word.").format(f.name))
             if f.size > UPLOAD_MAX_MB * 1024 * 1024:
-                raise forms.ValidationError(f"الملف «{f.name}» أكبر من {UPLOAD_MAX_MB} ميجا.")
+                raise forms.ValidationError(tr("الملف «{0}» أكبر من {1} ميجا.").format(f.name, UPLOAD_MAX_MB))
         return cleaned
 
 
@@ -316,6 +316,7 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             self.fields["new_patient_confirm"] = forms.BooleanField(
                 label="ده مريض جديد فعلاً (مش صاحب ملف من اللي فوق)", required=False)
             self.matches = []
+        translate_form(self)  # fields added above, for English users
 
     def clean_upload_type(self):
         return self.cleaned_data["upload_type"] or PatientAttachment.AttachmentType.LAB
@@ -330,7 +331,7 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
         duplicate = Patient.objects.filter(national_id=national_id).exclude(pk=self.instance.pk).first()
         if duplicate:
             raise forms.ValidationError(
-                f"الرقم القومي مسجل بالفعل للمريض {duplicate.full_name} (رقم الملف {duplicate.file_number})."
+                tr("الرقم القومي مسجل بالفعل للمريض {0} (رقم الملف {1}).").format(duplicate.full_name, duplicate.file_number)
             )
         return national_id
 
@@ -353,8 +354,8 @@ class PatientForm(ArabicEmptyLabelMixin, forms.ModelForm):
             name = cleaned.get("full_name") or ""
             self.matches = [p for p, s, why in Matcher().find(name, cleaned.get("phone") or "", limit=5)]
             if self.matches:
-                self.add_error(None, "فيه ملف قديم بنفس الاسم أو التليفون: لو هو نفس المريض افتح ملفه وسجّل "
-                                     "له زيارة جديدة (كشف أو إعادة) · لو مريض تاني علّم «ده مريض جديد فعلاً».")
+                self.add_error(None, tr("فيه ملف قديم بنفس الاسم أو التليفون: لو هو نفس المريض افتح ملفه وسجّل "
+                                        "له زيارة جديدة (كشف أو إعادة) · لو مريض تاني علّم «ده مريض جديد فعلاً»."))
         if not self.errors:  # «أخرى» + a written type: listed from now on (only once the form is saved)
             cleaned["complaint_area"] = resolve_complaint_area(cleaned.get("complaint_area"),
                                                                cleaned.get("complaint_area_new"))
@@ -396,6 +397,7 @@ class VisitForm(ArabicEmptyLabelMixin, forms.Form):
         add_visit_fields(self, with_fee, VisitType.REVISIT)
         self.fields["visit_at"].label = "موعد الزيارة"
         self.fields["visit_at"].help_text = "دلوقتي = المريض موجود (حضر) · ساعة أو يوم جاي = حجز موعد · تاريخ قديم = زيارة قديمة"
+        translate_form(self)
 
     clean_upload_type = PatientForm.clean_upload_type
     clean_upload_source = PatientForm.clean_upload_source

@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}{% if patient %}تعديل {{ patient.full_name }}{% else %}تسجيل مريض{% endif %}{% endblock %}
+{% block title %}{% if patient %}{% tr "تعديل" %} {{ patient.full_name }}{% else %}{% tr "تسجيل مريض" %}{% endif %}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>{% if patient %}تعديل بيانات المريض{% else %}تسجيل مريض جديد{% endif %}</h1>
+    <h1>{% if patient %}{% tr "تعديل بيانات المريض" %}{% else %}{% tr "تسجيل مريض جديد" %}{% endif %}</h1>
     <div class="idline">
       {% if patient %}
-        <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ patient.file_number }}</b></span>
-        <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
+        <span class="idbox"><span class="k">{% tr "رقم الملف" %}</span><b class="num">{{ patient.file_number }}</b></span>
+        <span class="idbox"><span class="k">{% tr "التليفون" %}</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
         <span class="muted">{{ patient.full_name }}</span>
       {% else %}
-        <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ next_file_number }}</b></span>
-        <span class="muted">يُثبَّت الرقم عند الحفظ (سنة وشهر تاريخ الكشف - مسلسل)</span>
+        <span class="idbox"><span class="k">{% tr "رقم الملف" %}</span><b class="num">{{ next_file_number }}</b></span>
+        <span class="muted">{% tr "يُثبَّت الرقم عند الحفظ (سنة وشهر تاريخ الكشف - مسلسل)" %}</span>
       {% endif %}
     </div>
   </div>
@@ -21,28 +21,28 @@
   {% csrf_token %}
   {% if form.matches %}
   <div class="msg error">
-    <b>المريض ده ممكن يكون له ملف قديم:</b>
+    <b>{% tr "المريض ده ممكن يكون له ملف قديم:" %}</b>
     <ul class="match-list">
       {% for m in form.matches %}
-      <li><b>{{ m.full_name }}</b> · ملف <span class="num">{{ m.file_number }}</span>{% if m.phone %} · <span class="num">{{ m.phone }}</span>{% endif %} · أول كشف <span class="num">{{ m.registered_on|date:"Y-m-d" }}</span>
-        · <a class="btn primary" href="{% url 'patients:visit' m.pk %}">نفس المريض: زيارة جديدة في ملفه</a></li>
+      <li><b>{{ m.full_name }}</b> {% tr "· ملف" %} <span class="num">{{ m.file_number }}</span>{% if m.phone %} · <span class="num">{{ m.phone }}</span>{% endif %} {% tr "· أول كشف" %} <span class="num">{{ m.registered_on|date:"Y-m-d" }}</span>
+        · <a class="btn primary" href="{% url 'patients:visit' m.pk %}">{% tr "نفس المريض: زيارة جديدة في ملفه" %}</a></li>
       {% endfor %}
     </ul>
     {% include "_field.html" with field=form.new_patient_confirm %}
   </div>
-  {% elif form.errors %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
+  {% elif form.errors %}<div class="msg error">{% tr "راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى." %}</div>{% endif %}
   {% for title, fields in form.sections %}
   {% if title == "التحاليل والأشعات" %}
   {# optional: only when the patient brought results; folded otherwise (open again after an upload error) #}
   <details class="edit-block optional-uploads"{% if form.upload_files.errors %} open{% endif %}>
-    <summary>＋ مع المريض تحاليل أو أشعات؟ (اختياري)</summary>
+    <summary>{% tr "＋ مع المريض تحاليل أو أشعات؟ (اختياري)" %}</summary>
     <div class="grid">
       {% for field in fields %}{% include "_field.html" %}{% endfor %}
     </div>
   </details>
   {% else %}
   <fieldset>
-    <legend>{{ title }}</legend>
+    <legend>{{ title|tr }}</legend>
     <div class="grid">
       {% for field in fields %}{% include "_field.html" %}{% endfor %}
     </div>
@@ -50,8 +50,8 @@
   {% endif %}
   {% endfor %}
   <div class="actions">
-    <button class="btn primary" type="submit">{% if patient %}حفظ التعديلات{% else %}تسجيل المريض{% endif %}</button>
-    <a class="btn" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">إلغاء</a>
+    <button class="btn primary" type="submit">{% if patient %}{% tr "حفظ التعديلات" %}{% else %}{% tr "تسجيل المريض" %}{% endif %}</button>
+    <a class="btn" href="{% if patient %}{% url 'patients:detail' patient.pk %}{% else %}{% url 'patients:list' %}{% endif %}">{% tr "إلغاء" %}</a>
   </div>
 </form>
 {% include "patients/_fee_script.html" %}

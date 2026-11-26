@@ -1,47 +1,47 @@
 {% extends "base.html" %}
 {% load people %}
 {% load money %}
-{% block title %}{% if view == "week" %}مواعيد الأسبوع{% elif view == "month" %}مواعيد الشهر{% else %}اليوم{% endif %}{% endblock %}
+{% block title %}{% if view == "week" %}{% tr "مواعيد الأسبوع" %}{% elif view == "month" %}{% tr "مواعيد الشهر" %}{% else %}{% tr "اليوم" %}{% endif %}{% endblock %}
 {% block content %}
 {% url 'dashboard-home' as home %}
 <div class="head">
   <div>
-    <h1>{% if view == "week" %}مواعيد الأسبوع{% elif view == "month" %}مواعيد {{ month_first|date:"F Y" }}{% elif day == today %}اليوم{% else %}مواعيد {{ day|date:"l" }}{% endif %}</h1>
-    <p>{% if view == "week" %}من {{ start|date:"j F" }} إلى {{ end|date:"j F Y" }}{% elif view == "month" %}{{ month_total }} موعد في الشهر{% else %}{{ day|date:"l j F Y" }}{% endif %}</p>
+    <h1>{% if view == "week" %}{% tr "مواعيد الأسبوع" %}{% elif view == "month" %}{% tr "مواعيد" %} {{ month_first|date:"F Y" }}{% elif day == today %}{% tr "اليوم" %}{% else %}{% tr "مواعيد" %} {{ day|date:"l" }}{% endif %}</h1>
+    <p>{% if view == "week" %}{% tr "من" %} {{ start|date:"j F" }} {% tr "إلى" %} {{ end|date:"j F Y" }}{% elif view == "month" %}{{ month_total }} {% tr "موعد في الشهر" %}{% else %}{{ day|date:"l j F Y" }}{% endif %}</p>
   </div>
   <div class="actions">
     {# most patients walk in and are registered on the spot; booking ahead is second #}
-    {% if can.patients_edit %}<a class="btn primary" href="{% url 'patients:create' %}">تسجيل مريض جديد</a>{% endif %}
-    {% if can.followups_book %}<a class="btn{% if not can.patients_edit %} primary{% endif %}" href="{% url 'followups:create' %}?date={{ day|date:'Y-m-d' }}">حجز موعد</a>{% endif %}
-    {% if can.billing_create and not can.followups_book %}<a class="btn primary" href="{% url 'billing:create' %}">فاتورة جديدة</a>{% endif %}
+    {% if can.patients_edit %}<a class="btn primary" href="{% url 'patients:create' %}">{% tr "تسجيل مريض جديد" %}</a>{% endif %}
+    {% if can.followups_book %}<a class="btn{% if not can.patients_edit %} primary{% endif %}" href="{% url 'followups:create' %}?date={{ day|date:'Y-m-d' }}">{% tr "حجز موعد" %}</a>{% endif %}
+    {% if can.billing_create and not can.followups_book %}<a class="btn primary" href="{% url 'billing:create' %}">{% tr "فاتورة جديدة" %}</a>{% endif %}
   </div>
 </div>
 
 {% if can.followups_view %}
 <div class="viewbar">
-  <nav class="seg" aria-label="العرض">
-    {% for key, label in views %}<a href="{{ home }}?view={{ key }}&date={{ day|date:'Y-m-d' }}"{% if key == view %} class="on" aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  <nav class="seg" aria-label="{% tr 'العرض' %}">
+    {% for key, label in views %}<a href="{{ home }}?view={{ key }}&date={{ day|date:'Y-m-d' }}"{% if key == view %} class="on" aria-current="page"{% endif %}>{{ label|tr }}</a>{% endfor %}
   </nav>
-  <a class="btn sm" href="{{ home }}?view={{ view }}&date={{ prev|date:'Y-m-d' }}" aria-label="السابق">→ السابق</a>
-  <a class="btn sm" href="{{ home }}?view={{ view }}">{% if view == "week" %}هذا الأسبوع{% elif view == "month" %}هذا الشهر{% else %}النهارده{% endif %}</a>
-  <a class="btn sm" href="{{ home }}?view={{ view }}&date={{ next|date:'Y-m-d' }}" aria-label="التالي">التالي ←</a>
+  <a class="btn sm" href="{{ home }}?view={{ view }}&date={{ prev|date:'Y-m-d' }}" aria-label="{% tr 'السابق' %}">{% tr "→ السابق" %}</a>
+  <a class="btn sm" href="{{ home }}?view={{ view }}">{% if view == "week" %}{% tr "هذا الأسبوع" %}{% elif view == "month" %}{% tr "هذا الشهر" %}{% else %}{% tr "النهارده" %}{% endif %}</a>
+  <a class="btn sm" href="{{ home }}?view={{ view }}&date={{ next|date:'Y-m-d' }}" aria-label="{% tr 'التالي' %}">{% tr "التالي ←" %}</a>
   <form method="get" action="{{ home }}" style="margin:0">
     <input type="hidden" name="view" value="{{ view }}">
-    <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="التاريخ" onchange="this.form.submit()" style="width:auto">
+    <input type="date" name="date" value="{{ day|date:'Y-m-d' }}" aria-label="{% tr 'التاريخ' %}" onchange="this.form.submit()" style="width:auto">
   </form>
-  {% if can.followups_book %}<a class="btn sm" href="{% url 'followups:reminders' %}">تذكيرات المواعيد</a>{% endif %}
+  {% if can.followups_book %}<a class="btn sm" href="{% url 'followups:reminders' %}">{% tr "تذكيرات المواعيد" %}</a>{% endif %}
 </div>
 {% endif %}
 
 {% if past_open_count %}
 {# patients who came on an earlier day and were never marked done #}
 <div class="msg error">
-  فيه <b class="num">{{ past_open_count }}</b> زيارة من أيام فاتت لسه «في الانتظار» (أقدمها <a href="{{ home }}?view=day&date={{ past_open_oldest|date:'Y-m-d' }}" class="num">{{ past_open_oldest|date:"Y-m-d" }}</a>).
+  {% tr "فيه" %} <b class="num">{{ past_open_count }}</b> {% tr "زيارة من أيام فاتت لسه «في الانتظار» (أقدمها" %} <a href="{{ home }}?view=day&date={{ past_open_oldest|date:'Y-m-d' }}" class="num">{{ past_open_oldest|date:"Y-m-d" }}</a>).
   <form method="post" action="{% url 'followups:close-past' %}" class="inline-form">
     {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
-    <button class="btn sm primary" type="submit">اقفلها كلها «تم الكشف»</button>
+    <button class="btn sm primary" type="submit">{% tr "اقفلها كلها «تم الكشف»" %}</button>
   </form>
-  <span class="muted">· أو افتح اليوم وغيّر حالة كل زيارة لوحدها (مثلاً «لم يحضر»)</span>
+  <span class="muted">{% tr "· أو افتح اليوم وغيّر حالة كل زيارة لوحدها (مثلاً «لم يحضر»)" %}</span>
 </div>
 {% endif %}
 
@@ -53,55 +53,55 @@
   {% for week in weeks %}{% for c in week %}
     <a class="cell{% if not c.in_month %} out{% endif %}{% if c.date == today %} today{% endif %}" href="{{ home }}?view=day&date={{ c.date|date:'Y-m-d' }}">
       <b class="num">{{ c.date|date:"j" }}</b>
-      {% if c.booked %}<span><span class="n num">{{ c.booked }}</span> <small>موعد{% if c.done %} · تم {{ c.done }}{% endif %}</small></span>{% endif %}
-      {% if c.surgeries %}<small>🩺 {{ c.surgeries }} عملية</small>{% endif %}
+      {% if c.booked %}<span><span class="n num">{{ c.booked }}</span> <small>{% tr "موعد" %}{% if c.done %} {% tr "· تم" %} {{ c.done }}{% endif %}</small></span>{% endif %}
+      {% if c.surgeries %}<small>🩺 {{ c.surgeries }} {% tr "عملية" %}</small>{% endif %}
     </a>
   {% endfor %}{% endfor %}
 </div>
 {% else %}
 <div class="strip">
   {% if can.followups_view %}
-  <div class="stat"><b>{{ booked_count }}</b><span>{% if day == today %}مواعيد اليوم{% else %}موعد{% endif %}</span></div>
-  <div class="stat"><b>{{ waiting_count }}</b><span>في الانتظار</span></div>
-  <div class="stat"><b>{{ completed_count }}</b><span>تم الكشف</span></div>
+  <div class="stat"><b>{{ booked_count }}</b><span>{% if day == today %}{% tr "مواعيد اليوم" %}{% else %}{% tr "موعد" %}{% endif %}</span></div>
+  <div class="stat"><b>{{ waiting_count }}</b><span>{% tr "في الانتظار" %}</span></div>
+  <div class="stat"><b>{{ completed_count }}</b><span>{% tr "تم الكشف" %}</span></div>
   {% endif %}
-  <div class="stat"><b>{{ new_patients_count }}</b><span>مرضى جدد{% if day == today %} اليوم{% endif %}</span></div>
+  <div class="stat"><b>{{ new_patients_count }}</b><span>{% if day == today %}{% tr "مرضى جدد اليوم" %}{% else %}{% tr "مرضى جدد" %}{% endif %}</span></div>
   {% if can.billing_finance and day == today %}
-  <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>ج.م محصَّل اليوم</span></a>
-  <a class="stat" href="{% url 'billing:list' %}?status=open" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>ج.م مستحقات</span></a>
+  <a class="stat" href="{% url 'billing:list' %}" style="text-decoration:none;color:inherit"><b class="money">{{ today_revenue|money }}</b><span>{% tr "ج.م محصَّل اليوم" %}</span></a>
+  <a class="stat" href="{% url 'billing:list' %}?status=open" style="text-decoration:none;color:inherit"><b class="money" style="color:var(--bad)">{{ outstanding|money }}</b><span>{% tr "ج.م مستحقات" %}</span></a>
   {% endif %}
 </div>
 
 <div class="{% if can.followups_view and day == today and show_side %}cols dash{% else %}stack{% endif %}">
   {% if can.followups_view %}
   <section class="panel">
-    <div class="panel-h"><h2>{% if day == today %}مرضى اليوم{% else %}مواعيد اليوم ده{% endif %}</h2>{% if day == today %}<a href="{{ home }}?view=week">الأسبوع</a>{% endif %}</div>
+    <div class="panel-h"><h2>{% if day == today %}{% tr "مرضى اليوم" %}{% else %}{% tr "مواعيد اليوم ده" %}{% endif %}</h2>{% if day == today %}<a href="{{ home }}?view=week">{% tr "الأسبوع" %}</a>{% endif %}</div>
     {% for f in todays_followups %}
       {% include "followups/_visit_row.html" %}
     {% empty %}
-      <div class="empty">لا توجد مواعيد{% if day == today %} اليوم{% endif %}.{% if day == today and can.patients_edit %}<br><a class="btn primary" style="margin-top:10px" href="{% url 'patients:create' %}">تسجيل مريض جديد</a>{% endif %}{% if can.followups_book %} <a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ day|date:'Y-m-d' }}">حجز موعد</a>{% endif %}</div>
+      <div class="empty">{% if day == today %}{% tr "لا توجد مواعيد اليوم." %}{% else %}{% tr "لا توجد مواعيد" %}.{% endif %}{% if day == today and can.patients_edit %}<br><a class="btn primary" style="margin-top:10px" href="{% url 'patients:create' %}">{% tr "تسجيل مريض جديد" %}</a>{% endif %}{% if can.followups_book %} <a class="btn" style="margin-top:10px" href="{% url 'followups:create' %}?date={{ day|date:'Y-m-d' }}">{% tr "حجز موعد" %}</a>{% endif %}</div>
     {% endfor %}
   </section>
 
   {% if day == today and show_side %}<div class="stack side">
     {% if reminders_total %}
     <section class="panel">
-      <div class="panel-h"><h2><a href="{% url 'followups:reminders' %}" style="color:inherit">تذكيرات مواعيد الغد</a></h2><span class="chip {% if reminders_pending %}bad{% else %}ok{% endif %}">{{ reminders_pending }}</span></div>
+      <div class="panel-h"><h2><a href="{% url 'followups:reminders' %}" style="color:inherit">{% tr "تذكيرات مواعيد الغد" %}</a></h2><span class="chip {% if reminders_pending %}bad{% else %}ok{% endif %}">{{ reminders_pending }}</span></div>
       <div class="side-body">
         {% if reminders_total %}
-          <p>{% if reminders_pending %}لم يُرسل التذكير لـ <b class="num">{{ reminders_pending }}</b> من <span class="num">{{ reminders_total }}</span> مريض{% else %}أُرسلت كل التذكيرات ({{ reminders_total }}){% endif %}</p>
-          <a class="btn sm" href="{% url 'followups:reminders' %}">فتح التذكيرات</a>
-        {% else %}<span class="muted">لا توجد مواعيد غدًا</span>{% endif %}
+          <p>{% if reminders_pending %}{% tr "لم يُرسل التذكير لـ" %} <b class="num">{{ reminders_pending }}</b> {% tr "من" %} <span class="num">{{ reminders_total }}</span> {% tr "مريض" %}{% else %}{% tr "أُرسلت كل التذكيرات (" %}{{ reminders_total }}){% endif %}</p>
+          <a class="btn sm" href="{% url 'followups:reminders' %}">{% tr "فتح التذكيرات" %}</a>
+        {% else %}<span class="muted">{% tr "لا توجد مواعيد غدًا" %}</span>{% endif %}
       </div>
     </section>
     {% endif %}
     {% if upcoming_surgeries %}
     <section class="panel">
-      <div class="panel-h"><h2><a href="{% url 'surgeries:list' %}" style="color:inherit">العمليات القادمة</a></h2><span class="chip">{{ upcoming_surgeries|length }}</span></div>
+      <div class="panel-h"><h2><a href="{% url 'surgeries:list' %}" style="color:inherit">{% tr "العمليات القادمة" %}</a></h2><span class="chip">{{ upcoming_surgeries|length }}</span></div>
       <div class="side-body">
         {% for s in upcoming_surgeries %}
           <div class="item">{% include "_patient_ref.html" with p=s.patient %}<a class="muted" href="{% url 'surgeries:detail' s.pk %}"><span class="num">{{ s.date|date:"m-d H:i" }}</span> · {{ s.surgery_type.name }}</a></div>
-        {% empty %}<span class="muted">لا توجد عمليات قادمة</span>{% endfor %}
+        {% empty %}<span class="muted">{% tr "لا توجد عمليات قادمة" %}</span>{% endfor %}
       </div>
     </section>
     {% endif %}
@@ -111,18 +111,18 @@
 
   {% if open_invoices %}
   <section class="panel">
-    <div class="panel-h"><h2>فواتير عليها مستحقات</h2><a href="{% url 'billing:list' %}">كل الفواتير</a></div>
+    <div class="panel-h"><h2>{% tr "فواتير عليها مستحقات" %}</h2><a href="{% url 'billing:list' %}">{% tr "كل الفواتير" %}</a></div>
     <div class="tablewrap"><table>
-      <thead><tr><th>الفاتورة</th><th>المريض</th><th>رقم الملف</th><th>التليفون</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>{% tr "الفاتورة" %}</th><th>{% tr "المريض" %}</th><th>{% tr "رقم الملف" %}</th><th>{% tr "التليفون" %}</th><th>{% tr "المتبقي" %}</th><th>{% tr "الحالة" %}</th></tr></thead>
       <tbody>
       {% for inv in open_invoices %}
         <tr>
           <td><a class="num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a><div class="muted num">{{ inv.created_at|date:"Y-m-d" }}</div></td>
           {% include "_patient_cells.html" with p=inv.patient %}
           <td class="money">{{ inv.remaining|money }}</td>
-          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
+          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display|tr }}</span></td>
         </tr>
-      {% empty %}<tr><td colspan="6" class="empty">لا توجد مستحقات مفتوحة.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6" class="empty">{% tr "لا توجد مستحقات مفتوحة." %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
