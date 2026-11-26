@@ -6,6 +6,7 @@ from django import forms
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 
+from oncoclinic_core.i18n import translate_form, tr
 from oncoclinic_core.forms import EMPTY_LABEL, ArabicEmptyLabelMixin, DatalistInput, DiagnosisInput, distinct_values
 from .phrases import learn
 from .models import (AREA_TO_CATEGORY, ClinicalExam, ComplaintArea, Diagnosis, Patient, PatientAttachment, VisitType,
@@ -53,9 +54,9 @@ class PhraseTextarea(forms.Textarea):
         # «＋ إضافة» for a new phrase: static patients/phrase_picker.js
         pick = format_html(
             '<div class="phrase-search"><input type="search" class="phrase-pick" data-for="{}" data-field="{}" '
-            'data-add-url="{}" autocomplete="off" aria-label="البحث في القائمة" '
-            'placeholder="＋ اختر من القائمة أو اكتب عبارة جديدة…">{}</div>',
-            box_id, self.field_key, reverse("patients:phrase-add"), json_script(suggestions_with_groups(self.field_key)))
+            'data-add-url="{}" autocomplete="off" aria-label="{}" placeholder="{}">{}</div>',
+            box_id, self.field_key, reverse("patients:phrase-add"), tr("البحث في القائمة"),
+            tr("＋ اختر من القائمة أو اكتب عبارة جديدة…"), json_script(suggestions_with_groups(self.field_key)))
         return format_html('<div class="phrase-box">{}{}</div>', pick, box)
 
 
@@ -555,7 +556,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         self.setup_diagnosis()
         category = AREA_TO_CATEGORY.get(patient.complaint_area)
         if category:  # reception's general diagnosis: its group first in the list
-            self.fields["tumor_type"].widget.attrs["data-prefer"] = Diagnosis.Category(category).label
+            self.fields["tumor_type"].widget.attrs["data-prefer"] = tr(Diagnosis.Category(category).label)
         from surgeries.models import SurgeryType  # (surgeries imports patients: import here)
         self.fields["planned_procedure"].widget = DatalistInput(options=distinct_values(
             ClinicalExam.objects.all(), "planned_procedure",
@@ -572,6 +573,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
                 field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
         # keep field order: history, exam, diagnosis, stage
         self.order_fields(["present_history", "examined_on", "visit_type", "findings", "tumor_type", "tumor_stage"])
+        translate_form(self)  # fields added above, after the mixin's pass (English users)
 
     @staticmethod
     def _followed_surgery(patient, today_visit):

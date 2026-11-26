@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load people %}
-{% block title %}روشتة · {{ p.patient.full_name }}{% endblock %}
+{% block title %}{% tr "روشتة ·" %} {{ p.patient.full_name }}{% endblock %}
 {% block content %}
 <style>
   @page { size: A5; margin: 10mm; }
@@ -21,44 +21,44 @@
 </style>
 
 <div class="actions no-print" style="justify-content:center">
-  <button class="btn primary" type="button" onclick="window.print()">طباعة الروشتة</button>
-  {% if can.patients_clinical %}<a class="btn" href="{% url 'clinical:prescription-create' p.patient_id %}?from={{ p.pk }}">تكرار هذه الروشتة</a>{% endif %}
-  <a class="btn" href="{% url 'patients:detail' p.patient_id %}?tab={% if can.patients_clinical %}exam{% else %}overview{% endif %}#rx">رجوع لملف المريض</a>
+  <button class="btn primary" type="button" onclick="window.print()">{% tr "طباعة الروشتة" %}</button>
+  {% if can.patients_clinical %}<a class="btn" href="{% url 'clinical:prescription-create' p.patient_id %}?from={{ p.pk }}">{% tr "تكرار هذه الروشتة" %}</a>{% endif %}
+  <a class="btn" href="{% url 'patients:detail' p.patient_id %}?tab={% if can.patients_clinical %}exam{% else %}overview{% endif %}#rx">{% tr "رجوع لملف المريض" %}</a>
 </div>
 
 <div class="rx-paper">
   <div class="rx-head">
     <div>
       <h2>{{ p.doctor|person }}</h2>
-      <div class="muted">{% if p.doctor.specialty %}{{ p.doctor.specialty }}{% else %}جراحة الأورام والمناظير{% endif %}</div>
+      <div class="muted">{% if p.doctor.specialty %}{{ p.doctor.specialty }}{% else %}{% tr "جراحة الأورام والمناظير" %}{% endif %}</div>
     </div>
     <div style="text-align:left">
       <b>{{ clinic_name }}</b>
-      <div class="muted">بني سويف · <span class="num">{{ clinic_phone }}</span></div>
+      <div class="muted">{% tr "بني سويف ·" %} <span class="num">{{ clinic_phone }}</span></div>
     </div>
   </div>
 
   <div class="rx-patient">
-    <div>الاسم: <b>{{ p.patient.full_name }}</b></div>
-    <div>التاريخ: <b class="num">{{ p.created_at|date:"Y-m-d" }}</b></div>
-    <div>رقم الملف: <b class="num">{{ p.patient.file_number }}</b></div>
-    <div>السن: <b class="num">{{ p.patient.age|default_if_none:"—" }}</b>{% if p.patient.age is not None %} سنة{% endif %}</div>
-    {% if p.diagnosis %}<div style="grid-column:1/-1">التشخيص: {{ p.diagnosis }}</div>{% endif %}
+    <div>{% tr "الاسم:" %} <b>{{ p.patient.full_name }}</b></div>
+    <div>{% tr "التاريخ:" %} <b class="num">{{ p.created_at|date:"Y-m-d" }}</b></div>
+    <div>{% tr "رقم الملف:" %} <b class="num">{{ p.patient.file_number }}</b></div>
+    <div>{% tr "السن:" %} <b class="num">{{ p.patient.age|default_if_none:"—" }}</b>{% if p.patient.age is not None %} {% tr "سنة" %}{% endif %}</div>
+    {% if p.diagnosis %}<div style="grid-column:1/-1">{% tr "التشخيص:" %} {{ p.diagnosis|dx }}</div>{% endif %}
   </div>
 
   <div class="rx-symbol">℞</div>
   <ol class="rx-items">
     {% for i in p.items.all %}
       <li><b>{{ i.drug_name }}</b>
-        <span class="dose">{{ i.dose }}{% if i.duration %} · لمدة {{ i.duration }}{% endif %}{% if i.instructions %} · {{ i.instructions }}{% endif %}</span></li>
+        <span class="dose">{{ i.dose }}{% if i.duration %} {% tr "· لمدة" %} {{ i.duration }}{% endif %}{% if i.instructions %} · {{ i.instructions }}{% endif %}</span></li>
     {% endfor %}
   </ol>
 
   {% if p.notes %}<div style="white-space:pre-wrap">{{ p.notes }}</div>{% endif %}
 
   <div class="rx-foot">
-    <span class="muted">{% if p.patient.allergies %}حساسية: {{ p.patient.allergies }}{% endif %}</span>
-    <span class="rx-sign">توقيع الطبيب</span>
+    <span class="muted">{% if p.patient.allergies %}{% tr "حساسية:" %} {{ p.patient.allergies }}{% endif %}</span>
+    <span class="rx-sign">{% tr "توقيع الطبيب" %}</span>
   </div>
 </div>
 {% endblock %}

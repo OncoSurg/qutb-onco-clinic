@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path, include
 
-from accounts.views import ChangePasswordView
+from accounts.views import ChangePasswordView, switch_language
 from .media import protected_media
 
 urlpatterns = [
@@ -26,6 +26,7 @@ urlpatterns = [
     path('login/', auth_views.LoginView.as_view(redirect_authenticated_user=True), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     path('password/', ChangePasswordView.as_view(), name='password_change'),
+    path('language/', switch_language, name='switch-language'),
     path('patients/', include('patients.urls')),
     path('followups/', include('followups.urls')),
     path('surgeries/', include('surgeries.urls')),

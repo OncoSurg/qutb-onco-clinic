@@ -10,6 +10,7 @@
 (function () {
   "use strict";
   var ENDS = /[\s،,؛;:.\-]$/;
+  var T = window.t || function (s) { return s; };
   var SWIPE = 70;      // px of horizontal travel that decides
   var QUICK = 6;       // one-tap buttons per box
   var MAX_RESULTS = 40;
@@ -61,7 +62,8 @@
     if (!tray) {
       tray = document.createElement("div");
       tray.className = "phrase-tray";
-      tray.innerHTML = '<div class="phrase-hint">اسحبها يمين → تتكتب · شمال ← تتمسح · أو سيبها وهتتكتب مع الحفظ</div>';
+      tray.innerHTML = '<div class="phrase-hint"></div>';
+      tray.firstChild.textContent = T("اسحبها يمين → تتكتب · شمال ← تتمسح · أو سيبها وهتتكتب مع الحفظ");
       holder.insertBefore(tray, holder.querySelector("textarea"));
     }
     return tray;
@@ -91,9 +93,9 @@
     label.className = "t";
     label.textContent = text;
     var ok = document.createElement("button");
-    ok.type = "button"; ok.className = "ok"; ok.textContent = "✓"; ok.title = "اعتماد"; ok.setAttribute("aria-label", "اعتماد " + text);
+    ok.type = "button"; ok.className = "ok"; ok.textContent = "✓"; ok.title = T("اعتماد"); ok.setAttribute("aria-label", T("اعتماد") + " " + text);
     var no = document.createElement("button");
-    no.type = "button"; no.className = "no"; no.textContent = "✕"; no.title = "مسح"; no.setAttribute("aria-label", "مسح " + text);
+    no.type = "button"; no.className = "no"; no.textContent = "✕"; no.title = T("مسح"); no.setAttribute("aria-label", T("مسح") + " " + text);
     ok.addEventListener("click", function () { finish(chip, true); });
     no.addEventListener("click", function () { finish(chip, false); });
     chip.append(ok, label, no);
@@ -144,7 +146,7 @@
       if (grouped && current && labels[current] && top.length && top[0].c === current) {
         var cap = document.createElement("span");
         cap.className = "phrase-for";
-        cap.textContent = "مقترح لـ" + labels[current] + ":";
+        cap.textContent = T("مقترح لـ{0}:", labels[current]);
         quick.appendChild(cap);
       }
       top.forEach(function (item) {
@@ -188,11 +190,11 @@
       });
       var exact = found.some(function (t) { return norm(t) === q; });
       found.slice(0, MAX_RESULTS).forEach(function (t) { option(t, "", function () { choose(t); }); });
-      if (typed.length >= 2 && !exact) option("＋ إضافة «" + typed + "» للقائمة", "add", function () { addNew(typed); });
+      if (typed.length >= 2 && !exact) option(T("＋ إضافة «{0}» للقائمة", typed), "add", function () { addNew(typed); });
       if (!options.length) {
         var note = document.createElement("div");
         note.className = "dx-note";
-        note.textContent = "القائمة فاضية · اكتب العبارة ودوس Enter تتضاف";
+        note.textContent = T("القائمة فاضية · اكتب العبارة ودوس Enter تتضاف");
         list.appendChild(note);
       }
       if (typed && options.length) setActive(0);
@@ -227,14 +229,14 @@
         method: "POST", body: body, credentials: "same-origin",
         headers: { "X-CSRFToken": token ? token.value : "" },
       }).then(function (r) { return r.json(); }).then(function (data) {
-        if (!data.text) { window.alert(data.error || "ماتحفظتش العبارة"); return; }
+        if (!data.text) { window.alert(data.error || T("ماتحفظتش العبارة")); return; }
         document.querySelectorAll('input.phrase-pick[data-field="' + pick.dataset.field + '"]').forEach(function (other) {
           if (other._phrases && !other._phrases.some(function (p) { return p.t === data.text; })) {
             other._phrases.push({ t: data.text, c: data.category || "" });
           }
         });
         addChip(pick, data.text);
-      }).catch(function () { window.alert("ماتحفظتش العبارة، جرّب تاني"); });
+      }).catch(function () { window.alert(T("ماتحفظتش العبارة، جرّب تاني")); });
     }
 
     pick.addEventListener("focus", render);

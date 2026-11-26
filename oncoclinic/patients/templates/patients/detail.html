@@ -7,26 +7,26 @@
   <div>
     <h1>{{ patient.full_name }}</h1>
     <div class="idline">
-      <span class="idbox"><span class="k">رقم الملف</span><b class="num">{{ patient.file_number }}</b></span>
-      <span class="idbox"><span class="k">التليفون</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
-      {% if patient.gender or patient.age is not None %}<span class="muted">{{ patient.get_gender_display }}{% if patient.gender and patient.age is not None %} · {% endif %}{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% endif %}</span>{% endif %}
-      {% if can.patients_medical %}<span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display }}</span>{% if patient.is_general_surgery %} <span class="chip info">جراحة عامة</span>{% endif %}{% endif %}
-      {% if patient.complaint_area %}<span class="chip" title="التشخيص العام من الاستقبال">{{ patient.get_complaint_area_display }}</span>{% endif %}
+      <span class="idbox"><span class="k">{% tr "رقم الملف" %}</span><b class="num">{{ patient.file_number }}</b></span>
+      <span class="idbox"><span class="k">{% tr "التليفون" %}</span><b class="num">{{ patient.phone|default:"—" }}</b></span>
+      {% if patient.gender or patient.age is not None %}<span class="muted">{{ patient.get_gender_display|tr }}{% if patient.gender and patient.age is not None %} · {% endif %}{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> {% tr "سنة" %}{% endif %}</span>{% endif %}
+      {% if can.patients_medical %}<span class="chip {{ patient.current_status }}">{{ patient.get_current_status_display|tr }}</span>{% if patient.is_general_surgery %} <span class="chip info">{% tr "جراحة عامة" %}</span>{% endif %}{% endif %}
+      {% if patient.complaint_area %}<span class="chip" title="{% tr 'التشخيص العام من الاستقبال' %}">{{ patient.get_complaint_area_display|tr }}</span>{% endif %}
       {% for s in pathology_surgeries %}{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}{% endfor %}
     </div>
   </div>
   <div class="actions">
     {# Most used first; rare actions (other-charges invoice, merge) in «المزيد». #}
-    {% if can.patients_edit %}<a class="btn primary" href="{% url 'patients:visit' patient.pk %}" title="المريض جه تاني: زيارة في نفس الملف ونفس الرقم مع التحاليل والأشعات الجديدة">زيارة جديدة (كشف / إعادة)</a>{% endif %}
-    {% if latest_exam %}<a class="btn" href="?tab=exam&amp;edit={{ latest_exam.pk }}" title="إضافة أو تصحيح في آخر كشف ({{ latest_exam.examined_at|date:'Y-m-d' }}): من غير زيارة جديدة ومن غير ما التاريخ يتغيّر">✎ تعديل آخر كشف</a>{% endif %}
-    {% if can.followups_book %}<a class="btn" href="{% url 'followups:create' %}?patient={{ patient.pk }}">حجز موعد</a>{% endif %}
-    {% if can.patients_edit %}<a class="btn" href="{% url 'patients:update' patient.pk %}">تعديل البيانات</a>{% endif %}
+    {% if can.patients_edit %}<a class="btn primary" href="{% url 'patients:visit' patient.pk %}" title="{% tr 'المريض جه تاني: زيارة في نفس الملف ونفس الرقم مع التحاليل والأشعات الجديدة' %}">{% tr "زيارة جديدة (كشف / إعادة)" %}</a>{% endif %}
+    {% if latest_exam %}<a class="btn" href="?tab=exam&amp;edit={{ latest_exam.pk }}" title="{% tr 'إضافة أو تصحيح في آخر كشف (' %}{{ latest_exam.examined_at|date:'Y-m-d' }}{% tr '): من غير زيارة جديدة ومن غير ما التاريخ يتغيّر' %}">{% tr "✎ تعديل آخر كشف" %}</a>{% endif %}
+    {% if can.followups_book %}<a class="btn" href="{% url 'followups:create' %}?patient={{ patient.pk }}">{% tr "حجز موعد" %}</a>{% endif %}
+    {% if can.patients_edit %}<a class="btn" href="{% url 'patients:update' patient.pk %}">{% tr "تعديل البيانات" %}</a>{% endif %}
     {% if can.billing_create or can.patients_clinical %}
     <details class="more">
-      <summary class="btn">المزيد ▾</summary>
+      <summary class="btn">{% tr "المزيد ▾" %}</summary>
       <div class="more-menu">
-        {% if can.billing_create %}<a href="{% url 'billing:create' %}?patient={{ patient.pk }}" title="رسوم الكشف بتتحصّل من صف الزيارة؛ دي لأي مصاريف تانية">فاتورة جديدة (مصاريف أخرى)</a>{% endif %}
-        {% if can.patients_clinical %}<a href="{% url 'patients:merge' patient.pk %}" title="لو الملف ده مكرر لنفس المريض">دمج مع ملف تاني</a>{% endif %}
+        {% if can.billing_create %}<a href="{% url 'billing:create' %}?patient={{ patient.pk }}" title="{% tr 'رسوم الكشف بتتحصّل من صف الزيارة؛ دي لأي مصاريف تانية' %}">{% tr "فاتورة جديدة (مصاريف أخرى)" %}</a>{% endif %}
+        {% if can.patients_clinical %}<a href="{% url 'patients:merge' patient.pk %}" title="{% tr 'لو الملف ده مكرر لنفس المريض' %}">{% tr "دمج مع ملف تاني" %}</a>{% endif %}
       </div>
     </details>
     {% endif %}
@@ -34,46 +34,46 @@
 </div>
 
 {% if outstanding > 0 %}
-<div class="msg error">على المريض مستحقات لم تُسدَّد: <b class="money">{{ outstanding|money }}</b> ج.م · <a href="?tab=invoices">عرض الفواتير</a></div>
+<div class="msg error">{% tr "على المريض مستحقات لم تُسدَّد:" %} <b class="money">{{ outstanding|money }}</b> {% tr "ج.م ·" %} <a href="?tab=invoices">{% tr "عرض الفواتير" %}</a></div>
 {% endif %}
 {% if next_visit and can.followups_view %}
-<div class="msg">الموعد القادم: <b class="num">{{ next_visit.scheduled_at|date:"Y-m-d H:i" }}</b>{% if next_visit.doctor %} مع {{ next_visit.doctor|person }}{% endif %} · {{ next_visit.get_status_display }}</div>
+<div class="msg">{% tr "الموعد القادم:" %} <b class="num">{{ next_visit.scheduled_at|date:"Y-m-d H:i" }}</b>{% if next_visit.doctor %} {% tr "مع" %} {{ next_visit.doctor|person }}{% endif %} · {{ next_visit.get_status_display|tr }}</div>
 {% endif %}
 
 <nav class="tabs">
   {% for key, label, n in tabs %}
-    <a href="?tab={{ key }}" {% if key == tab %}class="on" aria-current="page"{% endif %}>{{ label }}{% if n is not None %}<span class="n num">{{ n }}</span>{% endif %}</a>
+    <a href="?tab={{ key }}" {% if key == tab %}class="on" aria-current="page"{% endif %}>{{ label|tr }}{% if n is not None %}<span class="n num">{{ n }}</span>{% endif %}</a>
   {% endfor %}
 </nav>
 
 {% if tab == "exam" %}
-  <nav class="step-nav" aria-label="أجزاء ورقة الكشف">
-    <a href="#step-history"><span class="step">1</span>التاريخ المرضي</a>
-    <a href="#step-exam"><span class="step">2</span>الفحص والتشخيص</a>
-    <a href="#decision"><span class="step">3</span>القرار والخطة</a>
-    <a href="#labs"><span class="step">4</span>التحاليل والأشعات</a>
-    <a href="#rx"><span class="step">5</span>الروشتة</a>
+  <nav class="step-nav" aria-label="{% tr 'أجزاء ورقة الكشف' %}">
+    <a href="#step-history"><span class="step">1</span>{% tr "التاريخ المرضي" %}</a>
+    <a href="#step-exam"><span class="step">2</span>{% tr "الفحص والتشخيص" %}</a>
+    <a href="#decision"><span class="step">3</span>{% tr "القرار والخطة" %}</a>
+    <a href="#labs"><span class="step">4</span>{% tr "التحاليل والأشعات" %}</a>
+    <a href="#rx"><span class="step">5</span>{% tr "الروشتة" %}</a>
   </nav>
   <form method="post" action="{% url 'patients:exam-save' patient.pk %}" class="stack sheet{% if revisit %} revisit-grid{% endif %}" id="exam-sheet" data-category="{{ sheet_category }}">
     {% csrf_token %}
     <input type="hidden" name="edit" value="{{ editing.pk|default:'' }}">
     {% if editing %}
-    <div class="msg edit-mode">✎ بتعدّل كشف <b class="num">{{ editing.examined_at|date:"Y-m-d" }}</b> ({{ editing.get_visit_type_display }}) · الحفظ بيعدّل نفس الكشف: مش بيسجّل زيارة جديدة ولا بيغيّر تاريخه
-      · <a href="?tab=exam&amp;new=1">المريض حاضر؟ كشف جديد بتاريخ النهارده</a>
-      {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;edit={{ editing.pk }}">الورقة الكاملة</a>{% endif %}</div>
+    <div class="msg edit-mode">{% tr "✎ بتعدّل كشف" %} <b class="num">{{ editing.examined_at|date:"Y-m-d" }}</b> ({{ editing.get_visit_type_display|tr }}) · {% tr "الحفظ بيعدّل نفس الكشف: مش بيسجّل زيارة جديدة ولا بيغيّر تاريخه" %}
+      · <a href="?tab=exam&amp;new=1">{% tr "المريض حاضر؟ كشف جديد بتاريخ النهارده" %}</a>
+      {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;edit={{ editing.pk }}">{% tr "الورقة الكاملة" %}</a>{% endif %}</div>
     {% elif exams %}
-    <div class="msg">كشف جديد بتاريخ <b class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</b> · الحفظ بيسجّل زيارة «تمت»
-      {% if not today_visit %} · <a href="?tab=exam">مش زيارة؟ عدّل آخر كشف بس</a>{% endif %}
-      {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;new=1">الورقة الكاملة</a>{% endif %}</div>
+    <div class="msg">{% tr "كشف جديد بتاريخ" %} <b class="num">{{ exam_form.examined_on.value|date:"Y-m-d"|default:exam_form.examined_on.value }}</b> {% tr "· الحفظ بيسجّل زيارة «تمت»" %}
+      {% if not today_visit %} · <a href="?tab=exam">{% tr "مش زيارة؟ عدّل آخر كشف بس" %}</a>{% endif %}
+      {% if revisit %} · <a href="?tab=exam&amp;full=1&amp;new=1">{% tr "الورقة الكاملة" %}</a>{% endif %}</div>
     {% endif %}
     {% if revisit %}{% include "patients/_revisit_summary.html" %}
     <div class="revisit-findings">
       {% include "patients/_postop_line.html" %}
       <div class="toolbar" data-not-postop{% if exam_form.is_postop %} hidden{% endif %}>
-        <button class="btn sm insert" type="button" data-target="id_findings" data-text="تحسّن">تحسّن</button>
-        <button class="btn sm insert" type="button" data-target="id_findings" data-text="زي ما هو">زي ما هو</button>
-        <button class="btn sm insert" type="button" data-target="id_findings" data-text="أسوأ">أسوأ</button>
-        {% if result_lines %}<button class="btn sm insert" type="button" data-target="id_findings" data-text="{{ result_lines|escape }}">نتايج الفحوصات اللي اتطلبت في <span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span></button>{% endif %}
+        <button class="btn sm insert" type="button" data-target="id_findings" data-text="{% tr 'تحسّن' %}">{% tr "تحسّن" %}</button>
+        <button class="btn sm insert" type="button" data-target="id_findings" data-text="{% tr 'زي ما هو' %}">{% tr "زي ما هو" %}</button>
+        <button class="btn sm insert" type="button" data-target="id_findings" data-text="{% tr 'أسوأ' %}">{% tr "أسوأ" %}</button>
+        {% if result_lines %}<button class="btn sm insert" type="button" data-target="id_findings" data-text="{{ result_lines|escape }}">{% tr "نتايج الفحوصات اللي اتطلبت في" %} <span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span></button>{% endif %}
       </div>
       {% include "_field.html" with field=exam_form.findings %}
       <div class="fold-group"><div class="fold">{% include "_field.html" with field=exam_form.new_symptoms %}</div></div>
@@ -81,41 +81,41 @@
     {% endif %}
     {% if exam_templates %}
     <div class="toolbar tpl-bar">
-      <label for="tpl-pick" class="muted">قالب الكشف</label>
+      <label for="tpl-pick" class="muted">{% tr "قالب الكشف" %}</label>
       <select id="tpl-pick" style="width:auto">
-        <option value="">— اختر قالبًا —</option>
+        <option value="">{% tr "— اختر قالبًا —" %}</option>
         {% if patient.is_general_surgery %}
-        <optgroup label="جراحة عامة">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
-        <optgroup label="أورام ومتابعة">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup data-gs="1" label="{% tr 'جراحة عامة' %}">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup data-gs="0" label="{% tr 'أورام ومتابعة' %}">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
         {% else %}
-        <optgroup label="أورام ومتابعة">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
-        <optgroup label="جراحة عامة">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup data-gs="0" label="{% tr 'أورام ومتابعة' %}">{% for tpl in exam_templates %}{% if not tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
+        <optgroup data-gs="1" label="{% tr 'جراحة عامة' %}">{% for tpl in exam_templates %}{% if tpl.gs %}<option value="{{ tpl.id }}">{{ tpl.name }}</option>{% endif %}{% endfor %}</optgroup>
         {% endif %}
-        <option value="new">＋ أخرى: قالب جديد…</option>
+        <option value="new">{% tr "＋ أخرى: قالب جديد…" %}</option>
       </select>
-      <button class="btn sm" type="button" id="tpl-apply">اكتب القالب</button>
-      <span class="muted" style="font-size:12.5px">يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)</span>
+      <button class="btn sm" type="button" id="tpl-apply">{% tr "اكتب القالب" %}</button>
+      <span class="muted" style="font-size:12.5px">{% tr "يُضاف نص القالب إلى خانتي التاريخ المرضي والفحص، ثم أكمل النقاط (…)" %}</span>
     </div>
     {# «أخرى»: a new template, starting from what is already written on the sheet; fields have no name so the sheet never saves them #}
     <div class="panel tpl-new" id="tpl-new" hidden data-url="{% url 'patients:template-add' %}" style="padding:12px 16px">
       <div class="grid">
-        <div class="field"><label for="tpl-new-name">اسم القالب الجديد</label><input id="tpl-new-name" maxlength="100" placeholder="مثال: كشف دوالي الخصية"></div>
-        <div class="field"><label for="tpl-new-cat">المجموعة</label><select id="tpl-new-cat"></select></div>
+        <div class="field"><label for="tpl-new-name">{% tr "اسم القالب الجديد" %}</label><input id="tpl-new-name" maxlength="100" placeholder="{% tr 'مثال: كشف دوالي الخصية' %}"></div>
+        <div class="field"><label for="tpl-new-cat">{% tr "المجموعة" %}</label><select id="tpl-new-cat"></select></div>
       </div>
-      <div class="field"><label for="tpl-new-history">نص التاريخ المرضي</label><textarea id="tpl-new-history" rows="3"></textarea></div>
-      <div class="field"><label for="tpl-new-findings">نص الفحص السريري</label><textarea id="tpl-new-findings" rows="3"></textarea></div>
+      <div class="field"><label for="tpl-new-history">{% tr "نص التاريخ المرضي" %}</label><textarea id="tpl-new-history" rows="3"></textarea></div>
+      <div class="field"><label for="tpl-new-findings">{% tr "نص الفحص السريري" %}</label><textarea id="tpl-new-findings" rows="3"></textarea></div>
       <div class="toolbar">
-        <button class="btn sm primary" type="button" id="tpl-new-save">حفظ القالب</button>
-        <button class="btn sm" type="button" id="tpl-new-cancel">إلغاء</button>
-        <span class="muted" style="font-size:12.5px">بدأناه من المكتوب في الورقة: امسح تفاصيل المريض وسيب النقاط (…) للي بيتغيّر</span>
+        <button class="btn sm primary" type="button" id="tpl-new-save">{% tr "حفظ القالب" %}</button>
+        <button class="btn sm" type="button" id="tpl-new-cancel">{% tr "إلغاء" %}</button>
+        <span class="muted" style="font-size:12.5px">{% tr "بدأناه من المكتوب في الورقة: امسح تفاصيل المريض وسيب النقاط (…) للي بيتغيّر" %}</span>
       </div>
     </div>
     {% endif %}
     {% if revisit %}{% include "patients/_previous_exams.html" %}{% endif %}
     <fieldset id="step-history">
-      <legend><span class="step">1</span> التاريخ المرضي</legend>
-      {% if patient.allergies %}<div class="alerts"><span class="chip bad">حساسية: {{ patient.allergies }}</span></div>{% endif %}
-      {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التاريخ المرضي</summary>{% endif %}
+      <legend><span class="step">1</span> {% tr "التاريخ المرضي" %}</legend>
+      {% if patient.allergies %}<div class="alerts"><span class="chip bad">{% tr "حساسية:" %} {{ patient.allergies }}</span></div>{% endif %}
+      {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>{% tr "✎ تعديل التاريخ المرضي" %}</summary>{% endif %}
       {% include "_field.html" with field=exam_form.present_history %}
       {# an empty box folds into a small button (static patients/fold.js); one with text stays open #}
       <div class="fold-group">
@@ -128,12 +128,12 @@
     </fieldset>
 
     <fieldset id="step-exam">
-      <legend><span class="step">2</span> الفحص السريري والتشخيص</legend>
+      <legend><span class="step">2</span> {% tr "الفحص السريري والتشخيص" %}</legend>
       {% if today_visit.visit_notes or today_visit.requested_tests or last_requested %}
       <div class="msg">
-        {% if today_visit.visit_notes %}<div>زيارة النهارده: <b>{{ today_visit.visit_notes }}</b></div>{% endif %}
-        {% if today_visit.requested_tests %}<div>مطلوب لها: {{ today_visit.requested_tests }}</div>{% endif %}
-        {% if last_requested %}<div>الفحوصات المطلوبة في الكشف السابق (<span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span>): {{ last_requested.requested_tests }}</div>{% endif %}
+        {% if today_visit.visit_notes %}<div>{% tr "زيارة النهارده:" %} <b>{{ today_visit.visit_notes }}</b></div>{% endif %}
+        {% if today_visit.requested_tests %}<div>{% tr "مطلوب لها:" %} {{ today_visit.requested_tests }}</div>{% endif %}
+        {% if last_requested %}<div>{% tr "الفحوصات المطلوبة في الكشف السابق (" %}<span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span>): {{ last_requested.requested_tests }}</div>{% endif %}
       </div>
       {% endif %}
       {# date/type are rarely changed (today + the visit's type): one line on every sheet #}
@@ -144,7 +144,7 @@
       </div>
       </details>
       {% if not revisit %}{% include "patients/_postop_line.html" %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
-      {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>✎ تعديل التشخيص والمرحلة وعلاج الأورام</summary>{% endif %}
+      {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>{% tr "✎ تعديل التشخيص والمرحلة وعلاج الأورام" %}</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
         {% include "_field.html" with field=exam_form.tumor_side %}
@@ -157,13 +157,13 @@
       </div>
       {% if pathology_reports %}
       <div class="msg path-reports">
-        <b>تقارير الباثولوجي:</b>
+        <b>{% tr "تقارير الباثولوجي:" %}</b>
         {% for a in pathology_reports %}<a href="{{ a.file.url }}" target="_blank" rel="noopener">📄 {{ a.title }}</a> <span class="muted num">{{ a.uploaded_at|date:"Y-m-d" }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}
-        {% if not patient.histology and not patient.is_general_surgery %}<div>وصل تقرير ولسه النوع النسيجي ما اتسجّلش: سجّله في «بيانات الورم المنظّمة» تحت.</div>{% endif %}
+        {% if not patient.histology and not patient.is_general_surgery %}<div>{% tr "وصل تقرير ولسه النوع النسيجي ما اتسجّلش: سجّله في «بيانات الورم المنظّمة» تحت." %}</div>{% endif %}
       </div>
       {% endif %}
       <details class="onco" id="onco-data" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.tnm or patient.histology or patient.receptors or pathology_reports %}open{% endif %}>
-        <summary>بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>
+        <summary>{% tr "بيانات الورم المنظّمة: TNM والباثولوجي والمستقبلات" %}{% if patient.tnm %} · <b class="num">{{ patient.tnm }}</b>{% endif %}{% if patient.receptors %} · <span class="num">{{ patient.receptors }}</span>{% endif %}</summary>
         <div class="tnm-grid">
           {% include "_field.html" with field=exam_form.tnm_basis %}
           {% include "_field.html" with field=exam_form.tnm_t %}
@@ -183,7 +183,7 @@
         <div class="grid">{% include "_field.html" with field=exam_form.pathology_ref %}</div>
       </details>
       <details class="onco" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if patient.treating_oncologist or patient.chemotherapy_given or patient.radiotherapy_given %}open{% endif %}>
-        <summary>العلاج الأورامي: طبيب الأورام والكيماوي والإشعاعي</summary>
+        <summary>{% tr "العلاج الأورامي: طبيب الأورام والكيماوي والإشعاعي" %}</summary>
         <div class="grid">
           {% include "_field.html" with field=exam_form.treating_oncologist %}
           {% include "_field.html" with field=exam_form.treating_center %}
@@ -197,10 +197,10 @@
     </fieldset>
 
     <fieldset id="decision">
-      <legend><span class="step">3</span> قرار العلاج والخطة</legend>
+      <legend><span class="step">3</span> {% tr "قرار العلاج والخطة" %}</legend>
       {% if decision %}
-      <p class="muted" style="margin:0 0 10px">القرار الحالي {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %} · من كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span>
-        {% if decision_surgery_url and can.surgeries_edit %} · <a href="{{ decision_surgery_url }}">تسجيل العملية ←</a>{% endif %}</p>
+      <p class="muted" style="margin:0 0 10px">{% tr "القرار الحالي" %} {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %} {% tr "· من كشف" %} <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span>
+        {% if decision_surgery_url and can.surgeries_edit %} · <a href="{{ decision_surgery_url }}">{% tr "تسجيل العملية ←" %}</a>{% endif %}</p>
       {% endif %}
       <div class="grid">{% include "_field.html" with field=exam_form.surgical_decision %}</div>
       <div class="fold-group" style="margin-top:12px">
@@ -213,16 +213,16 @@
         {# the date decides: the hour has a default, so the pair folds while no date is picked #}
         <div class="fold"><div class="grid">{% include "_field.html" with field=exam_form.next_visit_on %}{% include "_field.html" with field=exam_form.next_visit_at %}</div></div>
       </div>
-      {% if next_booked %}<p class="muted" style="margin:8px 0 0">الموعد الجاي المحجوز: <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display }}</p>{% endif %}
+      {% if next_booked %}<p class="muted" style="margin:8px 0 0">{% tr "الموعد الجاي المحجوز:" %} <span class="num">{{ next_booked.scheduled_at|date:"Y-m-d H:i" }}</span> ({{ next_booked.scheduled_at|date:"l" }}) · {{ next_booked.get_visit_type_display|tr }}</p>{% endif %}
       <details class="onco" id="tumor-board" style="margin-top:12px" data-onco{% if patient.is_general_surgery %} hidden{% endif %} {% if tumor_boards %}open{% endif %}>
-        <summary>Tumor Board (MDT){% if tumor_boards %} · آخر قرار: {{ tumor_boards.0.get_plan_display }} <span class="num">{{ tumor_boards.0.meeting_date|date:"Y-m-d" }}</span>{% endif %}</summary>
+        <summary>Tumor Board (MDT){% if tumor_boards %} {% tr "· آخر قرار:" %} {{ tumor_boards.0.get_plan_display|tr }} <span class="num">{{ tumor_boards.0.meeting_date|date:"Y-m-d" }}</span>{% endif %}</summary>
         {% for tb in tumor_boards %}
           <div class="exam">
-            <div><span class="chip accent">{{ tb.get_plan_display }}</span> <span class="muted num">{{ tb.meeting_date|date:"Y-m-d" }}</span>{% if tb.attendees %} <span class="muted">· الحضور: {{ tb.attendees }}</span>{% endif %} <span class="muted">· {{ tb.recorded_by|person }}</span></div>
+            <div><span class="chip accent">{{ tb.get_plan_display|tr }}</span> <span class="muted num">{{ tb.meeting_date|date:"Y-m-d" }}</span>{% if tb.attendees %} <span class="muted">{% tr "· الحضور:" %} {{ tb.attendees }}</span>{% endif %} <span class="muted">· {{ tb.recorded_by|person }}</span></div>
             <p>{{ tb.decision }}</p>
           </div>
         {% endfor %}
-        <p class="muted" style="margin:6px 0">لتسجيل قرار جديد: اختار الخطة واكتب القرار. لو القرار الجراحي فوق «العرض على Tumor Board» أو فاضي، بيتحدّث لوحده حسب الخطة.</p>
+        <p class="muted" style="margin:6px 0">{% tr "لتسجيل قرار جديد: اختار الخطة واكتب القرار. لو القرار الجراحي فوق «العرض على Tumor Board» أو فاضي، بيتحدّث لوحده حسب الخطة." %}</p>
         <div class="grid">
           {% include "_field.html" with field=exam_form.tb_plan %}
           {% include "_field.html" with field=exam_form.tb_meeting_date %}
@@ -233,16 +233,16 @@
     </fieldset>
     {# stays at the bottom of the screen while the sheet is in view #}
     <div class="actions save-bar">
-      <button class="btn primary" type="submit" name="then" value="out">حفظ وخروج</button>
-      <button class="btn" type="submit" name="then" value="stay">حفظ وكمّل (تحاليل / روشتة)</button>
-      <span class="muted" style="font-size:12.5px">«حفظ وخروج» بيرجّعك لمرضى اليوم</span>
+      <button class="btn primary" type="submit" name="then" value="out">{% tr "حفظ وخروج" %}</button>
+      <button class="btn" type="submit" name="then" value="stay">{% tr "حفظ وكمّل (تحاليل / روشتة)" %}</button>
+      <span class="muted" style="font-size:12.5px">{% tr "«حفظ وخروج» بيرجّعك لمرضى اليوم" %}</span>
     </div>
   </form>
 
-  <h2 class="step-title"><span class="step">4</span> التحاليل والأشعات</h2>
+  <h2 class="step-title"><span class="step">4</span> {% tr "التحاليل والأشعات" %}</h2>
   {% include "patients/_labs.html" with back_tab="exam" %}
 
-  <h2 class="step-title" id="rx"><span class="step">5</span> الروشتة</h2>
+  <h2 class="step-title" id="rx"><span class="step">5</span> {% tr "الروشتة" %}</h2>
   {% include "patients/_prescriptions.html" %}
 
 
@@ -260,7 +260,7 @@
       const postop = type.value === "POSTOP";
       document.querySelectorAll("[data-postop]").forEach(el => { el.hidden = !postop; });
       document.querySelectorAll("[data-not-postop]").forEach(el => { el.hidden = postop; });
-      label.textContent = postop ? "ملاحظات (لو فيه)" : "الفحص السريري";
+      label.textContent = postop ? "{% tr 'ملاحظات (لو فيه)' as t %}{{ t|escapejs }}" : "{% tr 'الفحص السريري' as t %}{{ t|escapejs }}";
       const shown = document.querySelector(".when-line .vt-label");  // the folded date/type line
       if (shown) shown.textContent = type.options[type.selectedIndex].text;
     };
@@ -320,13 +320,13 @@
       fetch(box.dataset.url, { method: "POST", body, credentials: "same-origin",
                                headers: { "X-CSRFToken": token ? token.value : "" } })
         .then(r => r.json()).then(tpl => {
-          if (!tpl.id) { window.alert(tpl.error || "ماتحفظش القالب"); return; }
+          if (!tpl.id) { window.alert(tpl.error || "{% tr 'ماتحفظش القالب' as t %}{{ t|escapejs }}"); return; }
           templates.push(tpl);
-          const group = [...pick.querySelectorAll("optgroup")].find(g => g.label === (tpl.gs ? "جراحة عامة" : "أورام ومتابعة"));
+          const group = [...pick.querySelectorAll("optgroup")].find(g => g.dataset.gs === (tpl.gs ? "1" : "0"));
           (group || pick).appendChild(new Option(tpl.name, tpl.id));
           pick.value = String(tpl.id);
           box.hidden = true;
-        }).catch(() => window.alert("ماتحفظش القالب، جرّب تاني"));
+        }).catch(() => window.alert("{% tr 'ماتحفظش القالب، جرّب تاني' as t %}{{ t|escapejs }}"));
     });
     pick.addEventListener("change", () => {
       if (pick.value === "new") { openNew(); return; }
@@ -347,83 +347,83 @@
 {% elif tab == "overview" %}
   <div class="facts">
     {% if can.patients_medical %}
-    <div class="fact"><span class="k">التشخيص</span><span class="v">{{ patient.tumor_type|default:"—" }}{% if patient.tumor_side %} · {{ patient.get_tumor_side_display }}{% endif %}</span></div>
-    {% if not patient.is_general_surgery %}<div class="fact"><span class="k">المرحلة</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>{% endif %}
-    <div class="fact"><span class="k">القرار الجراحي</span><span class="v">{% if decision %}{% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %}<div>{{ decision.planned_procedure }}</div>{% endif %}<div class="muted" style="font-size:12px">كشف <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span></div>{% else %}—{% endif %}</span></div>
-    <div class="fact"><span class="k">الموقع</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "التشخيص" %}</span><span class="v">{{ patient.tumor_type|dx|default:"—" }}{% if patient.tumor_side %} · {{ patient.get_tumor_side_display|tr }}{% endif %}</span></div>
+    {% if not patient.is_general_surgery %}<div class="fact"><span class="k">{% tr "المرحلة" %}</span><span class="v">{{ patient.tumor_stage|default:"—" }}</span></div>{% endif %}
+    <div class="fact"><span class="k">{% tr "القرار الجراحي" %}</span><span class="v">{% if decision %}{% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %}<div>{{ decision.planned_procedure }}</div>{% endif %}<div class="muted" style="font-size:12px">{% tr "كشف" %} <span class="num">{{ decision.examined_at|date:"Y-m-d" }}</span></div>{% else %}—{% endif %}</span></div>
+    <div class="fact"><span class="k">{% tr "الموقع" %}</span><span class="v">{{ patient.tumor_location|default:"—" }}</span></div>
     {% if not patient.is_general_surgery %}
     <div class="fact"><span class="k">TNM</span><span class="v num">{{ patient.tnm|default:"—" }}</span></div>
-    <div class="fact"><span class="k">الباثولوجي</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}{% with r=pathology_reports.0 %}{% if r %}<div><a href="{{ r.file.url }}" target="_blank" rel="noopener">📄 التقرير</a> <span class="muted num">{{ r.uploaded_at|date:"Y-m-d" }}</span></div>{% endif %}{% endwith %}</span></div>
-    <div class="fact"><span class="k">المستقبلات</span><span class="v num">{{ patient.receptors|default:"—" }}</span></div>
-    <div class="fact"><span class="k">طبيب الأورام المعالج</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
-    <div class="fact"><span class="k">المستشفى / المركز المعالج</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "الباثولوجي" %}</span><span class="v">{{ patient.histology|default:"—" }}{% if patient.grade %} · {{ patient.grade }}{% endif %}{% with r=pathology_reports.0 %}{% if r %}<div><a href="{{ r.file.url }}" target="_blank" rel="noopener">{% tr "📄 التقرير" %}</a> <span class="muted num">{{ r.uploaded_at|date:"Y-m-d" }}</span></div>{% endif %}{% endwith %}</span></div>
+    <div class="fact"><span class="k">{% tr "المستقبلات" %}</span><span class="v num">{{ patient.receptors|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "طبيب الأورام المعالج" %}</span><span class="v">{{ patient.treating_oncologist|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "المستشفى / المركز المعالج" %}</span><span class="v">{{ patient.treating_center|default:"—" }}</span></div>
     {% endif %}
     {% endif %}
-    <div class="fact"><span class="k">السن</span><span class="v">{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> سنة{% else %}—{% endif %}</span></div>
-    <div class="fact"><span class="k">الرقم القومي</span><span class="v num">{{ patient.national_id|default:"—" }}</span></div>
-    <div class="fact"><span class="k">المركز / المدينة</span><span class="v">{{ patient.area|default:"—" }}{% if patient.village %} · {{ patient.village }}{% endif %}</span></div>
-    <div class="fact"><span class="k">الطبيب المحوِّل</span><span class="v">{{ patient.referring_doctor|default:"—" }}</span></div>
-    <div class="fact"><span class="k">العنوان</span><span class="v">{{ patient.address|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "السن" %}</span><span class="v">{% if patient.age is not None %}<span class="num">{{ patient.age }}</span> {% tr "سنة" %}{% else %}—{% endif %}</span></div>
+    <div class="fact"><span class="k">{% tr "الرقم القومي" %}</span><span class="v num">{{ patient.national_id|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "المركز / المدينة" %}</span><span class="v">{{ patient.area|default:"—" }}{% if patient.village %} · {{ patient.village }}{% endif %}</span></div>
+    <div class="fact"><span class="k">{% tr "الطبيب المحوِّل" %}</span><span class="v">{{ patient.referring_doctor|default:"—" }}</span></div>
+    <div class="fact"><span class="k">{% tr "العنوان" %}</span><span class="v">{{ patient.address|default:"—" }}</span></div>
   </div>
 
   {% if can.patients_medical %}
   {% if not patient.is_general_surgery %}
-  <h2>العلاج الأورامي المُعطى</h2>
+  <h2>{% tr "العلاج الأورامي المُعطى" %}</h2>
   <div class="blocks">
-    <div class="block"><div class="k">العلاج الكيماوي</div><p>{{ patient.chemotherapy_given|default:"لم يُسجَّل" }}</p></div>
-    <div class="block"><div class="k">العلاج الإشعاعي</div><p>{{ patient.radiotherapy_given|default:"لم يُسجَّل" }}</p></div>
+    <div class="block"><div class="k">{% tr "العلاج الكيماوي" %}</div><p>{{ patient.chemotherapy_given|or_tr:"لم يُسجَّل" }}</p></div>
+    <div class="block"><div class="k">{% tr "العلاج الإشعاعي" %}</div><p>{{ patient.radiotherapy_given|or_tr:"لم يُسجَّل" }}</p></div>
   </div>
   {% endif %}
 
-  <h2>التاريخ المرضي</h2>
+  <h2>{% tr "التاريخ المرضي" %}</h2>
   <div class="blocks">
-    <div class="block"><div class="k">الأمراض المزمنة</div><p>{{ patient.chronic_diseases|default:"لا يوجد" }}</p></div>
-    <div class="block"><div class="k">الحساسية</div><p>{{ patient.allergies|default:"لا يوجد" }}</p></div>
-    <div class="block"><div class="k">الأدوية الحالية</div><p>{{ patient.current_medications|default:"لا يوجد" }}</p></div>
-    {% if not patient.is_general_surgery %}<div class="block"><div class="k">التاريخ العائلي للسرطان</div><p>{{ patient.family_cancer_history|default:"لا يوجد" }}</p></div>{% endif %}
+    <div class="block"><div class="k">{% tr "الأمراض المزمنة" %}</div><p>{{ patient.chronic_diseases|or_tr:"لا يوجد" }}</p></div>
+    <div class="block"><div class="k">{% tr "الحساسية" %}</div><p>{{ patient.allergies|or_tr:"لا يوجد" }}</p></div>
+    <div class="block"><div class="k">{% tr "الأدوية الحالية" %}</div><p>{{ patient.current_medications|or_tr:"لا يوجد" }}</p></div>
+    {% if not patient.is_general_surgery %}<div class="block"><div class="k">{% tr "التاريخ العائلي للسرطان" %}</div><p>{{ patient.family_cancer_history|or_tr:"لا يوجد" }}</p></div>{% endif %}
   </div>
   {% endif %}
   {% if can.patients_medical %}{% include "patients/_prescriptions.html" %}{% endif %}
-  <p class="muted" style="margin:0">فتح الملف <span class="num">{{ patient.registered_on|date:"Y-m-d" }}</span>{% if patient.entered_later %} · أُدخل على البرنامج <span class="num">{{ patient.created_at|date:"Y-m-d" }}</span>{% endif %}{% if patient.registered_by %} بواسطة {{ patient.registered_by|person }}{% endif %} · آخر تعديل {{ patient.updated_at|date:"Y-m-d H:i" }}</p>
+  <p class="muted" style="margin:0">{% tr "فتح الملف" %} <span class="num">{{ patient.registered_on|date:"Y-m-d" }}</span>{% if patient.entered_later %} {% tr "· أُدخل على البرنامج" %} <span class="num">{{ patient.created_at|date:"Y-m-d" }}</span>{% endif %}{% if patient.registered_by %} {% tr "بواسطة" %} {{ patient.registered_by|person }}{% endif %} {% tr "· آخر تعديل" %} {{ patient.updated_at|date:"Y-m-d H:i" }}</p>
 
 {% elif tab == "followups" %}
   <section class="panel">
-    <div class="panel-h"><h2>المتابعات</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ patient.pk }}">+ حجز موعد</a>{% endif %}</div>
+    <div class="panel-h"><h2>{% tr "المتابعات" %}</h2>{% if can.followups_book %}<a class="btn sm" href="{% url 'followups:create' %}?patient={{ patient.pk }}">{% tr "+ حجز موعد" %}</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>الموعد</th><th>النوع</th><th>الطبيب</th><th>الحالة</th>{% if can.followups_clinical %}<th>الكشف</th>{% endif %}<th></th></tr></thead>
+      <thead><tr><th>{% tr "الموعد" %}</th><th>{% tr "النوع" %}</th><th>{% tr "الطبيب" %}</th><th>{% tr "الحالة" %}</th>{% if can.followups_clinical %}<th>{% tr "الكشف" %}</th>{% endif %}<th></th></tr></thead>
       <tbody>
       {% for f in followups %}
         <tr>
           <td class="num">{{ f.scheduled_at|date:"Y-m-d H:i" }}</td>
-          <td><span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display }}</span></td>
+          <td><span class="chip visit-{{ f.visit_type }}">{{ f.get_visit_type_display|tr }}</span></td>
           <td>{{ f.doctor|person }}</td>
-          <td><span class="chip {{ f.status }}">{{ f.get_status_display }}</span></td>
+          <td><span class="chip {{ f.status }}">{{ f.get_status_display|tr }}</span></td>
           {% if can.followups_clinical %}
           <td>{% with e=f.exams.all.0 %}{% if e %}{{ e.findings|truncatechars:70|default:"" }} {% include "patients/_decision_chip.html" %}{% else %}{{ f.recommendations|truncatechars:70|default:"—" }}{% endif %}{% endwith %}</td>
           {% endif %}
-          <td>{% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">فتح</a>{% endif %}</td>
+          <td>{% if can.followups_book %}<a href="{% url 'followups:update' f.pk %}">{% tr "فتح" %}</a>{% endif %}</td>
         </tr>
-      {% empty %}<tr><td colspan="6" class="empty">لا توجد متابعات.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6" class="empty">{% tr "لا توجد متابعات." %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
 
 {% elif tab == "surgeries" %}
   <section class="panel">
-    <div class="panel-h"><h2>العمليات الجراحية</h2>{% if can.surgeries_edit %}<a class="btn sm" href="{% url 'surgeries:create' %}?patient={{ patient.pk }}">+ تسجيل عملية</a>{% endif %}</div>
+    <div class="panel-h"><h2>{% tr "العمليات الجراحية" %}</h2>{% if can.surgeries_edit %}<a class="btn sm" href="{% url 'surgeries:create' %}?patient={{ patient.pk }}">{% tr "+ تسجيل عملية" %}</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>التاريخ</th><th>العملية</th><th>الجراح الرئيسي</th><th>التخدير</th><th>المدة</th><th>النتيجة</th></tr></thead>
+      <thead><tr><th>{% tr "التاريخ" %}</th><th>{% tr "العملية" %}</th><th>{% tr "الجراح الرئيسي" %}</th><th>{% tr "التخدير" %}</th><th>{% tr "المدة" %}</th><th>{% tr "النتيجة" %}</th></tr></thead>
       <tbody>
       {% for s in surgeries %}
         <tr>
           <td class="num"><a href="{% url 'surgeries:detail' s.pk %}">{{ s.date|date:"Y-m-d H:i" }}</a></td>
-          <td><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
+          <td><a class="name" href="{% url 'surgeries:detail' s.pk %}">{{ s.surgery_type.name }}</a>{% if s.hospital %}<div class="muted">{{ s.hospital }} · {{ s.get_service_type_display|tr }}</div>{% endif %}{% if s.pathology_sent or s.pathology_files.all %}<div>{% include "surgeries/_pathology_chip.html" with files=s.pathology_files.all %}</div>{% endif %}</td>
           <td>{{ s.lead_surgeon|person }}</td>
-          <td>{{ s.get_anesthesia_type_display }}</td>
-          <td>{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> دقيقة{% else %}—{% endif %}</td>
+          <td>{{ s.get_anesthesia_type_display|tr }}</td>
+          <td>{% if s.duration_minutes %}<span class="num">{{ s.duration_minutes }}</span> {% tr "دقيقة" %}{% else %}—{% endif %}</td>
           <td>{% include "surgeries/_outcome.html" %}</td>
         </tr>
-      {% empty %}<tr><td colspan="6" class="empty">لا توجد عمليات مسجلة.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="6" class="empty">{% tr "لا توجد عمليات مسجلة." %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>
@@ -433,21 +433,21 @@
 
 {% elif tab == "invoices" %}
   <section class="panel">
-    <div class="panel-h"><h2>الفواتير</h2>{% if can.billing_create %}<a class="btn sm" href="{% url 'billing:create' %}?patient={{ patient.pk }}">+ فاتورة جديدة</a>{% endif %}</div>
+    <div class="panel-h"><h2>{% tr "الفواتير" %}</h2>{% if can.billing_create %}<a class="btn sm" href="{% url 'billing:create' %}?patient={{ patient.pk }}">{% tr "+ فاتورة جديدة" %}</a>{% endif %}</div>
     <div class="tablewrap"><table>
-      <thead><tr><th>رقم الفاتورة</th><th>التاريخ</th><th>مرتبطة بـ</th><th>الإجمالي</th><th>المدفوع</th><th>المتبقي</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>{% tr "رقم الفاتورة" %}</th><th>{% tr "التاريخ" %}</th><th>{% tr "مرتبطة بـ" %}</th><th>{% tr "الإجمالي" %}</th><th>{% tr "المدفوع" %}</th><th>{% tr "المتبقي" %}</th><th>{% tr "الحالة" %}</th></tr></thead>
       <tbody>
       {% for inv in invoices %}
         <tr>
           <td><a class="name num" href="{% url 'billing:detail' inv.pk %}">{{ inv.invoice_number }}</a></td>
           <td class="num">{{ inv.created_at|date:"Y-m-d" }}</td>
-          <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}متابعة{% else %}—{% endif %}</td>
+          <td>{% if inv.related_surgery %}{{ inv.related_surgery.surgery_type.name }}{% elif inv.related_followup_id %}{% tr "متابعة" %}{% else %}—{% endif %}</td>
           <td class="money">{{ inv.total|money }}</td>
           <td class="money">{{ inv.amount_paid|money }}</td>
           <td class="money">{{ inv.remaining|money }}</td>
-          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display }}</span></td>
+          <td><span class="chip {{ inv.payment_status }}">{{ inv.get_payment_status_display|tr }}</span></td>
         </tr>
-      {% empty %}<tr><td colspan="7" class="empty">لا توجد فواتير.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="7" class="empty">{% tr "لا توجد فواتير." %}</td></tr>{% endfor %}
       </tbody>
     </table></div>
   </section>

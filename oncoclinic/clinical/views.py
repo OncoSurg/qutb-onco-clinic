@@ -6,6 +6,7 @@ from accounts.permissions import role_required
 from patients.models import Patient
 from .forms import PrescriptionForm, item_formset
 from .models import Drug, Prescription
+from oncoclinic_core.i18n import tr
 
 
 @role_required("patients.clinical")
@@ -34,7 +35,7 @@ def prescription_create(request, patient_pk):
             prescription.save()
             formset.instance = prescription
             formset.save()
-        messages.success(request, "تم حفظ الروشتة")
+        messages.success(request, tr("تم حفظ الروشتة"))
         return redirect("clinical:prescription-print", pk=prescription.pk)
 
     drugs = Drug.objects.filter(is_active=True)

@@ -1,7 +1,7 @@
 {% load people %}
 <div class="exam">
-  <div class="muted">{% if e.pk == editing.pk %}<span class="chip warn">✎ بيتعدّل دلوقتي</span> {% else %}<a class="exam-edit" href="?tab=exam&amp;edit={{ e.pk }}#step-exam">✎ تعديل</a> {% endif %}{% if e.pk == first_exam.pk %}<span class="chip accent">الكشف الأول</span> {% endif %}<span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis }}{% endif %}</div>
+  <div class="muted">{% if e.pk == editing.pk %}<span class="chip warn">{% tr "✎ بيتعدّل دلوقتي" %}</span> {% else %}<a class="exam-edit" href="?tab=exam&amp;edit={{ e.pk }}#step-exam">{% tr "✎ تعديل" %}</a> {% endif %}{% if e.pk == first_exam.pk %}<span class="chip accent">{% tr "الكشف الأول" %}</span> {% endif %}<span class="num">{{ e.examined_at|date:"Y-m-d H:i" }}</span> · <span class="chip visit-{{ e.visit_type }}">{{ e.get_visit_type_display|tr }}</span> · {{ e.doctor|person }}{% if e.diagnosis %} · {{ e.diagnosis|dx }}{% endif %}</div>
   {% if e.findings %}<p>{{ e.findings }}</p>{% endif %}
-  {% if e.surgical_decision or e.planned_procedure %}<p class="decision">القرار الجراحي: {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
-  {% if e.requested_tests %}<p class="decision">الفحوصات المطلوبة: {{ e.requested_tests }}</p>{% endif %}
+  {% if e.surgical_decision or e.planned_procedure %}<p class="decision">{% tr "القرار الجراحي:" %} {% include "patients/_decision_chip.html" %}{% if e.planned_procedure %} · <b>{{ e.planned_procedure }}</b>{% endif %}{% if e.decision_notes %} · {{ e.decision_notes }}{% endif %}</p>{% endif %}
+  {% if e.requested_tests %}<p class="decision">{% tr "الفحوصات المطلوبة:" %} {{ e.requested_tests }}</p>{% endif %}
 </div>

@@ -15,6 +15,9 @@ class User(AbstractUser):
         ACCOUNTANT = "ACCOUNTANT", "محاسب"
 
     role = models.CharField(max_length=20, choices=Role.choices, default=Role.RECEPTION)
+    # the user's own screen language («EN / ع» in the top bar); Arabic by default (2026-11-26)
+    language = models.CharField(max_length=2, choices=[("ar", "العربية"), ("en", "English")], default="ar",
+                                verbose_name="لغة البرنامج")
     phone = models.CharField(max_length=20, blank=True)
     specialty = models.CharField(max_length=120, blank=True, verbose_name="التخصص")
     # Set when someone else chose this user's password (new account, reset by the admin):

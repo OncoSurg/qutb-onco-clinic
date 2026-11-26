@@ -20,6 +20,7 @@ from billing.visits import charge_visit
 from followups.models import FollowUp, default_doctor
 from followups.reminders import whatsapp_number
 from clinical.models import ExamTemplate
+from oncoclinic_core.i18n import tr
 from .forms import ARRIVED_WITHIN, AttachmentUploadForm, ExamSheetForm, PatientForm, VisitForm, result_lines, save_uploads
 from surgeries.models import SurgeryType, link_pathology_result
 from .models import (AREA_TO_CATEGORY, ClinicalExam, Diagnosis, Patient, PatientAttachment, file_number_search,
@@ -334,7 +335,7 @@ def _render_detail(request, patient, tab=None, exam_form=None, status=200):
             "sheet_category": ExamSheetForm.diagnosis_category(patient.tumor_type)
             or AREA_TO_CATEGORY.get(patient.complaint_area, ""),
             "related_categories": RELATED_CATEGORIES,
-            "category_labels": dict(Diagnosis.Category.choices),
+            "category_labels": {code: tr(label) for code, label in Diagnosis.Category.choices},
             "exams": patient.exams.select_related("doctor")[:20],
             # every save is a new entry: the first exam stays as written, later ones are added
             "first_exam": patient.exams.order_by("examined_at").first(),
@@ -359,13 +360,13 @@ def attachment_upload(request, pk):
     form = AttachmentUploadForm(request.POST, request.FILES)
     if form.is_valid():
         created = form.save(patient, request.user)
-        messages.success(request, f"تم رفع {len(created)} ملف: " + "، ".join(a.title for a in created))
+        messages.success(request, tr("تم رفع {0} ملف: {1}").format(len(created), "، ".join(a.title for a in created)))
         if form.cleaned_data["attachment_type"] == PatientAttachment.AttachmentType.PATHOLOGY:
             surgery = link_pathology_result(patient, created)
             if surgery:
-                messages.success(request, f"واتربطت كنتيجة لعينة الباثولوجي بتاعة عملية {surgery.surgery_type.name}")
+                messages.success(request, tr("واتربطت كنتيجة لعينة الباثولوجي بتاعة عملية {0}").format(surgery.surgery_type.name))
     else:
-        messages.error(request, "لم يتم رفع الملفات. " + " ".join(e for errs in form.errors.values() for e in errs))
+        messages.error(request, tr("لم يتم رفع الملفات. ") + " ".join(tr(e) for errs in form.errors.values() for e in errs))
     back = request.POST.get("back_tab") if request.POST.get("back_tab") in ("exam", "attachments") else "attachments"
     return redirect(reverse("patients:detail", args=[patient.pk]) + f"?tab={back}#labs")
 
@@ -379,26 +380,26 @@ def exam_save(request, pk):
     form = ExamSheetForm(request.POST, patient=patient, editing=editing)
     if form.is_valid():
         exam = form.save(request.user)
-        text = "تم حفظ ورقة الكشف"
+        text = tr("تم حفظ ورقة الكشف")
         if editing:
-            text = f"تم تعديل كشف {timezone.localtime(exam.examined_at):%Y-%m-%d} · من غير زيارة جديدة"
+            text = tr("تم تعديل كشف {0} · من غير زيارة جديدة").format(f"{timezone.localtime(exam.examined_at):%Y-%m-%d}")
         elif exam:
-            text += " وتسجيل الكشف · الزيارة اتسجّلت «تمت»"
+            text += tr(" وتسجيل الكشف · الزيارة اتسجّلت «تمت»")
         if form.tumor_board:
-            text += f" · قرار Tumor Board: {form.tumor_board.get_plan_display()}"
+            text += tr(" · قرار Tumor Board: {0}").format(tr(form.tumor_board.get_plan_display()))
         if form.next_visit:
             local = timezone.localtime(form.next_visit.scheduled_at)
-            text += f" · اتحجز موعد إعادة يوم {local:%Y-%m-%d} الساعة {local:%H:%M}"
+            text += tr(" · اتحجز موعد إعادة يوم {0} الساعة {1}").format(f"{local:%Y-%m-%d}", f"{local:%H:%M}")
         elif form.cleaned_data.get("next_visit_on"):
-            text += " · المريض عنده موعد محجوز في يوم المتابعة اللي اخترته"
+            text += tr(" · المريض عنده موعد محجوز في يوم المتابعة اللي اخترته")
         messages.success(request, text)
         if request.POST.get("then") == "stay":
             again = f"&edit={exam.pk}" if editing else ""
             return redirect(reverse("patients:detail", args=[patient.pk]) + f"?tab=exam{again}#labs")
         return redirect("dashboard-home")  # «حفظ وخروج»: leaves the sheet (the file would open on it again)
     # shown again with everything typed and the errors beside their fields (nothing is lost)
-    messages.error(request, "لم يتم الحفظ: صحّح الخانات المعلَّمة واحفظ تاني. "
-                   + " ".join(e for errs in form.errors.values() for e in errs))
+    messages.error(request, tr("لم يتم الحفظ: صحّح الخانات المعلَّمة واحفظ تاني. ")
+                   + " ".join(tr(e) for errs in form.errors.values() for e in errs))
     return _render_detail(request, patient, "exam", exam_form=form, status=400)
 
 

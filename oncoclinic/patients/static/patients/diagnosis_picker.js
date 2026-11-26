@@ -57,6 +57,14 @@
     return prev[b.length] <= (a.length >= 8 ? 2 : 1);
   }
 
+  // English users see the English half of «عربي - English» names (the stored name stays whole)
+  var t = window.t || function (s) { return s; };
+  function shown(name) {
+    if (!window.UI_EN || name.indexOf(" - ") === -1) return name;
+    var tail = name.slice(name.lastIndexOf(" - ") + 3).trim();
+    return /^[ -~]+$/.test(tail) && tail ? tail : name;
+  }
+
   function setup(box) {
     var input = box.querySelector("input");
     var groups = JSON.parse(box.querySelector("script[type='application/json']").textContent);
@@ -122,14 +130,14 @@
       if (all.some(function (item) { return item.code !== "OTHER" && norm(item.name) === norm(typed); })) return;
       var item = closest(typed);
       if (!item) return;
-      hint.appendChild(document.createTextNode("مش في القايمة · تقصد "));
+      hint.appendChild(document.createTextNode(t("مش في القايمة · تقصد ")));
       var use = document.createElement("button");
       use.type = "button";
       use.className = "btn sm";
-      use.textContent = item.name;
+      use.textContent = shown(item.name);
       use.addEventListener("click", function () { pick(item); hint.hidden = true; });
       hint.appendChild(use);
-      hint.appendChild(document.createTextNode(" ؟ لو لأ سيبه زي ما كتبته."));
+      hint.appendChild(document.createTextNode(t(" ؟ لو لأ سيبه زي ما كتبته.")));
       hint.hidden = false;
     }
 
@@ -145,7 +153,7 @@
       div.className = "dx-opt";
       div.id = list.id + "-" + options.length;
       div.setAttribute("role", "option");
-      div.textContent = item.label || item.name;
+      div.textContent = item.label || shown(item.name);
       if (showGroup) {
         var tag = document.createElement("small");
         tag.textContent = item.group;
@@ -161,7 +169,7 @@
       options = []; active = -1;
       var q = norm(input.value);
       if (q.length < MIN_CHARS) {
-        note("اكتب أول حرفين أو ثلاثة للبحث (عربي أو English) · أو اختر من القائمة");
+        note(t("اكتب أول حرفين أو ثلاثة للبحث (عربي أو English) · أو اختر من القائمة"));
         var last = null;
         all.forEach(function (item) {
           if (item.group !== last) {
@@ -185,10 +193,10 @@
           return { o: o, score: score, i: i };
         }).sort(function (a, b) { return a.score - b.score || a.i - b.i; });
         found.slice(0, MAX_RESULTS).forEach(function (f) { addOption(f.o, true); });
-        if (found.length > MAX_RESULTS) note("اكتب حروف أكتر لتضييق النتائج (" + found.length + ")");
+        if (found.length > MAX_RESULTS) note(t("اكتب حروف أكتر لتضييق النتائج ({0})", found.length));
         var typed = input.value.trim();
         if (!found.some(function (f) { return norm(f.o.name) === q; })) {
-          addOption({ name: typed, group: "", gs: null, label: "＋ إضافة «" + typed + "» كتشخيص جديد" }, false);
+          addOption({ name: typed, group: "", gs: null, label: t("＋ إضافة «{0}» كتشخيص جديد", typed) }, false);
           options[options.length - 1].el.classList.add("add");
         }
         // nothing pre-selected: Enter must not replace a new diagnosis the user is typing

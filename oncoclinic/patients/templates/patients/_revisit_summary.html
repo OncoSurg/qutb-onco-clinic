@@ -1,17 +1,17 @@
 {% comment %}Short read-only summary shown at the top of a revisit sheet. Empty values are skipped.{% endcomment %}
 <section id="revisit-summary" class="card summary">
-  {% if patient.tumor_type %}<p class="fact"><b>التشخيص:</b> {{ patient.tumor_type }}{% if patient.tumor_side %} · {{ patient.get_tumor_side_display }}{% endif %}</p>{% endif %}
+  {% if patient.tumor_type %}<p class="fact"><b>{% tr "التشخيص:" %}</b> {{ patient.tumor_type|dx }}{% if patient.tumor_side %} · {{ patient.get_tumor_side_display|tr }}{% endif %}</p>{% endif %}
   {% if not patient.is_general_surgery %}
-    {% if patient.tumor_stage %}<p class="fact"><b>المرحلة:</b> {{ patient.tumor_stage }}</p>{% endif %}
+    {% if patient.tumor_stage %}<p class="fact"><b>{% tr "المرحلة:" %}</b> {{ patient.tumor_stage }}</p>{% endif %}
     {% if patient.tnm %}<p class="fact"><b>TNM:</b> <span class="num">{{ patient.tnm }}</span></p>{% endif %}
-    {% if patient.receptors %}<p class="fact"><b>المستقبلات:</b> <span class="num">{{ patient.receptors }}</span></p>{% endif %}
+    {% if patient.receptors %}<p class="fact"><b>{% tr "المستقبلات:" %}</b> <span class="num">{{ patient.receptors }}</span></p>{% endif %}
   {% endif %}
-  {% if decision.surgical_decision %}<p class="fact"><b>القرار الحالي:</b> {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %}</p>{% endif %}
-  {% if patient.present_history %}<p class="fact wide"><b>التاريخ المرضي:</b> {{ patient.present_history|linebreaksbr }}</p>{% endif %}
-  {% if patient.chronic_diseases %}<p class="fact"><b>أمراض مزمنة:</b> {{ patient.chronic_diseases }}</p>{% endif %}
-  {% if patient.allergies %}<p class="fact"><span class="chip bad">حساسية: {{ patient.allergies }}</span></p>{% endif %}
-  {% if patient.current_medications %}<p class="fact"><b>أدوية حالية:</b> {{ patient.current_medications }}</p>{% endif %}
+  {% if decision.surgical_decision %}<p class="fact"><b>{% tr "القرار الحالي:" %}</b> {% include "patients/_decision_chip.html" with e=decision %}{% if decision.planned_procedure %} · {{ decision.planned_procedure }}{% endif %}</p>{% endif %}
+  {% if patient.present_history %}<p class="fact wide"><b>{% tr "التاريخ المرضي:" %}</b> {{ patient.present_history|linebreaksbr }}</p>{% endif %}
+  {% if patient.chronic_diseases %}<p class="fact"><b>{% tr "أمراض مزمنة:" %}</b> {{ patient.chronic_diseases }}</p>{% endif %}
+  {% if patient.allergies %}<p class="fact"><span class="chip bad">{% tr "حساسية:" %} {{ patient.allergies }}</span></p>{% endif %}
+  {% if patient.current_medications %}<p class="fact"><b>{% tr "أدوية حالية:" %}</b> {{ patient.current_medications }}</p>{% endif %}
   {% with last=exams.0 %}{% if last %}
-  <p class="fact wide"><b>آخر كشف (<span class="num">{{ last.examined_at|date:"Y-m-d" }}</span>):</b> {% if last.findings %}{{ last.findings }}{% else %}—{% endif %}</p>
+  <p class="fact wide"><b>{% tr "آخر كشف (" %}<span class="num">{{ last.examined_at|date:"Y-m-d" }}</span>):</b> {% if last.findings %}{{ last.findings }}{% else %}—{% endif %}</p>
   {% endif %}{% endwith %}
 </section>

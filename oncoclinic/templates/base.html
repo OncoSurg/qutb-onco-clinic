@@ -1,9 +1,20 @@
 {% load people static %}<!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="{% if ui_en %}en{% else %}ar{% endif %}" dir="{% if ui_en %}ltr{% else %}rtl{% endif %}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% endblock %} · عيادة قطب للأورام</title>
+<title>{% block title %}{% endblock %} · {% tr "عيادة قطب للأورام" %}</title>
+{# window.t("…", a, b): the page scripts' text in the user's language ({0}, {1} filled in) #}
+{% if ui_en %}{{ ui_js_tr|json_script:"ui-tr" }}{% endif %}
+<script>
+window.UI_EN = {% if ui_en %}true{% else %}false{% endif %};
+window.UI_TR = window.UI_EN ? JSON.parse(document.getElementById("ui-tr").textContent) : {};
+window.t = function (s) {
+  var out = window.UI_TR[s] || s;
+  for (var i = 1; i < arguments.length; i++) out = out.split("{" + (i - 1) + "}").join(arguments[i]);
+  return out;
+};
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
@@ -36,7 +47,7 @@ h1{font-size:26px} h2{font-size:18px} h3{font-size:15px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
 .mark{width:38px;height:38px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:20px}
 .brand b{display:block;font-size:16px;line-height:1.2}
-.brand small{color:var(--muted);font-size:12px;direction:ltr;display:block;text-align:right}
+.brand small{color:var(--muted);font-size:12px;direction:ltr;display:block;text-align:start}
 .top nav{display:flex;flex-wrap:wrap;gap:4px;flex:1}
 .top nav a{text-decoration:none;color:var(--muted);padding:7px 14px;border-radius:8px;font-weight:500}
 .top nav a:hover{background:var(--surface-2);color:var(--ink)}
@@ -85,7 +96,7 @@ main{max-width:1280px;margin:0 auto;padding:24px 20px 48px;display:flex;flex-dir
 
 .tablewrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%}
-th{text-align:right;font-size:12px;color:var(--muted);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{text-align:start;font-size:12px;color:var(--muted);font-weight:600;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
 td.num,td a.num{white-space:nowrap}
 tbody tr:last-child td{border-bottom:0}
@@ -394,41 +405,43 @@ td.match .file-pick{margin-top:4px;font-size:13px;max-width:200px;padding:4px 8p
 <header class="top">
   <a class="brand" href="{% url 'dashboard-home' %}">
     <span class="mark" aria-hidden="true">ق</span>
-    <span><b>عيادة قطب للأورام</b><small>Qutb Onco Clinic</small></span>
+    <span><b>{% tr "عيادة قطب للأورام" %}</b>{% if not ui_en %}<small>Qutb Onco Clinic</small>{% endif %}</span>
   </a>
   {% if user.is_authenticated %}
   {% with ns=request.resolver_match.namespace un=request.resolver_match.url_name %}
   {# Most used first; rarely used pages live in «المزيد». The accountant's main page (الحسابات) stays in the bar. #}
   <nav>
-    <a href="{% url 'dashboard-home' %}" {% if un == 'dashboard-home' or ns == 'followups' %}class="on"{% endif %}>{% if can.followups_view %}اليوم والمواعيد{% else %}لوحة التحكم{% endif %}</a>
-    <a href="{% url 'patients:list' %}" {% if ns == 'patients' and un != 'lists' %}class="on"{% endif %}>المرضى</a>
-    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and un not in finance_pages %}class="on"{% endif %}>الفواتير</a>{% endif %}
-    {% if can.surgeries_view %}<a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>العمليات</a>{% endif %}
-    {% if can.billing_finance and not can.patients_clinical %}<a href="{% url 'billing:report' %}" {% if un in finance_pages %}class="on"{% endif %}>الحسابات</a>{% endif %}
+    <a href="{% url 'dashboard-home' %}" {% if un == 'dashboard-home' or ns == 'followups' %}class="on"{% endif %}>{% if can.followups_view %}{% tr "اليوم والمواعيد" %}{% else %}{% tr "لوحة التحكم" %}{% endif %}</a>
+    <a href="{% url 'patients:list' %}" {% if ns == 'patients' and un != 'lists' %}class="on"{% endif %}>{% tr "المرضى" %}</a>
+    {% if can.billing_view %}<a href="{% url 'billing:list' %}" {% if ns == 'billing' and un not in finance_pages %}class="on"{% endif %}>{% tr "الفواتير" %}</a>{% endif %}
+    {% if can.surgeries_view %}<a href="{% url 'surgeries:list' %}" {% if ns == 'surgeries' %}class="on"{% endif %}>{% tr "العمليات" %}</a>{% endif %}
+    {% if can.billing_finance and not can.patients_clinical %}<a href="{% url 'billing:report' %}" {% if un in finance_pages %}class="on"{% endif %}>{% tr "الحسابات" %}</a>{% endif %}
     {% if can.stats_view or can.patients_clinical or user.is_staff %}
     <details class="more">
-      <summary {% if un == 'statistics' or un == 'lists' and ns == 'patients' or un in finance_pages and can.patients_clinical %}class="on"{% endif %}>المزيد ▾</summary>
+      <summary {% if un == 'statistics' or un == 'lists' and ns == 'patients' or un in finance_pages and can.patients_clinical %}class="on"{% endif %}>{% tr "المزيد" %} ▾</summary>
       <div class="more-menu">
-        {% if can.stats_view %}<a href="{% url 'statistics' %}" {% if un == 'statistics' %}class="on"{% endif %}>الإحصائيات</a>{% endif %}
-        {% if can.billing_finance and can.patients_clinical %}<a href="{% url 'billing:report' %}" {% if un in finance_pages %}class="on"{% endif %}>الحسابات</a>{% endif %}
-        {% if can.patients_clinical %}<a href="{% url 'patients:lists' %}" {% if ns == 'patients' and un == 'lists' %}class="on"{% endif %}>قوائمي (التشخيصات والعبارات)</a>{% endif %}
-        {% if user.is_staff %}<a href="{% url 'admin:index' %}">الإدارة</a>{% endif %}
+        {% if can.stats_view %}<a href="{% url 'statistics' %}" {% if un == 'statistics' %}class="on"{% endif %}>{% tr "الإحصائيات" %}</a>{% endif %}
+        {% if can.billing_finance and can.patients_clinical %}<a href="{% url 'billing:report' %}" {% if un in finance_pages %}class="on"{% endif %}>{% tr "الحسابات" %}</a>{% endif %}
+        {% if can.patients_clinical %}<a href="{% url 'patients:lists' %}" {% if ns == 'patients' and un == 'lists' %}class="on"{% endif %}>{% tr "قوائمي (التشخيصات والعبارات)" %}</a>{% endif %}
+        {% if user.is_staff %}<a href="{% url 'admin:index' %}">{% tr "الإدارة" %}</a>{% endif %}
       </div>
     </details>
     {% endif %}
   </nav>
   {% endwith %}
   <div class="who">
-    <span>{{ user|person }} · {{ user.get_role_display }}</span>
-    <a href="{% url 'password_change' %}">تغيير كلمة المرور</a>
-    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">تسجيل الخروج</button></form>
+    <span>{{ user|person }} · {{ user.get_role_display|tr }}</span>
+    {# this user's screens: Arabic <-> English (accounts.views.switch_language) #}
+    <form method="post" action="{% url 'switch-language' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm lang" type="submit" title="{% if ui_en %}العربية{% else %}English{% endif %}" lang="{% if ui_en %}ar{% else %}en{% endif %}">{% if ui_en %}ع{% else %}EN{% endif %}</button></form>
+    <a href="{% url 'password_change' %}">{% tr "تغيير كلمة المرور" %}</a>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="link" type="submit">{% tr "تسجيل الخروج" %}</button></form>
   </div>
   {% endif %}
 </header>
 <main>
   {% if messages %}
   <div class="msgs" role="status">
-    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+    {% for m in messages %}<div class="msg {{ m.tags }}">{{ m.message|tr }}</div>{% endfor %}
   </div>
   {% endif %}
   {% block content %}{% endblock %}

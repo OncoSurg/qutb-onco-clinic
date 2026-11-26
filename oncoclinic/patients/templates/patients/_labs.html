@@ -1,9 +1,9 @@
 {% load people %}
 <section class="panel" id="labs">
   <div class="panel-h">
-    <h2>التحاليل والأشعات</h2>
+    <h2>{% tr "التحاليل والأشعات" %}</h2>
     {% if whatsapp_request_url and can.patients_medical %}
-      <a class="btn sm" href="{{ whatsapp_request_url }}" target="_blank" rel="noopener">اطلب التحاليل من المريض على واتساب</a>
+      <a class="btn sm" href="{{ whatsapp_request_url }}" target="_blank" rel="noopener">{% tr "اطلب التحاليل من المريض على واتساب" %}</a>
     {% endif %}
   </div>
 
@@ -19,16 +19,16 @@
       <span class="lab-meta">
         <b>{{ a.title }}</b>
         <span class="chips">
-          <span class="chip {% if a.attachment_type == 'LAB' %}info{% elif a.attachment_type == 'RADIOLOGY' %}accent{% elif a.attachment_type == 'PATHOLOGY' %}warn{% endif %}">{{ a.get_attachment_type_display }}</span>
-          {% if a.source == "WHATSAPP" %}<span class="chip ok">واتساب</span>{% endif %}
+          <span class="chip {% if a.attachment_type == 'LAB' %}info{% elif a.attachment_type == 'RADIOLOGY' %}accent{% elif a.attachment_type == 'PATHOLOGY' %}warn{% endif %}">{{ a.get_attachment_type_display|tr }}</span>
+          {% if a.source == "WHATSAPP" %}<span class="chip ok">{% tr "واتساب" %}</span>{% endif %}
         </span>
-        <span class="muted">{% if a.test_date %}بتاريخ <span class="num">{{ a.test_date|date:"Y-m-d" }}</span> · {% endif %}رُفع <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }}</span>
+        <span class="muted">{% if a.test_date %}{% tr "بتاريخ" %} <span class="num">{{ a.test_date|date:"Y-m-d" }}</span> · {% endif %}{% tr "رُفع" %} <span class="num">{{ a.uploaded_at|date:"Y-m-d" }}</span> · {{ a.uploaded_by|person }}</span>
       </span>
     </a>
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty">لا توجد تحاليل أو أشعات بعد.</div>
+  <div class="empty">{% tr "لا توجد تحاليل أو أشعات بعد." %}</div>
   {% endif %}
 
   {% if can.patients_medical %}
@@ -36,8 +36,8 @@
     {% csrf_token %}
     <input type="hidden" name="back_tab" value="{{ back_tab }}">
     <label class="drop" id="drop-zone" for="{{ attachment_form.files.id_for_label }}">
-      <b>اسحب الملفات هنا، أو اضغط للاختيار، أو الصق صورة (Ctrl+V)</b>
-      <span class="muted">صور أو PDF · أكثر من ملف مرة واحدة · صور واتساب: من واتساب ويب اضغط على الصورة بزر الفأرة الأيمن ← «نسخ الصورة» ثم الصقها هنا</span>
+      <b>{% tr "اسحب الملفات هنا، أو اضغط للاختيار، أو الصق صورة (Ctrl+V)" %}</b>
+      <span class="muted">{% tr "صور أو PDF · أكثر من ملف مرة واحدة · صور واتساب: من واتساب ويب اضغط على الصورة بزر الفأرة الأيمن ← «نسخ الصورة» ثم الصقها هنا" %}</span>
       <span class="picked" id="picked"></span>
     </label>
     {{ attachment_form.files }}
@@ -47,7 +47,7 @@
       {% include "_field.html" with field=attachment_form.test_date %}
       {% include "_field.html" with field=attachment_form.title %}
     </div>
-    <div class="actions"><button class="btn primary" type="submit">رفع الملفات</button></div>
+    <div class="actions"><button class="btn primary" type="submit">{% tr "رفع الملفات" %}</button></div>
   </form>
   {% endif %}
 </section>
@@ -62,7 +62,7 @@
   const source = form.querySelector('[name=source]');
   const show = () => {
     const names = [...input.files].map(f => f.name);
-    picked.textContent = names.length ? "تم اختيار: " + names.join("، ") : "";
+    picked.textContent = names.length ? "{% tr 'تم اختيار: ' as t %}{{ t|escapejs }}" + names.join(", ") : "";
     zone.classList.toggle("has-files", names.length > 0);
   };
   const add = (files, fromWhatsapp) => {

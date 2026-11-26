@@ -1,10 +1,10 @@
 <div class="field{% if field.field.widget.attrs.rows %} wide{% endif %}{% if field.field.widget.allow_multiple_selected and field.field.widget.input_type == 'checkbox' %} wide checks{% endif %}">
   {% if field.widget_type == "checkbox" %}{# a single tick box: the label sits beside it #}
-  <label class="inline-check" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+  <label class="inline-check" for="{{ field.id_for_label }}">{{ field }} {{ field.label|tr }}</label>
   {% else %}
-  <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+  <label for="{{ field.id_for_label }}">{{ field.label|tr }}{% if field.field.required %} *{% endif %}</label>
   {{ field }}
   {% endif %}
-  {% if field.help_text %}<span class="help">{{ field.help_text }}</span>{% endif %}
-  {{ field.errors }}
+  {% if field.help_text %}<span class="help">{{ field.help_text|tr }}</span>{% endif %}
+  {% if field.errors %}<ul class="errorlist">{% for e in field.errors %}<li>{{ e|tr }}</li>{% endfor %}</ul>{% endif %}
 </div>

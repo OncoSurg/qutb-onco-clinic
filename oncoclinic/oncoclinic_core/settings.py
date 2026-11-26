@@ -82,6 +82,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'oncoclinic_core.middleware.UserLanguageMiddleware',  # Arabic, or English for who chose it
     'django.contrib.messages.middleware.MessageMiddleware',
     'accounts.middleware.ForcePasswordChangeMiddleware',  # needs auth + messages
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -102,6 +103,8 @@ TEMPLATES = [
                 'accounts.context_processors.capabilities',
                 'oncoclinic_core.context_processors.clinic',
             ],
+            # {% tr %} / |tr / |dx in every template (oncoclinic_core.i18n)
+            'builtins': ['oncoclinic_core.templatetags.tr'],
         },
     },
 ]
@@ -144,6 +147,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
 LANGUAGE_CODE = 'ar'  # يفعّل اتجاه RTL تلقائيًا في قوالب Django و admin
+LANGUAGES = [('ar', 'العربية'), ('en', 'English')]  # per user: User.language (UserLanguageMiddleware)
 
 FORMAT_MODULE_PATH = ['oncoclinic_core.formats']  # "." decimal separator for Egypt
 

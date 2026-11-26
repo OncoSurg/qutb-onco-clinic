@@ -1,1 +1,1 @@
-{% comment %}Surgical decision of exam `e` as a coloured chip.{% endcomment %}{% if e.surgical_decision %}<span class="chip dec-{{ e.surgical_decision }}">{{ e.get_surgical_decision_display }}</span>{% endif %}
+{% comment %}Surgical decision of exam `e` as a coloured chip.{% endcomment %}{% if e.surgical_decision %}<span class="chip dec-{{ e.surgical_decision }}">{{ e.get_surgical_decision_display|tr }}</span>{% endif %}

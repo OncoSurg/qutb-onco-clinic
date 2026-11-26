@@ -30,6 +30,8 @@ class ArabicEmptyLabelMixin:
                 choices = list(field.choices)
                 if choices and choices[0][0] == "":
                     field.choices = [("", EMPTY_LABEL)] + choices[1:]
+        from .i18n import translate_form
+        translate_form(self)  # English labels / choices for an English user (no-op in Arabic)
 
 
 class DatalistInput(forms.TextInput):
@@ -61,7 +63,8 @@ class DiagnosisInput(forms.TextInput):
 
     def render(self, name, value, attrs=None, renderer=None):
         html = super().render(name, value, attrs, renderer)
-        data = [{"group": g[0], "items": g[1], "gs": g[2] if len(g) > 2 else None,
+        from .i18n import tr
+        data = [{"group": tr(g[0]), "items": g[1], "gs": g[2] if len(g) > 2 else None,
                  "code": g[3] if len(g) > 3 else ""} for g in self.groups]
         # like json_script, but Arabic stays readable (and smaller) instead of \uXXXX escapes
         payload = json.dumps(data, ensure_ascii=False)

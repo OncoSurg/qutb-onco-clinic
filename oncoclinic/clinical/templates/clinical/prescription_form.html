@@ -1,25 +1,25 @@
 {% extends "base.html" %}
-{% block title %}روشتة · {{ patient.full_name }}{% endblock %}
+{% block title %}{% tr "روشتة ·" %} {{ patient.full_name }}{% endblock %}
 {% block content %}
 <div class="head">
   <div>
-    <h1>روشتة جديدة{% if source %} <span class="muted" style="font-size:16px">(تكرار روشتة {{ source.created_at|date:"Y-m-d" }})</span>{% endif %}</h1>
+    <h1>{% tr "روشتة جديدة" %}{% if source %} <span class="muted" style="font-size:16px">{% tr "(تكرار روشتة" %} {{ source.created_at|date:"Y-m-d" }})</span>{% endif %}</h1>
     <p class="inline">{% include "_patient_ref.html" with p=patient %}</p>
   </div>
 </div>
 
 <form method="post" class="stack" novalidate>
   {% csrf_token %}
-  {% if form.errors or formset.total_error_count %}<div class="msg error">راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى.</div>{% endif %}
-  {% if formset.non_form_errors %}<div class="msg error">{{ formset.non_form_errors|join:" " }}</div>{% endif %}
-  {% if patient.allergies %}<div class="msg error">حساسية: {{ patient.allergies }}</div>{% endif %}
+  {% if form.errors or formset.total_error_count %}<div class="msg error">{% tr "راجع الحقول المعلَّمة أدناه ثم احفظ مرة أخرى." %}</div>{% endif %}
+  {% if formset.non_form_errors %}<div class="msg error">{% for e in formset.non_form_errors %}{{ e|tr }} {% endfor %}</div>{% endif %}
+  {% if patient.allergies %}<div class="msg error">{% tr "حساسية:" %} {{ patient.allergies }}</div>{% endif %}
 
   <fieldset>
-    <legend>الأدوية</legend>
+    <legend>{% tr "الأدوية" %}</legend>
     {{ formset.management_form }}
     <div class="tablewrap">
       <table class="items">
-        <thead><tr><th>#</th><th style="min-width:220px">الدواء</th><th style="min-width:180px">الجرعة</th><th style="min-width:110px">المدة</th><th style="min-width:150px">ملاحظات</th><th>حذف</th></tr></thead>
+        <thead><tr><th>#</th><th style="min-width:220px">{% tr "الدواء" %}</th><th style="min-width:180px">{% tr "الجرعة" %}</th><th style="min-width:110px">{% tr "المدة" %}</th><th style="min-width:150px">{% tr "ملاحظات" %}</th><th>{% tr "حذف" %}</th></tr></thead>
         <tbody id="rx-rows">
           {% for f in formset %}{% include "clinical/_rx_row.html" %}{% endfor %}
         </tbody>
@@ -28,23 +28,23 @@
     <template id="rx-empty">{% with f=formset.empty_form %}{% include "clinical/_rx_row.html" %}{% endwith %}</template>
     <datalist id="drug-options">{% for d in drugs %}<option value="{{ d.label }}">{{ d.generic_name }}</option>{% endfor %}</datalist>
     <div class="actions" style="margin-top:10px">
-      <button class="btn sm" type="button" id="rx-add">+ إضافة دواء</button>
-      <span class="muted" style="font-size:12.5px">اختر الدواء من القائمة فتُكتب الجرعة والمدة المقترحة، ثم عدّلها كما تريد. يمكن كتابة دواء غير موجود بالقائمة.</span>
+      <button class="btn sm" type="button" id="rx-add">{% tr "+ إضافة دواء" %}</button>
+      <span class="muted" style="font-size:12.5px">{% tr "اختر الدواء من القائمة فتُكتب الجرعة والمدة المقترحة، ثم عدّلها كما تريد. يمكن كتابة دواء غير موجود بالقائمة." %}</span>
     </div>
   </fieldset>
 
   <fieldset>
-    <legend>التشخيص والتعليمات</legend>
-    <p style="margin:0 0 10px">التشخيص: <b>{{ patient.tumor_type|default:"لم يُسجَّل" }}</b>
-      <span class="muted">· بيتطبع على الروشتة · لتغييره <a href="{% url 'patients:detail' patient.pk %}?tab=exam">عدّله في ورقة الكشف</a></span></p>
+    <legend>{% tr "التشخيص والتعليمات" %}</legend>
+    <p style="margin:0 0 10px">{% tr "التشخيص:" %} <b>{{ patient.tumor_type|dx|or_tr:"لم يُسجَّل" }}</b>
+      <span class="muted">{% tr "· بيتطبع على الروشتة · لتغييره" %} <a href="{% url 'patients:detail' patient.pk %}?tab=exam">{% tr "عدّله في ورقة الكشف" %}</a></span></p>
     <div class="grid">
       {% include "_field.html" with field=form.notes %}
     </div>
   </fieldset>
 
   <div class="actions">
-    <button class="btn primary" type="submit">حفظ وطباعة</button>
-    <a class="btn" href="{% url 'patients:detail' patient.pk %}?tab=exam#rx">إلغاء</a>
+    <button class="btn primary" type="submit">{% tr "حفظ وطباعة" %}</button>
+    <a class="btn" href="{% url 'patients:detail' patient.pk %}?tab=exam#rx">{% tr "إلغاء" %}</a>
   </div>
 </form>
 

@@ -417,7 +417,7 @@ class GeneralSurgeryCaseTests(TestCase):
         sheet = self.client.get(url, {"tab": "exam"}).content.decode()
         self.assertIn('class="onco" data-onco hidden', sheet)          # TNM / receptors block
         self.assertIn('"gs": true', sheet)                             # diagnosis groups tell the page
-        self.assertIn('<optgroup label="جراحة عامة">', sheet)
+        self.assertIn('<optgroup data-gs="1" label="جراحة عامة">', sheet)
         self.assertIn("كشف فتق إربي / فخذي", sheet)                    # general-surgery exam templates
 
     def test_exam_sheet_switches_the_case_type(self):

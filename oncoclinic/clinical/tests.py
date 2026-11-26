@@ -171,3 +171,39 @@ class ConsentAndPlanTests(ClinicalBase):
 
         self.client.post(url, data)  # running it again books nothing twice
         self.assertEqual(FollowUp.objects.filter(related_surgery=self.surgery).count(), 5)
+
+
+class EnglishScreensTests(TestCase):
+    """«EN / ع»: each user's own language; the exam sheet, labs and prescription in English."""
+
+    def test_switch_and_english_pages(self):
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        reception = User.objects.create_user("rec", password="x", role=User.Role.RECEPTION)
+        patient = Patient.objects.create(full_name="مريضة", tumor_type="سرطان الثدي - Breast carcinoma",
+                                         tumor_side="LEFT")
+        sheet = reverse("patients:detail", args=[patient.pk]) + "?tab=exam"
+        self.client.force_login(doctor)
+        arabic = self.client.get(sheet).content.decode()
+        self.assertIn('dir="rtl"', arabic)
+        self.assertIn("التاريخ المرضي", arabic)
+        back = self.client.post(reverse("switch-language"), {"next": sheet})
+        self.assertRedirects(back, sheet, fetch_redirect_response=False)
+        doctor.refresh_from_db()
+        self.assertEqual(doctor.language, "en")
+        english = self.client.get(sheet).content.decode()
+        for text in ('dir="ltr"', "Exam sheet", "History", "Clinical examination", "Surgical decision",
+                     "Labs &amp; imaging", "Save &amp; exit", "Side", "Breast carcinoma"):
+            self.assertIn(text, english)
+        self.assertNotIn("حفظ وخروج", english)
+        rx = Prescription.objects.create(patient=patient, doctor=doctor, diagnosis=patient.tumor_type)
+        printed = self.client.get(reverse("clinical:prescription-print", args=[rx.pk])).content.decode()
+        self.assertIn("Doctor&#x27;s signature", printed)
+        self.assertIn("Breast carcinoma", printed)
+        # reception, signed in at the same time, stays Arabic
+        self.client.force_login(reception)
+        self.assertIn('dir="rtl"', self.client.get(reverse("patients:detail", args=[patient.pk])).content.decode())
+        # and back to Arabic
+        self.client.force_login(doctor)
+        self.client.post(reverse("switch-language"))
+        doctor.refresh_from_db()
+        self.assertEqual(doctor.language, "ar")
