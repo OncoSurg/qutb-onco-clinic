@@ -44,16 +44,20 @@
   <div class="kpi"><span class="k">تحويل إلى عملية</span><b class="num">{% if rates.surgery_conversion_pct is not None %}{{ rates.surgery_conversion_pct }}%{% else %}—{% endif %}</b><span class="muted">من المرضى الجدد أجروا عملية ({{ rates.new_operated }} من {{ summary.patients_new }})</span></div>
 </div>
 
-<section class="panel">
-  <div class="panel-h"><h2>معدلات العيادة</h2><span class="muted">في الفترة المختارة</span></div>
-  <div class="rates">
-    <div class="rate"><span class="k">نسبة الحضور</span><b class="num">{% if rates.attendance_pct is not None %}{{ rates.attendance_pct }}%{% else %}—{% endif %}</b><span class="muted">من المواعيد التي حان وقتها (تمت أو لم يحضر)</span></div>
-    <div class="rate"><span class="k">نسبة عدم الحضور</span><b class="num">{% if rates.no_show_pct is not None %}{{ rates.no_show_pct }}%{% else %}—{% endif %}</b><span class="muted">مرضى لم يحضروا مواعيدهم</span></div>
-    <div class="rate"><span class="k">المواعيد الملغاة</span><b class="num">{% if rates.cancelled_pct is not None %}{{ rates.cancelled_pct }}%{% else %}—{% endif %}</b><span class="muted">من كل المواعيد المحجوزة</span></div>
-    <div class="rate"><span class="k">مرضى جدد في الشهر</span><b class="num">{{ rates.new_per_month }}</b><span class="muted">في المتوسط</span></div>
-    <div class="rate"><span class="k">من التسجيل حتى العملية</span><b class="num">{% if rates.days_to_surgery is not None %}{{ rates.days_to_surgery }} يوم{% else %}—{% endif %}</b><span class="muted">الوسيط للمرضى الجدد الذين أجروا عملية</span></div>
-  </div>
-</section>
+{# over time first, then who the patients are and where they come from, then the surgeries;
+   a chart with one bar only (one surgeon, one service type…) says nothing and is left out #}
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>المرضى الجدد حسب {% if patients.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
+    {% include "dashboard/_bars.html" with rows=patients.trend title="المرضى الجدد عبر الزمن" hide_pct=True %}
+  </section>
+  {% if summary.surgeries %}
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب {% if surgeries.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.trend title="العمليات عبر الزمن" hide_pct=True %}
+  </section>
+  {% endif %}
+</div>
 
 <div class="cols">
   <section class="panel">
@@ -85,55 +89,75 @@
 
 <div class="cols">
   <section class="panel">
-    <div class="panel-h"><h2>العمليات حسب النوع</h2></div>
-    {% include "dashboard/_bars.html" with rows=surgeries.by_type title="العمليات حسب النوع" empty="لا توجد عمليات في هذه الفترة." %}
-  </section>
-  <section class="panel">
-    <div class="panel-h"><h2>العمليات حسب الجراح الرئيسي</h2></div>
-    {% include "dashboard/_bars.html" with rows=surgeries.by_surgeon title="العمليات حسب الجراح" empty="لا توجد عمليات في هذه الفترة." %}
-    <div class="panel-h" style="border-top:1px solid var(--line)"><h2>نتيجة العمليات</h2></div>
-    {% include "dashboard/_bars.html" with rows=surgeries.by_outcome title="نتيجة العمليات" empty="لا توجد عمليات في هذه الفترة." %}
-  </section>
-</div>
-
-<div class="cols">
-  <section class="panel">
-    <div class="panel-h"><h2>العمليات حسب المستشفى</h2></div>
-    {% include "dashboard/_bars.html" with rows=surgeries.by_hospital title="العمليات حسب المستشفى" empty="لا توجد عمليات في هذه الفترة." %}
-  </section>
-  <section class="panel">
-    <div class="panel-h"><h2>العمليات حسب نوع الخدمة</h2></div>
-    {% include "dashboard/_bars.html" with rows=surgeries.by_service title="العمليات حسب نوع الخدمة" empty="لا توجد عمليات في هذه الفترة." %}
-  </section>
-</div>
-
-<div class="cols">
-  <section class="panel">
-    <div class="panel-h"><h2>المرضى الجدد حسب {% if patients.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
-    {% include "dashboard/_bars.html" with rows=patients.trend title="المرضى الجدد عبر الزمن" hide_pct=True %}
-  </section>
-  <section class="panel">
-    <div class="panel-h"><h2>العمليات حسب {% if surgeries.trend_monthly %}الشهر{% else %}اليوم{% endif %}</h2></div>
-    {% include "dashboard/_bars.html" with rows=surgeries.trend title="العمليات عبر الزمن" hide_pct=True %}
-  </section>
-</div>
-
-<div class="cols">
-  <section class="panel">
     <div class="panel-h"><h2>المرضى الجدد حسب السن</h2></div>
     {% include "dashboard/_bars.html" with rows=patients.by_age title="المرضى حسب السن" %}
     <div class="panel-h" style="border-top:1px solid var(--line)"><h2>حسب الجنس</h2></div>
     {% include "dashboard/_bars.html" with rows=patients.by_gender title="المرضى حسب الجنس" %}
   </section>
+  {% if tumor_location|length > 1 or patients.by_status|length > 1 %}
   <section class="panel">
+    {% if tumor_location|length > 1 %}
     <div class="panel-h"><h2>حسب موقع الورم</h2></div>
     {% include "dashboard/_bars.html" with rows=tumor_location title="المرضى حسب موقع الورم" %}
-    <div class="panel-h" style="border-top:1px solid var(--line)"><h2>حسب حالة المريض</h2></div>
+    {% endif %}
+    {% if patients.by_status|length > 1 %}
+    <div class="panel-h"{% if tumor_location|length > 1 %} style="border-top:1px solid var(--line)"{% endif %}><h2>حسب حالة المريض</h2></div>
     {% include "dashboard/_bars.html" with rows=patients.by_status title="المرضى حسب الحالة" %}
+    {% endif %}
   </section>
+  {% endif %}
 </div>
 
-<p class="muted" style="margin:0">التشخيص والمركز والطبيب المحوِّل تُجمَّع حسب الكتابة كما هي: اختيار الاسم من القائمة المقترحة في ملف المريض يُبقي الإحصائيات دقيقة. «غير محدد» = الخانة فارغة.</p>
+{% if summary.surgeries %}
+<div class="cols">
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب النوع</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_type title="العمليات حسب النوع" %}
+  </section>
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب المستشفى</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_hospital title="العمليات حسب المستشفى" %}
+  </section>
+</div>
+{% if surgeries.by_surgeon|length > 1 or surgeries.by_service|length > 1 or surgeries.by_outcome|length > 1 %}
+<div class="cols">
+  {% if surgeries.by_surgeon|length > 1 %}
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب الجراح الرئيسي</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_surgeon title="العمليات حسب الجراح" %}
+  </section>
+  {% endif %}
+  {% if surgeries.by_service|length > 1 %}
+  <section class="panel">
+    <div class="panel-h"><h2>العمليات حسب نوع الخدمة</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_service title="العمليات حسب نوع الخدمة" %}
+  </section>
+  {% endif %}
+  {% if surgeries.by_outcome|length > 1 %}
+  <section class="panel">
+    <div class="panel-h"><h2>نتيجة العمليات</h2></div>
+    {% include "dashboard/_bars.html" with rows=surgeries.by_outcome title="نتيجة العمليات" %}
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+<section class="panel">
+  <div class="panel-h"><h2>معدلات العيادة</h2><span class="muted">في الفترة المختارة</span></div>
+  <div class="rates">
+    <div class="rate"><span class="k">مرضى جدد في الشهر</span><b class="num">{{ rates.new_per_month }}</b><span class="muted">في المتوسط</span></div>
+    <div class="rate"><span class="k">من التسجيل حتى العملية</span><b class="num">{% if rates.days_to_surgery is not None %}{{ rates.days_to_surgery }} يوم{% else %}—{% endif %}</b><span class="muted">الوسيط للمرضى الجدد الذين أجروا عملية</span></div>
+    {# attendance only says something once patients book ahead and some miss or cancel #}
+    {% if rates.no_show_pct or rates.cancelled_pct %}
+    <div class="rate"><span class="k">نسبة الحضور</span><b class="num">{% if rates.attendance_pct is not None %}{{ rates.attendance_pct }}%{% else %}—{% endif %}</b><span class="muted">من المواعيد التي حان وقتها (تمت أو لم يحضر)</span></div>
+    <div class="rate"><span class="k">نسبة عدم الحضور</span><b class="num">{{ rates.no_show_pct }}%</b><span class="muted">مرضى لم يحضروا مواعيدهم</span></div>
+    <div class="rate"><span class="k">المواعيد الملغاة</span><b class="num">{{ rates.cancelled_pct }}%</b><span class="muted">من كل المواعيد المحجوزة</span></div>
+    {% endif %}
+  </div>
+</section>
+
+<p class="muted" style="margin:0">التشخيص والمركز والطبيب المحوِّل تُجمَّع حسب الكتابة كما هي: اختيار الاسم من القائمة المقترحة في ملف المريض يُبقي الإحصائيات دقيقة. «غير محدد» = الخانة فارغة، وبيظهر في آخر كل قايمة. الرسوم اللي فيها عمود واحد بس (جراح واحد، نوع خدمة واحد…) مش ظاهرة هنا وموجودة في ملف Excel.</p>
 
 <script>
 (function () {

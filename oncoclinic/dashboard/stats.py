@@ -22,19 +22,24 @@ Visit = FollowUp.VisitStatus
 
 
 def bars(pairs, top=TOP):
-    """[(label, count)] -> rows with percentage of the total and bar width relative to the largest."""
+    """[(label, count)] -> rows with percentage of the total and bar width relative to the largest.
+    «غير محدد» (empty) always comes last and doesn't set the scale, so a big blank count doesn't
+    flatten the real bars (its own bar is capped at full width)."""
     merged = Counter()
     for label, count in pairs:
         merged[(label or "").strip() or EMPTY] += count
+    blank = merged.pop(EMPTY, 0)
     items = merged.most_common()
     if top and len(items) > top:
         items = items[:top] + [("أخرى", sum(n for _, n in items[top:]))]
+    if blank:
+        items.append((EMPTY, blank))
     total = sum(n for _, n in items)
-    peak = max((n for _, n in items), default=0)
+    peak = max((n for label, n in items if label != EMPTY), default=0) or blank
     return [
         {"label": label, "count": n,
          "pct": round(100 * n / total) if total else 0,
-         "width": round(100 * n / peak, 1) if peak else 0}
+         "width": min(100, round(100 * n / peak, 1)) if peak else 0}
         for label, n in items
     ]
 
@@ -138,10 +143,12 @@ def build_stats(period):
         row = referrals.setdefault(key, {"label": key, "count": 0, "operated": 0})
         row["count"] += 1
         row["operated"] += pid in operated_ids
-    referral_rows = sorted(referrals.values(), key=lambda r: (-r["count"], r["label"]))
-    peak = max((r["count"] for r in referral_rows), default=0)
+    # named doctors first, «غير محدد» last and not setting the scale (as in bars())
+    referral_rows = sorted(referrals.values(), key=lambda r: (r["label"] == EMPTY, -r["count"], r["label"]))
+    peak = max((r["count"] for r in referral_rows if r["label"] != EMPTY), default=0) or max(
+        (r["count"] for r in referral_rows), default=0)
     for r in referral_rows:
-        r["width"] = round(100 * r["count"] / peak, 1) if peak else 0
+        r["width"] = min(100, round(100 * r["count"] / peak, 1)) if peak else 0
         r["pct"] = pct(r["count"], new_count)
         r["operated_pct"] = pct(r["operated"], r["count"])
 

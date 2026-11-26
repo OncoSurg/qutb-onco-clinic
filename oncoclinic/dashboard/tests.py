@@ -264,3 +264,28 @@ class OnePageViewsTests(TestCase):
                              fetch_redirect_response=False)
         self.client.force_login(accountant)                 # no schedule: always today's page
         self.assertEqual(self.client.get("/", {"view": "month"}).context["view"], "day")
+
+
+class StatisticsLayoutTests(TestCase):
+    """«غير محدد» comes last and doesn't set the bar scale; one-bar charts and attendance rates
+    with nothing booked are left out of the page."""
+
+    def test_blank_last_and_one_bar_charts_hidden(self):
+        from django.urls import reverse
+        from billing.reports import parse_period
+        from .stats import bars, build_stats
+        rows = bars([("", 99), ("سرطان الثدي", 3), ("فتق", 1)])
+        self.assertEqual([r["label"] for r in rows], ["سرطان الثدي", "فتق", "غير محدد"])
+        self.assertEqual((rows[0]["width"], rows[-1]["width"]), (100, 100))
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        Patient.objects.create(full_name="أ", referring_doctor="")
+        Patient.objects.create(full_name="ب", referring_doctor="د. كمال")
+        refs = build_stats(parse_period({"period": "all"}))["referrals"]
+        self.assertEqual([r["label"] for r in refs], ["د. كمال", "غير محدد"])
+        self.client.force_login(doctor)
+        page = self.client.get(reverse("statistics"), {"period": "all"}).content.decode()
+        for hidden in ("العمليات حسب الجراح الرئيسي", "نتيجة العمليات", "نسبة الحضور", "حسب حالة المريض"):
+            self.assertNotIn(hidden, page)
+        for shown in ("المرضى الجدد حسب التشخيص", "الأطباء المحوِّلون", "معدلات العيادة"):
+            self.assertIn(shown, page)
+        self.assertLess(page.index("المرضى الجدد حسب"), page.index("معدلات العيادة"))
