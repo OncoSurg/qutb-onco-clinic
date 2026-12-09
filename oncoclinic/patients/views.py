@@ -534,12 +534,13 @@ def phrase_add(request):
     """«＋ عبارة جديدة» in a history dropdown: the phrase joins that list now (JSON for the page)."""
     from django.http import JsonResponse
     from .models import HistoryPhrase
+    from .phrases import GROUPED_FIELDS
     field = request.POST.get("field", "")
     text = " ".join(request.POST.get("text", "").split())[:120]
     if field not in HistoryPhrase.Field.values or len(text) < 2:
         return JsonResponse({"error": "اكتب العبارة"}, status=400)
-    category = request.POST.get("category", "")  # the sheet's diagnosis group (complaints only)
-    if field != HistoryPhrase.Field.PRESENT_HISTORY or category not in Diagnosis.Category.values:
+    category = request.POST.get("category", "")  # the sheet's diagnosis group (grouped boxes only)
+    if field not in GROUPED_FIELDS or category not in Diagnosis.Category.values:
         category = ""
     phrase, _ = HistoryPhrase.objects.get_or_create(field=field, text=text,
                                                     defaults={"is_seed": True, "category": category})

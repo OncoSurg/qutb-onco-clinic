@@ -37,6 +37,10 @@ RELATED_CATEGORIES = {
 }
 
 
+# boxes whose phrases carry a diagnosis group
+GROUPED_FIELDS = {"present_history", "findings", "requested_tests"}
+
+
 def learn(field, old_text, new_text, category=""):
     """Count the phrases added to one patient's box (re-saving the same text counts nothing); a
     new complaint phrase joins the group of the patient's diagnosis."""
@@ -44,7 +48,7 @@ def learn(field, old_text, new_text, category=""):
     for text in added:
         phrase, created = HistoryPhrase.objects.get_or_create(
             field=field, text=text,
-            defaults={"uses": 1, "category": category if field == HistoryPhrase.Field.PRESENT_HISTORY else ""})
+            defaults={"uses": 1, "category": category if field in GROUPED_FIELDS else ""})
         if not created:
             HistoryPhrase.objects.filter(pk=phrase.pk).update(uses=F("uses") + 1)
 

@@ -1437,3 +1437,44 @@ class MobileNumberTests(TestCase):
         self.assertContains(bad, "رقم الموبايل لازم يكون 11 رقم")
         self.client.post(reverse("patients:create"), {"full_name": "مريض رقمه صح", "phone": "010-1234-5678"})
         self.assertEqual(Patient.objects.get(full_name="مريض رقمه صح").phone, "01012345678")
+
+
+class ExamChoicesListTests(TestCase):
+    """Findings phrase list and requested tests grouped by diagnosis group."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.doc = User.objects.create_user("chdoc", password="x", role=User.Role.DOCTOR)
+
+    def test_findings_seeded_by_group(self):
+        from .models import HistoryPhrase
+        for cat, text in [("BREAST", "no palpable masses"), ("ANORECTAL", "4th degree piles"),
+                          ("ENDOCRINE", "thyroid nodule")]:
+            self.assertTrue(HistoryPhrase.objects.filter(field="findings", category=cat, text=text,
+                                                         is_seed=True).exists(), text)
+
+    def test_requested_tests_have_groups(self):
+        from .models import HistoryPhrase
+        self.assertTrue(HistoryPhrase.objects.filter(field="requested_tests", category="BREAST",
+                                                     text="core biopsy").exists())
+        self.assertTrue(HistoryPhrase.objects.filter(field="requested_tests", text="FNAC", category="").exists())
+
+    def test_learn_keeps_group_for_findings(self):
+        from .models import HistoryPhrase
+        from .phrases import learn
+        learn("findings", "", "wound ok", category="BREAST")
+        learn("findings", "", "wound ok", category="BREAST")
+        self.assertEqual(HistoryPhrase.objects.get(field="findings", text="wound ok").category, "BREAST")
+
+    def test_learn_no_group_for_chronic(self):
+        from .models import HistoryPhrase
+        from .phrases import learn
+        learn("chronic_diseases", "", "ربو مزمن", category="BREAST")
+        self.assertEqual(HistoryPhrase.objects.get(field="chronic_diseases", text="ربو مزمن").category, "")
+
+    def test_phrase_add_findings_with_group(self):
+        self.client.force_login(self.doc)
+        r = self.client.post(reverse("patients:phrase-add"),
+                             {"field": "findings", "text": "hard mass", "category": "BREAST"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["category"], "BREAST")
