@@ -1,6 +1,10 @@
 /* Exam templates as answer buttons (window.TemplateRows.apply(box, text), used by «اكتب القالب").
-   A template line may hold slots: «…» (answer «لا» / «نعم» or type one) or «[a|b|c]» (tap a choice
-   or type one). Lines without slots are written into the box at once. Each line with slots becomes
+   A template line may hold slots:
+     «…»            a yes/no question: «لا» / «نعم» (always written in Arabic) or type an answer
+     «[a|b|c]»      tap one of the choices or type an answer
+     «[#a|b|c]»     a number + unit (durations): type the number, tap a unit → «3 شهور»
+     «[_]»          a typed value only (sizes, readings, places): type it, Enter writes it
+   Lines without slots are written into the box at once. Each line with slots becomes
    a row in a panel just above the box: an answer fills the row's first open slot, and once no slot
    is left the finished line is written into the box on its own line. A row never answered is never
    written (no «…» blanks get saved). «قفل الأسئلة» drops the panel; applying another template adds
@@ -8,7 +12,8 @@
 (function () {
   "use strict";
   var T = window.t || function (s) { return s; };
-  var SLOT = /\[([^\[\]|]+(?:\|[^\[\]|]+)+)\]|…/;
+  var SLOT = /\[(#?[^\[\]|#]+(?:\|[^\[\]|]+)+)\]|\[_\]|…/;
+  var YES_NO = ["لا", "نعم"];  // the written words stay Arabic; only the buttons follow the language
   var SLOTS = new RegExp(SLOT.source, "g");
 
   function hasSlot(line) { return SLOT.test(line); }
@@ -85,27 +90,58 @@
       row.appendChild(shown);
 
       var answers = el("div", "tpl-answers");
-      var choices = match[1] ? match[1].split("|") : [T("لا"), T("نعم")];
-      choices.forEach(function (choice) {
-        choice = choice.trim();
-        if (choice) answers.appendChild(button("tpl-choice", choice, function () { answer(choice); }));
-      });
+      var spec = match[1] || "";
+      var number = spec.charAt(0) === "#";
       var typed = el("input", "tpl-type");
       typed.type = "text";
-      typed.placeholder = T("اكتب…");
       typed.setAttribute("enterkeyhint", "done");
-      typed.addEventListener("keydown", function (e) {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        answer(typed.value);
-        // keep typing in the same row while it still has slots
-        if (row.isConnected) {
-          var next = row.querySelector(".tpl-type");
-          if (next) next.focus();
-        }
-      });
-      answers.appendChild(typed);
-      answers.appendChild(button("tpl-drop", "✕", done));
+
+      function refocus() {  // keep typing in the same row while it still has slots
+        if (!row.isConnected) return;
+        var next = row.querySelector(".tpl-type");
+        if (next) next.focus();
+      }
+
+      if (number) {
+        // number + unit: the unit alone would say nothing («المدة: شهور»)
+        typed.className = "tpl-type tpl-num";
+        typed.setAttribute("inputmode", "numeric");
+        typed.placeholder = "#";
+        answers.appendChild(typed);
+        spec.slice(1).split("|").forEach(function (unit) {
+          unit = unit.trim();
+          if (!unit) return;
+          answers.appendChild(button("tpl-choice", unit, function () {
+            var n = typed.value.trim();
+            if (!n) { typed.focus(); return; }
+            answer(n + " " + unit);
+            refocus();
+          }));
+        });
+        typed.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") e.preventDefault();  // a number needs its unit
+        });
+      } else {
+        var choices = [];
+        if (spec) choices = spec.split("|").map(function (c) { return { label: c.trim(), value: c.trim() }; });
+        else if (match[0] === "…") choices = YES_NO.map(function (c) { return { label: T(c), value: c }; });
+        // «[_]»: no buttons, the box only
+        choices.forEach(function (c) {
+          if (c.value) answers.appendChild(button("tpl-choice", c.label, function () { answer(c.value); }));
+        });
+        typed.placeholder = T("اكتب…");
+        typed.addEventListener("keydown", function (e) {
+          if (e.key !== "Enter") return;
+          e.preventDefault();
+          answer(typed.value);
+          refocus();
+        });
+        answers.appendChild(typed);
+      }
+      var drop = button("tpl-drop", "✕", done);
+      drop.setAttribute("aria-label", T("شيل السؤال"));
+      drop.title = T("شيل السؤال");
+      answers.appendChild(drop);
       row.appendChild(answers);
     }
 

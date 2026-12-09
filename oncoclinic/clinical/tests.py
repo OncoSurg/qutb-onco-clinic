@@ -292,6 +292,23 @@ class TemplateChoicesMigrationTests(TestCase):
         self.assertIn("[يمين|شمال|الجهتين]", tpl.history_text)
         self.assertNotIn("الجهة: …", tpl.history_text)
         self.assertNotEqual(tpl.findings_text, findings)
+        # a duration is a number + unit, a size is typed (never «نعم» / a bare unit)
+        self.assertIn("[#أيام|أسابيع|شهور|سنين]", tpl.history_text)
+        self.assertIn("حجم الكتلة: [_] سم", tpl.findings_text)
+
+    def test_value_slots_are_typed_only(self):
+        """«…» is a yes/no question: never in front of a unit or on a value line."""
+        import re
+        new = self.module("0006_template_choices").NEW
+        units = re.compile(r"… *(سم|مم|مل|كجم|سنة|°م|/د)")
+        value_lines = ("الموقع: …", "الأشعة: …", "CRP: …", "الشكوى الحالية: …", "الأيام بعد العملية: …",
+                       "الساعة …", "على بعد …", "HbA1c: …", "عدد الفتحات: …")
+        for name, (history, findings) in new.items():
+            for text in (history, findings):
+                self.assertIsNone(units.search(text), name)
+                self.assertNotIn("[أيام|", text, name)  # durations carry a number
+                for line in value_lines:
+                    self.assertNotIn(line, text, name)
 
     def test_every_seed_has_new_texts(self):
         new = self.module("0006_template_choices").NEW
