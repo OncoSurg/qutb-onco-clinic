@@ -19,6 +19,34 @@
 
   function hasSlot(line) { return SLOT.test(line); }
 
+  // is a mouse / finger press going on? (a blur from it is followed by a click that must still land)
+  var pointerDown = false;
+  document.addEventListener("pointerdown", function () { pointerDown = true; }, true);
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    document.addEventListener(type, function () { pointerDown = false; }, true);
+  });
+
+  // run fn once the press that caused a blur is over (its click has landed), so nothing moves under
+  // the pointer meanwhile; a keyboard (Tab) blur has no click coming: a short wait is enough
+  function afterPointer(fn) {
+    var settled = false;
+    var timer = setTimeout(function () { run(0); }, pointerDown ? 2000 : 300);
+    function onClick() { run(0); }
+    function onUp() { run(60); }  // a press that ends without a click (drag, scroll)
+    function run(delay) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      document.removeEventListener("click", onClick, true);
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+      setTimeout(fn, delay);
+    }
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+  }
+
   function changed(box) {
     box.dispatchEvent(new Event("input", { bubbles: true }));
   }
@@ -69,12 +97,14 @@
     var row = el("div", "tpl-row");
     var text = line;
     var answered = false;
+    var finished = false;  // written (or dropped): nothing more goes into the box from this row
 
     function done() {
+      finished = true;
       row.remove();
       if (!panel.querySelector(".tpl-row")) {
         panel.remove();
-        box._tplRows = null;
+        if (box._tplRows === panel) box._tplRows = null;
       }
     }
 
@@ -86,7 +116,7 @@
 
     function answer(value) {
       value = (value || "").trim();
-      if (!value) return;
+      if (!value || finished) return;
       fill(value);
       if (hasSlot(text)) render();
       else { writeLine(box, text); done(); }
@@ -95,7 +125,7 @@
     // save / «قفل الأسئلة»: a value still in the box counts (a number without its unit goes in
     // alone); a line with any answer is written, its open slots as «—»; one with none is dropped
     row._flush = function () {
-      if (!row.isConnected) return;
+      if (!row.isConnected || finished) return;
       var typed = row.querySelector(".tpl-type");
       var value = typed ? typed.value.trim() : "";
       if (value) { typed.value = ""; fill(value); }
@@ -108,6 +138,23 @@
       var value = typed.value;
       typed.value = "";
       answer(value);
+    }
+
+    // typed, then moved on: write it now, but change the row's layout only after the press that
+    // moved focus is over (a tap on the next row's choice must land where it was aimed)
+    function commitOnBlur(typed) {
+      var value = typed.value.trim();
+      typed.value = "";
+      if (!value || finished) return;
+      fill(value);
+      if (hasSlot(text)) {
+        afterPointer(function () { if (!finished && row.isConnected) render(); });
+        return;
+      }
+      writeLine(box, text);
+      finished = true;
+      row.classList.add("tpl-answered");
+      afterPointer(done);
     }
 
     function render() {
@@ -168,7 +215,7 @@
           refocus();
         });
         // typed, then moved on (another row, the save button): it still counts
-        typed.addEventListener("change", function () { if (row.isConnected) commitTyped(typed); });
+        typed.addEventListener("change", function () { if (row.isConnected) commitOnBlur(typed); });
         answers.appendChild(typed);
       }
       var drop = button("tpl-drop", "✕", done);
