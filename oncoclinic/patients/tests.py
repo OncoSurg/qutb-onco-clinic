@@ -1173,6 +1173,16 @@ class RevisitSheetTests(TestCase):
         self.assertEqual(r.status_code, 400)
         self.assertContains(r, '<details class="edit-block" open', count=2, status_code=400)
 
+    def test_next_step_slot_on_both_sheets(self):
+        slot = 'id="next-step"'
+        revisit = self.client.get(self.url + "&new=1")
+        self.assertTrue(revisit.context["revisit"])
+        self.assertContains(revisit, slot, count=1)
+        ClinicalExam.objects.all().delete()
+        full = self.client.get(self.url)
+        self.assertFalse(full.context["revisit"])
+        self.assertContains(full, slot, count=1)
+
     def test_general_surgery_summary_has_no_oncology_lines(self):
         Patient.objects.filter(pk=self.p.pk).update(is_general_surgery=True)
         r = self.client.get(self.url + "&new=1")

@@ -14,6 +14,7 @@
   var SWIPE = 70;      // px of horizontal travel that decides
   var QUICK = 6;       // one-tap buttons per box
   var MAX_RESULTS = 40;
+  var GROUPED = ["present_history", "findings", "requested_tests"];  // lists that follow the diagnosis group
 
   // the diagnosis group the sheet follows, and which groups are related (patients.phrases)
   var sheet = document.getElementById("exam-sheet");
@@ -45,7 +46,14 @@
       .replace(/\s+/g, " ").trim();
   }
 
+  // a phrase already in the box (any fragment, same split as patients.phrases.SPLIT) is never written twice
+  function alreadyIn(box, phrase) {
+    var key = norm(phrase);
+    return box.value.split(/[\n\r،,؛;.]+/).some(function (f) { return f.trim() && norm(f) === key; });
+  }
+
   function insert(box, phrase) {
+    if (alreadyIn(box, phrase)) return;
     var start = box.selectionStart, end = box.selectionEnd;
     if (document.activeElement !== box && start === 0 && end === 0) start = end = box.value.length;
     var before = box.value.slice(0, start), after = box.value.slice(end);
@@ -54,6 +62,15 @@
     var caret = before.length + text.length;
     box.setSelectionRange(caret, caret);
     box.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  // open the box a picker belongs to when it sits folded or inside a closed details
+  function reveal(pick) {
+    var fold = pick.closest(".fold.folded");
+    var opener = fold && fold.querySelector(".fold-open");
+    if (opener) opener.click();
+    var d = pick.closest("details");
+    while (d) { d.open = true; d = d.parentElement && d.parentElement.closest("details"); }
   }
 
   function trayFor(pick) {
@@ -134,32 +151,47 @@
     var wrap = pick.parentNode;
     var raw = JSON.parse(wrap.querySelector("script[type='application/json']").textContent);
     pick._phrases = raw.map(function (x) { return Array.isArray(x) ? { t: x[0], c: x[1] || "" } : { t: x, c: "" }; });
-    var grouped = pick.dataset.field === "present_history";
+    var grouped = GROUPED.indexOf(pick.dataset.field) !== -1;
 
     // the most used phrases as one-tap buttons
     var quick = document.createElement("div");
     quick.className = "phrase-quick";
     wrap.insertAdjacentElement("afterend", quick);
-    function drawQuick() {
-      quick.textContent = "";
+    // draws the top phrases into a row; caption = text before the buttons (null = the «suggested for» one)
+    function drawRow(row, caption, onPick) {
+      row.textContent = "";
       var top = ordered(pick._phrases).slice(0, QUICK);
-      if (grouped && current && labels[current] && top.length && top[0].c === current) {
+      if (caption === null && grouped && current && labels[current] && top.length && top[0].c === current) {
+        caption = T("مقترح لـ{0}:", labels[current]);
+      }
+      if (caption && top.length) {
         var cap = document.createElement("span");
         cap.className = "phrase-for";
-        cap.textContent = T("مقترح لـ{0}:", labels[current]);
-        quick.appendChild(cap);
+        cap.textContent = caption;
+        row.appendChild(cap);
       }
       top.forEach(function (item) {
         var b = document.createElement("button");
         b.type = "button";
         b.textContent = "+ " + item.t;
-        b.addEventListener("click", function () { addChip(pick, item.t); });
-        quick.appendChild(b);
+        b.addEventListener("click", function () { onPick(item.t); });
+        row.appendChild(b);
       });
-      quick.hidden = !top.length;
+      row.hidden = !top.length;
     }
+    function drawQuick() { drawRow(quick, null, function (t) { addChip(pick, t); }); }
     drawQuick();
     document.addEventListener("sheet:category", drawQuick);
+
+    // the next-step row under the findings: the requested-tests phrases, written into «الفحوصات المطلوبة»
+    var next = pick.dataset.field === "requested_tests" && document.getElementById("next-step");
+    if (next) {
+      var drawNext = function () {
+        drawRow(next, T("الخطوة الجاية:"), function (t) { addChip(pick, t); reveal(pick); });
+      };
+      drawNext();
+      document.addEventListener("sheet:category", drawNext);
+    }
 
     var list = document.createElement("div");
     list.className = "dx-list";

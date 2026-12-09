@@ -76,6 +76,7 @@
         {% if result_lines %}<button class="btn sm insert" type="button" data-target="id_findings" data-text="{{ result_lines|escape }}">{% tr "نتايج الفحوصات اللي اتطلبت في" %} <span class="num">{{ last_requested.examined_at|date:"Y-m-d" }}</span></button>{% endif %}
       </div>
       {% include "_field.html" with field=exam_form.findings %}
+      <div class="phrase-quick next-step" id="next-step" data-field="requested_tests" hidden></div>
       <div class="fold-group"><div class="fold">{% include "_field.html" with field=exam_form.new_symptoms %}</div></div>
     </div>
     {% endif %}
@@ -143,7 +144,7 @@
         {% include "_field.html" with field=exam_form.visit_type %}
       </div>
       </details>
-      {% if not revisit %}{% include "patients/_postop_line.html" %}{% include "_field.html" with field=exam_form.findings %}{% endif %}
+      {% if not revisit %}{% include "patients/_postop_line.html" %}{% include "_field.html" with field=exam_form.findings %}<div class="phrase-quick next-step" id="next-step" data-field="requested_tests" hidden></div>{% endif %}
       {% if revisit %}<details class="edit-block"{% if exam_form.errors %} open{% endif %}><summary>{% tr "✎ تعديل التشخيص والمرحلة وعلاج الأورام" %}</summary>{% endif %}
       <div class="grid" style="margin-top:14px">
         {% include "_field.html" with field=exam_form.tumor_type %}
