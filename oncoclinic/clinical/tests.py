@@ -265,3 +265,45 @@ class EnglishScreensTests(TestCase):
         doctor.save()
         book = load_workbook(BytesIO(self.client.get(reverse("billing:report-excel")).content))
         self.assertIn("الملخص", book.sheetnames)
+
+
+class TemplateChoicesMigrationTests(TestCase):
+    """0006 turns the seeded «…» blanks into answer slots, but never touches a text the doctor edited."""
+
+    @staticmethod
+    def module(name):
+        import importlib
+        return importlib.import_module("clinical.migrations." + name)
+
+    def seed_texts(self, name):
+        rows = self.module("0002_seed_drugs_and_templates").TEMPLATES
+        return next((h, f) for n, _c, _o, h, f in rows if n == name)
+
+    def run_update(self):
+        from django.apps import apps
+        self.module("0006_template_choices").update(apps, None)
+
+    def test_seeded_text_gets_choices(self):
+        history, findings = self.seed_texts("كشف الثدي")
+        ExamTemplate.objects.update_or_create(name="كشف الثدي", defaults={
+            "category": "BREAST", "history_text": history, "findings_text": findings})
+        self.run_update()
+        tpl = ExamTemplate.objects.get(name="كشف الثدي")
+        self.assertIn("[يمين|شمال|الجهتين]", tpl.history_text)
+        self.assertNotIn("الجهة: …", tpl.history_text)
+        self.assertNotEqual(tpl.findings_text, findings)
+
+    def test_every_seed_has_new_texts(self):
+        new = self.module("0006_template_choices").NEW
+        for mod in ("0002_seed_drugs_and_templates", "0004_general_surgery_templates"):
+            for name, *_rest in self.module(mod).TEMPLATES:
+                self.assertIn(name, new)
+
+    def test_edited_text_is_kept(self):
+        history, findings = self.seed_texts("كشف الغدة الدرقية")
+        ExamTemplate.objects.update_or_create(name="كشف الغدة الدرقية", defaults={
+            "category": "ENDOCRINE", "history_text": "نص الدكتور", "findings_text": findings})
+        self.run_update()
+        tpl = ExamTemplate.objects.get(name="كشف الغدة الدرقية")
+        self.assertEqual(tpl.history_text, "نص الدكتور")
+        self.assertEqual(tpl.findings_text, findings)

@@ -281,12 +281,14 @@
     if (!data || !pick) return;
     const templates = JSON.parse(data.textContent);
     const sheet = document.getElementById("exam-sheet");
-    const append = (name, text) => {
+    // lines without «…» / [a|b] go straight in; the others wait as answer rows above the box
+    // (static patients/template_rows.js), written only once answered
+    const applyTemplate = (name, text) => {
       if (!text) return;
       const box = sheet.querySelector("[name=" + name + "]");
-      box.value = box.value.trim() ? box.value.trim() + "\n\n" + text : text;
       const folded = box.closest("details");  // a folded box (revisit sheet): show what went in
       if (folded) folded.open = true;
+      window.TemplateRows.apply(box, text);
     };
     // the template follows the diagnosis group (suggested, written only with «اكتب القالب»), and a
     // chosen template leads the history lists (phrase_picker.js)
@@ -338,8 +340,8 @@
     document.getElementById("tpl-apply").addEventListener("click", () => {
       const tpl = templates.find(item => String(item.id) === pick.value);
       if (!tpl) return;
-      append("present_history", tpl.history);
-      append("findings", tpl.findings);
+      applyTemplate("present_history", tpl.history);
+      applyTemplate("findings", tpl.findings);
       sheet.querySelector("[name=findings]").focus();
     });
   })();
