@@ -434,16 +434,21 @@ POSTOP_PREFIX = "ما بعد "  # a post-op visit's exam starts with «ما بع
 POSTOP_NOTES_LABEL = "ملاحظات (لو فيه)"
 
 
+def _without_postop(text):
+    """Findings without the «ما بعد <operation>» line (it is not a phrase to learn)."""
+    return "\n".join(line for line in (text or "").split("\n") if not line.startswith(POSTOP_PREFIX))
+
+
 class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
     """The doctor's one page and the visit record: 1) history (kept on the patient) 2) the clinical
     exam (a new dated entry, linked to that day's visit, which is marked done), diagnosis, stage,
     oncology data and treatment 3) surgical decision, requested tests and the next visit (booked)."""
     present_history = forms.CharField(
-        label="التاريخ المرضي", required=False, widget=PhraseTextarea("present_history", rows=6),
+        label="التاريخ المرضي", required=False, widget=PhraseTextarea("present_history", rows=2),
         help_text="الشكوى وتطور المرض · يُحفظ في ملف المريض ويمكن تعديله في كل كشف",
     )
     findings = forms.CharField(
-        label="الفحص السريري", required=False, widget=_text(6),
+        label="الفحص السريري", required=False, widget=PhraseTextarea("findings", rows=2),
         help_text="يُحفظ ككشف جديد بتاريخ الكشف اللي فوق واسمك · الكشوفات السابقة تظهر تحت",
     )
     # «متابعة عملية»: the exam is «ما بعد <operation>» + notes, not improved / same / worse
@@ -637,7 +642,11 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         exam = None
         decision = {k: d[k].strip() if isinstance(d[k], str) else d[k]
                     for k in ("surgical_decision", "planned_procedure", "decision_notes", "requested_tests")}
-        learn("requested_tests", self.editing.requested_tests if self.editing else "", decision["requested_tests"])
+        group = self.diagnosis_category(d["tumor_type"])
+        learn("requested_tests", self.editing.requested_tests if self.editing else "", decision["requested_tests"],
+              category=group)
+        learn("findings", _without_postop(self.editing.findings if self.editing else ""),
+              _without_postop(d["findings"]), category=group)
         self.tumor_board = self._record_tumor_board(d, doctor, decision)
         if self.editing:
             exam = self._update_exam(self.editing, d, decision)

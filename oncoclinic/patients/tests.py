@@ -483,7 +483,7 @@ class HistoryPhraseTests(TestCase):
         self.client.force_login(self.doctor)
         p = make_patient(1)
         sheet = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
-        self.assertEqual(sheet.count('class="phrase-pick"'), 6)  # complaint + 4 history boxes + requested tests
+        self.assertEqual(sheet.count('class="phrase-pick"'), 7)  # complaint + 4 history boxes + findings + requested tests
         self.assertIn('data-for="id_present_history"', sheet)
         import json
         self.assertIn(json.dumps("كتلة بالثدي"), sheet)  # the list each search box offers
@@ -1478,3 +1478,55 @@ class ExamChoicesListTests(TestCase):
                              {"field": "findings", "text": "hard mass", "category": "BREAST"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["category"], "BREAST")
+
+    # --- the sheet form uses the lists and learns them ---
+    BREAST_DX = "سرطان الثدي - Breast carcinoma"
+
+    def _post(self, p, **extra):
+        data = {"examined_on": timezone.localdate().isoformat(), "current_status": "UNDER_EVALUATION",
+                "tumor_type": self.BREAST_DX, **extra}
+        return self.client.post(reverse("patients:exam-save", args=[p.pk]), data)
+
+    def test_sheet_has_findings_picker(self):
+        p = make_patient(11)
+        self.client.force_login(self.doc)
+        html = self.client.get(reverse("patients:detail", args=[p.pk]), {"tab": "exam"}).content.decode()
+        self.assertIn('data-field="findings"', html)
+        import re
+        for box in ("id_findings", "id_present_history"):
+            tag = re.search(r'<textarea[^>]*id="%s"[^>]*>' % box, html).group(0)
+            self.assertIn('rows="2"', tag, box)
+
+    def test_save_learns_findings_with_group(self):
+        from .models import HistoryPhrase
+        p = make_patient(12)
+        self.client.force_login(self.doc)
+        self._post(p, findings="hard mass, fixed")
+        phrase = HistoryPhrase.objects.get(field="findings", text="hard mass")
+        self.assertEqual((phrase.category, phrase.uses), ("BREAST", 1))
+
+    def test_edit_counts_only_new_findings(self):
+        from .models import HistoryPhrase
+        p = make_patient(13)
+        self.client.force_login(self.doc)
+        self._post(p, findings="hard mass, fixed")
+        exam = p.exams.get()
+        self._post(p, edit=exam.pk, findings="hard mass, fixed, skin dimpling")
+        self.assertEqual(HistoryPhrase.objects.get(field="findings", text="hard mass").uses, 1)
+        self.assertEqual(HistoryPhrase.objects.get(field="findings", text="skin dimpling").uses, 1)
+
+    def test_postop_line_not_learned(self):
+        from .forms import POSTOP_PREFIX
+        from .models import HistoryPhrase
+        p = make_patient(14)
+        self.client.force_login(self.doc)
+        self._post(p, visit_type="POSTOP", postop_surgery="استئصال المرارة", findings="wound healthy")
+        self.assertFalse(HistoryPhrase.objects.filter(field="findings", text__startswith=POSTOP_PREFIX).exists())
+        self.assertTrue(HistoryPhrase.objects.filter(field="findings", text="wound healthy").exists())
+
+    def test_requested_tests_learn_group(self):
+        from .models import HistoryPhrase
+        p = make_patient(15)
+        self.client.force_login(self.doc)
+        self._post(p, requested_tests="Bone scan")
+        self.assertEqual(HistoryPhrase.objects.get(field="requested_tests", text="Bone scan").category, "BREAST")
