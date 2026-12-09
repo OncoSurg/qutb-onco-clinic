@@ -1,8 +1,13 @@
 """Seeded exam templates: «…» blanks become answer slots (patients/static/patients/template_rows.js).
 
-A slot is «…» (yes / no or a typed answer) or «[a|b|c]» (tap one of the choices, or type). One slot per
-line where possible, so each line is one question on the sheet. A template is changed only while both
-of its texts are still exactly the seeded ones: anything the doctor edited in the admin stays as it is.
+Slot kinds, one per line where possible so each line is one question on the sheet:
+  «…»            a yes / no question: «لا» / «نعم» buttons, or a typed answer
+  «[a|b|c]»      tap one of the choices, or type an answer
+  «[#a|b|c]»     a number + unit (durations): type the number, tap a unit → «3 شهور»
+  «[_]»          a typed value only (sizes, readings, places)
+A template is changed only while both of its texts are still exactly the seeded ones: anything the
+doctor edited in the admin stays as it is. The reverse puts the seed texts back the same way (only
+where a template still has exactly the texts written here).
 """
 import importlib
 
@@ -128,17 +133,30 @@ NEW = {
 }
 
 
-def update(apps, schema_editor):
-    ExamTemplate = apps.get_model("clinical", "ExamTemplate")
+def _pairs():
+    """(name, seeded texts, new texts) for every seeded template."""
     for module in ("0002_seed_drugs_and_templates", "0004_general_surgery_templates"):
         seeded = importlib.import_module("clinical.migrations." + module).TEMPLATES
         for name, _category, _order, history, findings in seeded:
-            if name not in NEW:
-                continue
-            new_history, new_findings = NEW[name]
-            # only while both texts are still the seeded ones: a doctor's edit wins
-            ExamTemplate.objects.filter(name=name, history_text=history, findings_text=findings).update(
-                history_text=new_history, findings_text=new_findings)
+            if name in NEW:
+                yield name, (history, findings), NEW[name]
+
+
+def _swap(apps, forward):
+    ExamTemplate = apps.get_model("clinical", "ExamTemplate")
+    for name, seeded, new in _pairs():
+        (old_h, old_f), (to_h, to_f) = (seeded, new) if forward else (new, seeded)
+        # only while both texts are still exactly the expected ones: a doctor's edit wins
+        ExamTemplate.objects.filter(name=name, history_text=old_h, findings_text=old_f).update(
+            history_text=to_h, findings_text=to_f)
+
+
+def update(apps, schema_editor):
+    _swap(apps, forward=True)
+
+
+def restore(apps, schema_editor):
+    _swap(apps, forward=False)
 
 
 class Migration(migrations.Migration):
@@ -148,5 +166,5 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.RunPython(update, migrations.RunPython.noop),
+        migrations.RunPython(update, restore),
     ]

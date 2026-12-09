@@ -38,7 +38,7 @@ RELATED_CATEGORIES = {
 
 
 # boxes whose phrases carry a diagnosis group
-GROUPED_FIELDS = {"present_history", "findings", "requested_tests"}
+GROUPED_FIELDS = {"present_history", "findings", "requested_tests"}  # = GROUPED in static/patients/phrase_picker.js
 
 
 def learn(field, old_text, new_text, category=""):

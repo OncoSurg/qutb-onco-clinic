@@ -310,6 +310,22 @@ class TemplateChoicesMigrationTests(TestCase):
                 for line in value_lines:
                     self.assertNotIn(line, text, name)
 
+    def test_reverse_restores_the_seed_only_where_unchanged(self):
+        mig = self.module("0006_template_choices")
+        history, findings = self.seed_texts("كشف الثدي")
+        ExamTemplate.objects.update_or_create(name="كشف الثدي", defaults={
+            "category": "BREAST", "history_text": history, "findings_text": findings})
+        new_history, new_findings = mig.NEW["كشف الغدة الدرقية"]
+        ExamTemplate.objects.update_or_create(name="كشف الغدة الدرقية", defaults={
+            "category": "ENDOCRINE", "history_text": "نص الدكتور", "findings_text": new_findings})
+        from django.apps import apps
+        mig.update(apps, None)
+        mig.restore(apps, None)
+        breast = ExamTemplate.objects.get(name="كشف الثدي")
+        self.assertEqual((breast.history_text, breast.findings_text), (history, findings))
+        thyroid = ExamTemplate.objects.get(name="كشف الغدة الدرقية")
+        self.assertEqual((thyroid.history_text, thyroid.findings_text), ("نص الدكتور", new_findings))
+
     def test_every_seed_has_new_texts(self):
         new = self.module("0006_template_choices").NEW
         for mod in ("0002_seed_drugs_and_templates", "0004_general_surgery_templates"):

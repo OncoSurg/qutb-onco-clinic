@@ -6,9 +6,10 @@
      «[_]»          a typed value only (sizes, readings, places): type it, Enter writes it
    Lines without slots are written into the box at once. Each line with slots becomes
    a row in a panel just above the box: an answer fills the row's first open slot, and once no slot
-   is left the finished line is written into the box on its own line. A row never answered is never
-   written (no «…» blanks get saved). «قفل الأسئلة» drops the panel; applying another template adds
-   its rows to the same panel. */
+   is left the finished line is written into the box on its own line. A typed answer also counts when
+   the box loses focus. On save and on «قفل الأسئلة» every row with an answer (tapped or still typed)
+   is written, its open slots as «—»; a row never answered is never written (no «…» blanks get
+   saved), and ✕ drops a row. Applying another template adds its rows to the same panel. */
 (function () {
   "use strict";
   var T = window.t || function (s) { return s; };
@@ -49,6 +50,7 @@
     panel = el("div", "tpl-rows");
     var head = el("div", "tpl-rows-head");
     head.appendChild(button("tpl-close", T("قفل الأسئلة"), function () {
+      flushAll(panel);  // keep what was answered
       panel.remove();
       box._tplRows = null;
     }));
@@ -58,9 +60,15 @@
     return panel;
   }
 
+  // write every answered row of a panel (or a form) before it goes
+  function flushAll(root) {
+    root.querySelectorAll(".tpl-row").forEach(function (row) { if (row._flush) row._flush(); });
+  }
+
   function addRow(panel, box, line) {
     var row = el("div", "tpl-row");
     var text = line;
+    var answered = false;
 
     function done() {
       row.remove();
@@ -70,13 +78,36 @@
       }
     }
 
+    function fill(value) {
+      // replace only the first open slot (a function keeps «$» in the answer literal)
+      text = text.replace(SLOT, function () { return value; });
+      answered = true;
+    }
+
     function answer(value) {
       value = (value || "").trim();
       if (!value) return;
-      // replace only the first open slot (a function keeps «$» in the answer literal)
-      text = text.replace(SLOT, function () { return value; });
+      fill(value);
       if (hasSlot(text)) render();
       else { writeLine(box, text); done(); }
+    }
+
+    // save / «قفل الأسئلة»: a value still in the box counts (a number without its unit goes in
+    // alone); a line with any answer is written, its open slots as «—»; one with none is dropped
+    row._flush = function () {
+      if (!row.isConnected) return;
+      var typed = row.querySelector(".tpl-type");
+      var value = typed ? typed.value.trim() : "";
+      if (value) { typed.value = ""; fill(value); }
+      if (answered) writeLine(box, text.replace(SLOTS, "—"));
+      done();
+    };
+
+    // take the typed value out of the box first, so a later «change» can't write it twice
+    function commitTyped(typed) {
+      var value = typed.value;
+      typed.value = "";
+      answer(value);
     }
 
     function render() {
@@ -133,9 +164,11 @@
         typed.addEventListener("keydown", function (e) {
           if (e.key !== "Enter") return;
           e.preventDefault();
-          answer(typed.value);
+          commitTyped(typed);
           refocus();
         });
+        // typed, then moved on (another row, the save button): it still counts
+        typed.addEventListener("change", function () { if (row.isConnected) commitTyped(typed); });
         answers.appendChild(typed);
       }
       var drop = button("tpl-drop", "✕", done);
@@ -164,6 +197,9 @@
     var panel = panelFor(box);
     asked.forEach(function (line) { addRow(panel, box, line.trim()); });
   }
+
+  // saving the sheet writes the answered rows still waiting (capture: before the form is sent)
+  document.addEventListener("submit", function (e) { flushAll(e.target); }, true);
 
   window.TemplateRows = { apply: apply };
 })();

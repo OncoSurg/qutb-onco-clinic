@@ -14,7 +14,7 @@
   var SWIPE = 70;      // px of horizontal travel that decides
   var QUICK = 6;       // one-tap buttons per box
   var MAX_RESULTS = 40;
-  var GROUPED = ["present_history", "findings", "requested_tests"];  // lists that follow the diagnosis group
+  var GROUPED = ["present_history", "findings", "requested_tests"];  // lists that follow the diagnosis group (= patients.phrases.GROUPED_FIELDS)
 
   // the diagnosis group the sheet follows, and which groups are related (patients.phrases)
   var sheet = document.getElementById("exam-sheet");
