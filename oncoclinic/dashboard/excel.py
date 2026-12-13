@@ -43,9 +43,8 @@ def stats_workbook(stats):
               [[r["label"], r["count"], f'{r["pct"]}%', r["operated"], f'{r["operated_pct"]}%']
                for r in stats["referrals"]])
     p = stats["patients"]
-    add_sheet(wb, "المرضى", ctx, "المرضى الجدد حسب الجنس والسن والحالة", columns,
-              [["— الجنس —", "", ""], *_rows(p["by_gender"]), ["— السن —", "", ""], *_rows(p["by_age"]),
-               ["— الحالة —", "", ""], *_rows(p["by_status"])])
+    add_sheet(wb, "المرضى", ctx, "المرضى الجدد حسب الجنس والسن", columns,
+              [["— الجنس —", "", ""], *_rows(p["by_gender"]), ["— السن —", "", ""], *_rows(p["by_age"])])
     sg = stats["surgeries"]
     add_sheet(wb, "العمليات", ctx, "العمليات حسب النوع والجراح والنتيجة", columns,
               [["— نوع العملية —", "", ""], *_rows(sg["by_type"]), ["— الجراح الرئيسي —", "", ""],

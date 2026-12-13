@@ -222,6 +222,7 @@ class Patient(models.Model):
         DETERIORATING = "DETERIORATING", "تدهور"
         UNDER_EVALUATION = "UNDER_EVALUATION", "تحت التقييم"
 
+    # Not on any screen since 2026-12-13 (user request); old values kept, admin only
     current_status = models.CharField(
         max_length=30, choices=Status.choices, default=Status.UNDER_EVALUATION,
         verbose_name="الحالة الحالية"

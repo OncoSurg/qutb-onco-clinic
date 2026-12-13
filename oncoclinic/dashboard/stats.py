@@ -111,7 +111,6 @@ def build_stats(period):
     age_rows.sort(key=lambda r: order.index(r["label"]))  # keep age order
 
     gender_labels = dict(Patient.Gender.choices)
-    status_labels = dict(Patient.Status.choices)
     patients_monthly, patients_trend = timeline(patients, "registered_on", period)
 
     # --- surgeries ------------------------------------------------------------------------
@@ -195,8 +194,6 @@ def build_stats(period):
             "by_gender": bars((gender_labels.get(r["gender"], r["gender"]), r["n"])
                               for r in patients.order_by().values("gender").annotate(n=Count("pk"))),
             "by_age": age_rows,
-            "by_status": bars((status_labels.get(r["current_status"], r["current_status"]), r["n"])
-                              for r in patients.order_by().values("current_status").annotate(n=Count("pk"))),
             "trend_monthly": patients_monthly,
             "trend": patients_trend,
         },

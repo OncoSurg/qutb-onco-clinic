@@ -46,7 +46,7 @@ function pickShow(select) {
     <table>
       <thead><tr>
         <th>{% tr "المريض" %}</th><th>{% tr "رقم الملف" %}</th><th>{% tr "التليفون" %}</th><th>{% tr "السن" %}</th>
-        {% if can.patients_medical %}<th>{% tr "التشخيص · المرحلة" %}</th><th>{% tr "الحالة" %}</th>{% if show_onco %}<th>{% tr "طبيب الأورام المعالج" %}</th><th>{% tr "العلاج المُعطى" %}</th>{% endif %}{% endif %}
+        {% if can.patients_medical %}<th>{% tr "التشخيص · المرحلة" %}</th>{% if show_onco %}<th>{% tr "طبيب الأورام المعالج" %}</th><th>{% tr "العلاج المُعطى" %}</th>{% endif %}{% endif %}
         {% if can.followups_view and show_next %}<th>{% tr "الموعد القادم" %}</th>{% endif %}
       </tr></thead>
       <tbody>
@@ -58,7 +58,6 @@ function pickShow(select) {
           <td class="num">{{ p.age|default_if_none:"—" }} · {{ p.get_gender_display|tr }}</td>
           {% if can.patients_medical %}
           <td>{{ p.tumor_type|dx|default:"—" }}{% if p.tumor_stage %}<div class="muted">{{ p.tumor_stage }}</div>{% endif %}</td>
-          <td><span class="chip {{ p.current_status }}">{{ p.get_current_status_display|tr }}</span></td>
           {% if show_onco %}
           <td>{{ p.treating_oncologist|default:"—" }}{% if p.treating_center %}<div class="muted">{{ p.treating_center }}</div>{% endif %}</td>
           <td>

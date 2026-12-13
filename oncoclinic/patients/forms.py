@@ -408,7 +408,7 @@ class VisitForm(ArabicEmptyLabelMixin, forms.Form):
 # --- doctor's exam sheet -------------------------------------------------------------------
 
 # Patient fields the doctor fills on the exam sheet (not on the reception's registration form)
-SHEET_PATIENT_FIELDS = ["tumor_side", "tumor_location", "current_status", "treating_oncologist", "treating_center",
+SHEET_PATIENT_FIELDS = ["tumor_side", "tumor_location", "treating_oncologist", "treating_center",
                         "chemotherapy_given", "radiotherapy_given"]
 
 ONCOLOGY_FIELDS = ["tnm_basis", "tnm_t", "tnm_n", "tnm_m", "histology", "grade",
@@ -579,7 +579,7 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         # the mixin relabels blank choices at init; the oncology selects were added afterwards
         for name in ONCOLOGY_FIELDS + SHEET_PATIENT_FIELDS:
             field = self.fields[name]
-            if isinstance(field, forms.ChoiceField) and name != "current_status":
+            if isinstance(field, forms.ChoiceField):
                 field.choices = [("", EMPTY_LABEL)] + [c for c in field.choices if c[0] != ""]
         # keep field order: history, exam, diagnosis, stage
         self.order_fields(["present_history", "examined_on", "visit_type", "findings", "tumor_type", "tumor_stage"])
@@ -597,9 +597,6 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
 
     def clean_visit_type(self):
         return self.cleaned_data["visit_type"] or self.initial["visit_type"]
-
-    def clean_current_status(self):
-        return self.cleaned_data["current_status"] or self.patient.current_status
 
     def clean(self):
         cleaned = super().clean()

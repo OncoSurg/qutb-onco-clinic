@@ -575,12 +575,18 @@ class ExamSheetIsTheVisitRecordTests(TestCase):
         self.assertFalse(self.patient.exams.exists())    # invalid sheet: nothing saved
 
     def test_oncology_treatment_on_the_sheet_and_not_on_reception_form(self):
-        self.save(treating_oncologist="د. هاني", chemotherapy_given="AC x4", tumor_location="الثدي الأيسر",
-                  current_status="STABLE")
+        self.save(treating_oncologist="د. هاني", chemotherapy_given="AC x4", tumor_location="الثدي الأيسر")
         self.patient.refresh_from_db()
         self.assertEqual((self.patient.treating_oncologist, self.patient.chemotherapy_given,
-                          self.patient.tumor_location, self.patient.current_status),
-                         ("د. هاني", "AC x4", "الثدي الأيسر", "STABLE"))
+                          self.patient.tumor_location),
+                         ("د. هاني", "AC x4", "الثدي الأيسر"))
+        # «الحالة الحالية» is off the sheet (2026-12-13); a stored value stays
+        Patient.objects.filter(pk=self.patient.pk).update(current_status="STABLE")
+        page = self.client.get(reverse("patients:detail", args=[self.patient.pk]), {"tab": "exam"})
+        self.assertNotContains(page, 'name="current_status"')
+        self.save(findings="كشف", chemotherapy_given="AC x4")
+        self.patient.refresh_from_db()
+        self.assertEqual(self.patient.current_status, "STABLE")
         self.client.force_login(self.reception)
         form = self.client.get(reverse("patients:create")).content.decode()
         for field in ('name="tumor_type"', 'name="chemotherapy_given"', 'name="treating_oncologist"'):

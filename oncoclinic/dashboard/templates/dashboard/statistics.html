@@ -96,16 +96,10 @@
     <div class="panel-h" style="border-top:1px solid var(--line)"><h2>{% tr "حسب الجنس" %}</h2></div>
     {% include "dashboard/_bars.html" with rows=patients.by_gender title="المرضى حسب الجنس" %}
   </section>
-  {% if tumor_location|length > 1 or patients.by_status|length > 1 %}
+  {% if tumor_location|length > 1 %}
   <section class="panel">
-    {% if tumor_location|length > 1 %}
     <div class="panel-h"><h2>{% tr "حسب موقع الورم" %}</h2></div>
     {% include "dashboard/_bars.html" with rows=tumor_location title="المرضى حسب موقع الورم" %}
-    {% endif %}
-    {% if patients.by_status|length > 1 %}
-    <div class="panel-h"{% if tumor_location|length > 1 %} style="border-top:1px solid var(--line)"{% endif %}><h2>{% tr "حسب حالة المريض" %}</h2></div>
-    {% include "dashboard/_bars.html" with rows=patients.by_status title="المرضى حسب الحالة" %}
-    {% endif %}
   </section>
   {% endif %}
 </div>
