@@ -223,6 +223,7 @@ EN = {
     "علاج قبل الجراحة (كيماوي / إشعاعي) ثم إعادة تقييم": "Neoadjuvant therapy, then reassess",
     "العرض على Tumor Board": "Present to Tumor Board",
     "لا يحتاج جراحة · متابعة": "No surgery · follow-up",
+    "متابعة ما بعد العملية": "Post-op follow-up",
     "غير قابل للجراحة · علاج تلطيفي / تحويل": "Not operable · palliative / referral",
     "تحسن": "Improving",
     "استقرار": "Stable",

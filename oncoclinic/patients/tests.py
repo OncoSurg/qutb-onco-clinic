@@ -1426,6 +1426,31 @@ class PostOpVisitTests(TestCase):
                          {**base, "visit_type": "REVISIT", "postop_surgery": "x", "findings": "تحسّن"})
         self.assertEqual(q.exams.get().findings, "تحسّن")
 
+    def test_postop_visit_defaults_to_postop_followup_decision(self):
+        from followups.models import FollowUp
+        from .models import ClinicalExam
+        doctor = User.objects.create_user("doc", password="x", role=User.Role.DOCTOR)
+        p = make_patient(1)
+        ClinicalExam.objects.create(patient=p, doctor=doctor, examined_at=timezone.now() - timedelta(days=30),
+                                    surgical_decision="OPERATE", planned_procedure="استئصال المرارة")
+        self.client.force_login(doctor)
+        detail = reverse("patients:detail", args=[p.pk])
+        # an ordinary revisit carries the last decision forward
+        form = self.client.get(detail, {"tab": "exam"}).context["exam_form"]
+        self.assertEqual(form.initial["surgical_decision"], "OPERATE")
+        # a post-op visit starts on «متابعة ما بعد العملية», without the old planned operation
+        FollowUp.objects.create(patient=p, doctor=doctor, scheduled_at=timezone.now(),
+                                status="CHECKED_IN", visit_type="POSTOP")
+        page = self.client.get(detail, {"tab": "exam"})
+        self.assertEqual(page.context["exam_form"].initial["surgical_decision"], "POSTOP_FOLLOWUP")
+        self.assertEqual(page.context["exam_form"].initial["planned_procedure"], "")
+        self.assertContains(page, "متابعة ما بعد العملية")
+        self.client.post(reverse("patients:exam-save", args=[p.pk]), {
+            "visit_type": "POSTOP", "examined_on": timezone.localdate().isoformat(),
+            "current_status": "UNDER_EVALUATION", "postop_surgery": "استئصال المرارة",
+            "surgical_decision": "POSTOP_FOLLOWUP"})
+        self.assertEqual(p.current_decision.surgical_decision, "POSTOP_FOLLOWUP")
+
 
 class MobileNumberTests(TestCase):
     """Registration, edit and new-caller booking accept only an Egyptian mobile (or nothing)."""

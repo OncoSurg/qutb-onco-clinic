@@ -388,6 +388,7 @@ class ClinicalExam(models.Model):
 
     class SurgicalDecision(models.TextChoices):
         OPERATE = "OPERATE", "مرشّح للجراحة"
+        POSTOP_FOLLOWUP = "POSTOP_FOLLOWUP", "متابعة ما بعد العملية"
         AFTER_WORKUP = "AFTER_WORKUP", "القرار بعد استكمال الفحوصات"
         NEOADJUVANT = "NEOADJUVANT", "علاج قبل الجراحة (كيماوي / إشعاعي) ثم إعادة تقييم"
         TUMOR_BOARD = "TUMOR_BOARD", "العرض على Tumor Board"

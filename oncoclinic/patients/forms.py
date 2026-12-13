@@ -522,6 +522,9 @@ class ExamSheetForm(DiagnosisChoiceMixin, ArabicEmptyLabelMixin, forms.Form):
         if current:
             initial.update(surgical_decision=current.surgical_decision,
                            planned_procedure=current.planned_procedure, decision_notes=current.decision_notes)
+        if initial["visit_type"] == VisitType.POSTOP:  # after the operation the plan is post-op follow-up
+            initial.update(surgical_decision=ClinicalExam.SurgicalDecision.POSTOP_FOLLOWUP,
+                           planned_procedure="", decision_notes="")
         # the operation a post-op visit follows: the one the visit was booked for, else the latest done
         initial["postop_surgery"] = self._followed_surgery(patient, today_visit)
         if editing:  # the exam as it was written
